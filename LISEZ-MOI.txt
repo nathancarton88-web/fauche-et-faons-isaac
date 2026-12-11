@@ -1,0 +1,52 @@
+FAUCHE + FAONS : ISAAC SIM / PEGASUS / YOLOv11n (Raspberry Pi 5)
+
+Mets tous les fichiers .py dans le MEME dossier que ton script actuel (C:\fauche_faons_isaac).
+
+ORDRE DE LANCEMENT (une seule fois pour les étapes 1 et 2)
+ 1) Images d'entraînement, générées dans la simulation :
+      .\venv_isaac\Scripts\python.exe fauche_mission_isaac.py --dataset 2500
+    -> dossier dataset_faons\ ; regarde dataset_faons\apercu : les cadres rouges doivent entourer les faons.
+ 2) Entraînement sur la RTX 3080 (ferme Isaac Sim avant) :
+      .\venv_isaac\Scripts\python.exe entrainer_faon.py
+    -> modeles\faon_yolo11n.pt et modeles\faon_yolo11n_ncnn_model (à copier sur le Pi)
+ 3) Mission :
+      .\venv_isaac\Scripts\python.exe fauche_mission_isaac.py
+    Option : --pi http://IP_DU_PI:8000 envoie les images nadir à un vrai Raspberry Pi 5.
+
+VIDÉO DE LA MISSION (caméra dynamique + 2 caméras du drone)
+      .\venv_isaac\Scripts\python.exe fauche_mission_isaac.py --video
+    -> videos\mission_AAAAMMJJ_HHMMSS.mp4 (1920x1080, 30 i/s, H.264) :
+       - grande vue : caméra cinéma qui suit l'action (suivi latéral, 3/4 avant, vue aérienne, alerte faon,
+         gros plans de l'agriculteur, changement de batterie sur le toit, atterrissage, plan final) ;
+       - à droite : caméra arrière (ArUco ID 1), caméra nadir (YOLO + ArUco ID 0), plan du champ ;
+       - en bas : phase, batterie, faons sauvés, champ fauché et journal des événements.
+    Options : --quitter (ferme Isaac Sim à la fin, 9 s après l'atterrissage final)
+              --headless (sans fenêtre Isaac Sim, plus léger pour filmer)
+    La vidéo suit le temps SIMULÉ : même si la simulation ramerait, la lecture est à vitesse normale.
+    L'enregistrement ajoute un 3e rendu (1440x810) : la simulation sera plus lente, c'est normal.
+    Le MP4 reste lisible même si Isaac Sim plante en cours de route. Pour l'encodage H.264 :
+      .\venv_isaac\Scripts\python.exe -m pip install imageio-ffmpeg pillow
+    (sans cela : MPEG-4 par OpenCV, texte sans accents).
+
+SI ISAAC SIM PLANTE AU DÉMARRAGE (« Access violation », rtx.scenedb.plugin.dll)
+    Ton journal montre un plantage du moteur de rendu RTX pendant la création de SimulationApp, avant
+    le code de la mission. Cause la plus probable : le pilote NVIDIA 617.42, bien plus récent que celui
+    validé pour Isaac Sim 5.1 (580.88). Essaie dans l'ordre :
+      1) relancer ton ancien script : s'il plante aussi, le problème vient de la machine, pas du code ;
+      2) installer le pilote 580.88 ou 581.42 (installation « propre »), et désactiver sa mise à jour auto ;
+      3) supprimer les caches : %LOCALAPPDATA%\ov\cache et %USERPROFILE%\.nvidia-omniverse\logs ;
+      4) essayer --headless.
+    Dans cette version, l'import de cv2/numpy est fait après SimulationApp (comme il se doit).
+
+SUR LE RASPBERRY PI 5 (OS 64 bits)
+    sudo apt install -y python3-picamera2
+    python3 -m venv --system-site-packages venv && source venv/bin/activate
+    pip install ultralytics ncnn
+    copier pi5_detecteur.py + le dossier faon_yolo11n_ncnn_model
+    python3 pi5_detecteur.py --serveur     (simulation) ou  --camera (vraie caméra)
+Mesure le temps d'inférence affiché par le Pi puis règle CADENCE_PI5 dans detection_yolo.py.
+
+RÉGLAGES
+ - Carte graphique à la peine : DENSITE_HERBE = 0.6 dans fauche_mission_isaac.py.
+ - Modèle 3D de faon réaliste : place-le dans modeles\faon.usd (il remplace le faon généré).
+ - Ciel et sol photo (Poly Haven, CC0) : téléchargés dans assets_photo\ au premier lancement.

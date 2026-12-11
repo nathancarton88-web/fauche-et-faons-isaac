@@ -1,0 +1,33 @@
+# Python & environnements
+__pycache__/
+*.py[cod]
+*$py.class
+venv_isaac/
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+
+# Médias lourds, rendus, datasets et caches
+videos/
+comparatif_rendus/
+dataset_faons/
+assets_photo/
+textures_pbr_v2/
+*.mp4
+*.avi
+*.mov
+*.hdr
+
+# Modèles / poids volumineux éventuels
+*.pt
+*.onnx
+*_ncnn_model/
+
+# Fichiers système / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+venv_yolo/
