@@ -35,3 +35,5 @@ venv_yolo/
 runs/
 
 !docs/assets/*.mp4
+
+!docs/assets/*.mp4

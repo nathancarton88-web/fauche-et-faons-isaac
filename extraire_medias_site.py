@@ -1,26 +1,40 @@
-"""Extrait automatiquement les images et courts clips vidéo de la simulation pour le site web.
+"""Extrait les clips vidéo et captures de capteurs calés sur les séquences exactes de la simulation.
 
-Place ce script dans E:\fauche_faons_isaac\ et lance :
+Utilisation dans E:\fauche_faons_isaac\ :
     .\venv_isaac\Scripts\python.exe extraire_medias_site.py
 
-Le script repère automatiquement la dernière vidéo MP4 dans videos\ (ou utilise --video chemin.mp4),
-puis génère dans docs\assets\ :
-  - hero_poster.jpg et hero_loop.mp4 (boucle fluide 1080p pour la bannière d'accueil) ;
-  - chap_01.mp4 .. chap_06.mp4 (extraits web légers H.264 pour chaque séquence de mission) ;
-  - chap_01_cine.jpg, chap_01_nadir.jpg, chap_01_rear.jpg .. chap_06_*.jpg (captures nettes par capteur).
+Segments configurés (début, fin en secondes) :
+  - hero_loop : 1:16 -> 1:56 (76s -> 116s, durée 40s)
+  - chap_01   : 2:55 -> 3:06 (175s -> 186s, durée 11s) — Décollage & PRE_SCAN
+  - chap_02   : 0:49 -> 1:10 (49s -> 70s, durée 21s)   — Patrouille & suivi ArUco ID 1
+  - chap_03   : 3:21 -> 3:29 (201s -> 209s, durée 8s)  — Évitement LiDAR 360°
+  - chap_04   : 3:39 -> 3:42 (219s -> 222s, durée 3s)  — Détection YOLO26n & alerte LoRa
+  - chap_05   : 3:43 -> 4:09 (223s -> 249s, durée 26s) — Sauvetage en caisse aérée
+  - chap_06   : 2:21 -> 2:55 (141s -> 175s, durée 34s) — Relais batterie sur le toit
 """
 import argparse
 import glob
 import os
 import shutil
 import subprocess
-import sys
 
 import cv2
 
 
-# Repères relatifs par défaut (0.0 à 1.0 de la durée totale) si aucun timestamp exact n'est fourni
-DEFAULT_RATIOS = [0.03, 0.16, 0.34, 0.52, 0.68, 0.88]
+def mmss(minutes: int, secondes: int) -> float:
+    return float(minutes * 60 + secondes)
+
+
+HERO_SEGMENT = (mmss(1, 16), mmss(1, 56))  # 76s -> 116s (40s)
+
+CHAPITRES_SEGMENTS = [
+    ("chap_01", mmss(2, 55), mmss(3, 6)),   # 175s -> 186s (11s) : Décollage & PRE_SCAN
+    ("chap_02", mmss(0, 49), mmss(1, 10)),  # 49s  -> 70s  (21s) : Patrouille & ArUco ID 1
+    ("chap_03", mmss(3, 21), mmss(3, 29)),  # 201s -> 209s (8s)  : Évitement LiDAR 360°
+    ("chap_04", mmss(3, 39), mmss(3, 42)),  # 219s -> 222s (3s)  : Détection YOLO26n & LoRa
+    ("chap_05", mmss(3, 43), mmss(4, 9)),   # 223s -> 249s (26s) : Sauvetage en caisse
+    ("chap_06", mmss(2, 21), mmss(2, 55)),  # 141s -> 175s (34s) : Relais batterie toit
+]
 
 
 def trouver_derniere_video(script_dir: str) -> str:
@@ -45,8 +59,10 @@ def trouver_ffmpeg() -> str | None:
         return None
 
 
-def sauver_captures_chapitre(cap, frame_idx: int, prefix: str, out_dir: str):
-    cap.set(cv2.CAP_PROP_POS_FRAMES, max(0, frame_idx))
+def sauver_captures_segment(cap, t_debut: float, t_fin: float, fps: float, total_frames: int, prefix: str, out_dir: str):
+    t_capture = t_debut + 0.45 * (t_fin - t_debut)
+    frame_idx = int(min(total_frames - 1, max(0, round(t_capture * fps))))
+    cap.set(cv2.CAP_PROP_POS_FRAMES, frame_idx)
     ok, frame = cap.read()
     if not ok or frame is None:
         return
@@ -66,17 +82,20 @@ def sauver_captures_chapitre(cap, frame_idx: int, prefix: str, out_dir: str):
     cv2.imwrite(os.path.join(out_dir, f"{prefix}_nadir.jpg"), nadir, [cv2.IMWRITE_JPEG_QUALITY, 90])
 
 
-def exporter_clip_ffmpeg(ffmpeg_exe: str, src_video: str, start_sec: float, duration_sec: float, out_mp4: str):
+def exporter_clip_ffmpeg(ffmpeg_exe: str, src_video: str, start_sec: float, end_sec: float, out_mp4: str):
+    duree = max(1.0, end_sec - start_sec)
     cmd = [
         ffmpeg_exe,
         "-y",
         "-ss", f"{max(0.0, start_sec):.2f}",
         "-i", src_video,
-        "-t", f"{duration_sec:.2f}",
+        "-t", f"{duree:.2f}",
         "-vf", "crop=iw*0.75:ih*0.75:0:0,scale=1280:720",
         "-c:v", "libx264",
-        "-preset", "fast",
-        "-crf", "23",
+        "-preset", "medium",
+        "-crf", "24",
+        "-maxrate", "2500k",
+        "-bufsize", "5000k",
         "-pix_fmt", "yuv420p",
         "-an",
         "-movflags", "+faststart",
@@ -86,15 +105,8 @@ def exporter_clip_ffmpeg(ffmpeg_exe: str, src_video: str, start_sec: float, dura
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Prépare les extraits vidéo et images pour GitHub Pages.")
+    parser = argparse.ArgumentParser(description="Extrait les clips exacts de la simulation pour GitHub Pages.")
     parser.add_argument("--video", type=str, default=None, help="Chemin vers la vidéo MP4 source.")
-    parser.add_argument(
-        "--temps",
-        nargs=6,
-        type=float,
-        default=None,
-        help="6 repères en secondes pour les 6 chapitres (ex: --temps 10 55 130 210 290 380).",
-    )
     args = parser.parse_args()
 
     script_dir = os.path.dirname(os.path.abspath(__file__))
@@ -113,34 +125,37 @@ def main():
     duree_totale = total_frames / fps
     print(f"[INFO] {total_frames} images @ {fps:.1f} FPS ({duree_totale:.1f} s)")
 
-    if args.temps:
-        temps_chapitres = args.temps
-    else:
-        temps_chapitres = [r * duree_totale for r in DEFAULT_RATIOS]
+    # Captures JPG pour les 6 chapitres + poster Hero (pris au milieu de 1:16 -> 1:56)
+    for nom, t_deb, t_fin in CHAPITRES_SEGMENTS:
+        sauver_captures_segment(cap, t_deb, t_fin, fps, total_frames, nom, out_dir)
+        print(f"  -> Images {nom}_*.jpg ({t_deb:.0f}s -> {t_fin:.0f}s)")
 
-    # Captures haute résolution pour chaque chapitre + bannière Hero
-    for idx, t_sec in enumerate(temps_chapitres, start=1):
-        f_idx = int(min(total_frames - 1, max(0, t_sec * fps)))
-        sauver_captures_chapitre(cap, f_idx, f"chap_0{idx}", out_dir)
-        print(f"  -> Images chap_0{idx}_*.jpg générées (@ {t_sec:.1f}s)")
-
-    shutil.copyfile(os.path.join(out_dir, "chap_02_cine.jpg"), os.path.join(out_dir, "hero_poster.jpg"))
+    sauver_captures_segment(cap, HERO_SEGMENT[0], HERO_SEGMENT[1], fps, total_frames, "hero_tmp", out_dir)
+    shutil.move(os.path.join(out_dir, "hero_tmp_cine.jpg"), os.path.join(out_dir, "hero_poster.jpg"))
+    for suffix in ("rear", "nadir"):
+        tmp_f = os.path.join(out_dir, f"hero_tmp_{suffix}.jpg")
+        if os.path.exists(tmp_f):
+            os.remove(tmp_f)
     cap.release()
 
-    # Découpe des courts clips MP4 web-ready via ffmpeg
+    # Découpe des 7 extraits MP4 exacts via ffmpeg
     ffmpeg_exe = trouver_ffmpeg()
-    if ffmpeg_exe:
-        print("[FFMPEG] Encodage des extraits web MP4 (720p H.264)...")
-        exporter_clip_ffmpeg(ffmpeg_exe, src_video, temps_chapitres[1], 8.0, os.path.join(out_dir, "hero_loop.mp4"))
-        for idx, t_sec in enumerate(temps_chapitres, start=1):
-            out_clip = os.path.join(out_dir, f"chap_0{idx}.mp4")
-            exporter_clip_ffmpeg(ffmpeg_exe, src_video, t_sec, 7.0, out_clip)
-            taille_mo = os.path.getsize(out_clip) / (1024 * 1024)
-            print(f"  -> {os.path.basename(out_clip)} ({taille_mo:.2f} Mo)")
-    else:
-        print("[AVERTISSEMENT] ffmpeg introuvable : seules les images JPG ont été générées.")
+    if not ffmpeg_exe:
+        raise RuntimeError(
+            "ffmpeg introuvable. Installez-le avec : .\\venv_isaac\\Scripts\\pip.exe install imageio-ffmpeg"
+        )
 
-    print(f"\n[OK] Tous les médias sont prêts dans {out_dir}")
+    print("[FFMPEG] Encodage des extraits exacts (1280x720 H.264 web)...")
+    hero_mp4 = os.path.join(out_dir, "hero_loop.mp4")
+    exporter_clip_ffmpeg(ffmpeg_exe, src_video, HERO_SEGMENT[0], HERO_SEGMENT[1], hero_mp4)
+    print(f"  -> hero_loop.mp4 ({HERO_SEGMENT[0]:.0f}s -> {HERO_SEGMENT[1]:.0f}s, {os.path.getsize(hero_mp4) / 1048576:.2f} Mo)")
+
+    for nom, t_deb, t_fin in CHAPITRES_SEGMENTS:
+        out_mp4 = os.path.join(out_dir, f"{nom}.mp4")
+        exporter_clip_ffmpeg(ffmpeg_exe, src_video, t_deb, t_fin, out_mp4)
+        print(f"  -> {nom}.mp4 ({t_deb:.0f}s -> {t_fin:.0f}s, {os.path.getsize(out_mp4) / 1048576:.2f} Mo)")
+
+    print(f"\n[OK] Extraction terminée dans {out_dir}")
 
 
 if __name__ == "__main__":
