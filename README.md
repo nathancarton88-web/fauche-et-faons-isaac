@@ -4,7 +4,7 @@
 ![NVIDIA Isaac Sim](https://img.shields.io/badge/NVIDIA-Isaac%20Sim%20%2F%20OpenUSD-76B900?logo=nvidia&logoColor=white)
 ![Pegasus Simulator](https://img.shields.io/badge/UAV-Pegasus%20Simulator-0A66C2)
 ![Edge AI](https://img.shields.io/badge/Edge%20AI-YOLO26n%20%2F%20NCNN%20(Raspberry%20Pi%205)-C51A4A)
-![Polytech Grenoble](https://img.shields.io/badge/Polytech%20Grenoble-IESE%20%7C%20BeSponsored%202027-0055A4)
+
 
 Simulation physique et photoréaliste sous **NVIDIA Isaac Sim** et **Pegasus Simulator**, jumeau matériel 3D interactif et vitrine web d'un système collaboratif **drone éclaireur + tracteur agricole** destiné à détecter et mettre à l'abri les faons cachés dans les prairies avant le passage de la barre de fauche.
 
