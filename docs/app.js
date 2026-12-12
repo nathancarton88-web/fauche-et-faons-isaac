@@ -9,21 +9,36 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
 const YOUTUBE_VIDEO_ID = "";
 
+const PRINCIPLE_DEFAULT_IMG = "assets/chap_02_cine.jpg";
+const PRINCIPLE_DEFAULT_ALT = "Vue d'ensemble du drone en vol devant le tracteur dans la simulation";
+
 const HOTSPOT_DETAILS = [
   {
     title: "Repérage visuel à basse altitude",
+    image: "assets/chap_04_nadir.jpg",
+    sensorView: true,
+    alt: "Vue de la caméra verticale détectant un faon caché dans l'herbe haute",
     body: "À 6,5 mètres au-dessus de l'herbe, la caméra verticale distingue le pelage tacheté des faons entre les tiges. Le programme embarqué analyse environ 8 images par seconde et confirme chaque détection sur plusieurs images consécutives pour éviter les fausses alertes."
   },
   {
     title: "Positionnement automatique devant le tracteur",
+    image: "assets/chap_02_rear.jpg",
+    sensorView: true,
+    alt: "Vue de la caméra arrière suivant le repère visuel fixé sur le tracteur",
     body: "Une seconde caméra orientée vers l'arrière suit un repère visuel (marqueur ArUco) fixé à l'avant du tracteur. Le drone maintient ainsi une distance constante de 9,5 mètres devant la barre de fauche sans avoir besoin d'un GPS centimétrique coûteux."
   },
   {
     title: "Détection des arbres et lisières à 360°",
+    image: "assets/chap_03_cine.jpg",
+    sensorView: false,
+    alt: "Contournement des arbres en bordure de parcelle dans la simulation",
     body: "Un télémètre laser rotatif placé au sommet du drone surveille l'environnement sur 360° autour de l'appareil. Lors des demi-tours en bout de champ, il détecte les branches et les arbres pour contourner les obstacles automatiquement."
   },
   {
     title: "Arrêt du tracteur et mise à l'abri sans odeur",
+    image: "assets/chap_05_cine.jpg",
+    sensorView: false,
+    alt: "Tracteur arrêté pendant que le drone reste au-dessus du faon pour guider sa mise à l'abri",
     body: "Dès qu'un faon est confirmé, une liaison radio longue portée (868 MHz) déclenche une alarme sonore et visuelle en cabine pour stopper le tracteur. Le drone reste en vol stationnaire au-dessus de l'animal afin que l'agriculteur le déplace dans une caisse aérée sans laisser d'odeur humaine."
   }
 ];
@@ -245,10 +260,17 @@ function closeAllDetailPanels(except = "") {
   if (except !== "diagram") {
     const panel = document.getElementById("diagram-detail-panel");
     if (panel) panel.classList.add("hidden");
-    document.querySelectorAll(".hotspot").forEach((btn) => {
+    document.querySelectorAll(".principle-step-btn").forEach((btn) => {
       btn.classList.remove("active");
       btn.setAttribute("aria-expanded", "false");
     });
+    const frame = document.querySelector(".principle-visual-frame");
+    const img = document.getElementById("principle-visual-img");
+    if (frame) frame.classList.remove("sensor-view");
+    if (img) {
+      img.src = PRINCIPLE_DEFAULT_IMG;
+      img.alt = PRINCIPLE_DEFAULT_ALT;
+    }
   }
 
   if (except !== "3d" && typeof close3DDetailCallback === "function") {
@@ -321,13 +343,15 @@ function initMobileNav() {
    SCHÉMA INTERACTIF (4 POINTS CLIQUABLES)
    ========================================================================== */
 function initDiagramHotspots() {
-  const hotspots = document.querySelectorAll(".hotspot");
+  const buttons = document.querySelectorAll(".principle-step-btn");
   const panel = document.getElementById("diagram-detail-panel");
   const titleEl = document.getElementById("diagram-detail-title");
   const bodyEl = document.getElementById("diagram-detail-body");
-  if (!hotspots.length || !panel) return;
+  const frame = document.querySelector(".principle-visual-frame");
+  const img = document.getElementById("principle-visual-img");
+  if (!buttons.length || !panel) return;
 
-  hotspots.forEach((btn) => {
+  buttons.forEach((btn) => {
     btn.addEventListener("click", () => {
       const idx = Number(btn.dataset.hotspot);
       const wasActive = btn.classList.contains("active");
@@ -335,13 +359,10 @@ function initDiagramHotspots() {
       closeAllDetailPanels("diagram");
 
       if (wasActive) {
-        panel.classList.add("hidden");
-        btn.classList.remove("active");
-        btn.setAttribute("aria-expanded", "false");
         return;
       }
 
-      hotspots.forEach((b) => {
+      buttons.forEach((b) => {
         b.classList.toggle("active", b === btn);
         b.setAttribute("aria-expanded", b === btn ? "true" : "false");
       });
@@ -349,6 +370,13 @@ function initDiagramHotspots() {
       const info = HOTSPOT_DETAILS[idx];
       titleEl.textContent = info.title;
       bodyEl.textContent = info.body;
+      if (img) {
+        img.src = info.image;
+        img.alt = info.alt;
+      }
+      if (frame) {
+        frame.classList.toggle("sensor-view", Boolean(info.sensorView));
+      }
       panel.classList.remove("hidden");
     });
   });
