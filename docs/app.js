@@ -1,8 +1,11 @@
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+
 /* ==========================================================================
-   FAUCHE & FAONS — Contrôleur d'extraits vidéo multi-caméras & comparateur
+   FAUCHE & FAONS — Contrôleur vidéo multi-caméras, Assemblage 3D & Matériel
    ========================================================================== */
 
-// Renseignez l'identifiant de votre vidéo YouTube une fois publiée (ex: "dQw4w9WgXcQ")
 const YOUTUBE_VIDEO_ID = "";
 
 const SEQUENCES = [
@@ -124,6 +127,92 @@ const BOM_CONFIGS = {
   }
 };
 
+/* ==========================================================================
+   Données des 8 sous-ensembles 3D (avec support chargement .glb optionnel)
+   ========================================================================== */
+const DRONE_PARTS = [
+  {
+    id: "frame",
+    name: "Châssis carbone X-Frame",
+    short: "Structure centrale & bras 3K",
+    specs7: "Envergure 7\" · Bras carbone 5 mm · Entretoises M3",
+    specs10: "Mark4 10\" (473 mm) · Bras carbone 6 mm · Portance élevée",
+    desc: "Structure centrale composée d'une plaque inférieure, d'une plaque supérieure et de quatre bras en fibre de carbone 3K reliés par entretoises aluminium. Supporte l'empilement électronique au centre et les capteurs en extrémité.",
+    glb: "assets/models/frame.glb",
+    explodeOffset: [0, 0, 0]
+  },
+  {
+    id: "propulsion",
+    name: "Propulsion (4× Moteurs & Hélices)",
+    short: "Moteurs brushless + tripales",
+    specs7: "4× 2806.5 KV1300 · Tripales 7 pouces",
+    specs10: "4× RCinpower EX 3115 900Kv · Tripales Gemfan 1050",
+    desc: "Quatre moteurs brushless montés en bout de bras assurent la sustentation et la stabilité face au vent latéral au-dessus des prairies. Les hélices tournent en sens opposé deux à deux (CW / CCW).",
+    glb: "assets/models/motor.glb",
+    explodeOffset: [0, 0.35, 0]
+  },
+  {
+    id: "stack",
+    name: "Stack Contrôleur de Vol F405",
+    short: "GEPRC Taker F405 + ESC 60A",
+    specs7: "Entraxe 30,5×30,5 mm · Gyro ICM42688-P · UART MAVLink",
+    specs10: "Entraxe 30,5×30,5 mm · Gyro ICM42688-P · UART MAVLink",
+    desc: "Double carte empilée sur amortisseurs silicone au cœur du châssis : l'ESC 4-en-1 60A pilote les moteurs tandis que le contrôleur de vol F405 exécute l'asservissement d'attitude et reçoit les consignes du Raspberry Pi 5.",
+    glb: "assets/models/stack_f405.glb",
+    explodeOffset: [0, 0.55, 0]
+  },
+  {
+    id: "pi5",
+    name: "Calculateur IA Raspberry Pi 5",
+    short: "Raspberry Pi 5 + Active Cooler",
+    specs7: "Cortex-A76 2,4 GHz · Dissipateur actif · YOLO26n NCNN",
+    specs10: "Cortex-A76 2,4 GHz · Dissipateur actif · YOLO26n NCNN",
+    desc: "Cerveau embarqué fixé au-dessus de la stack F405 avec son dissipateur actif ventilé. Exécute simultanément l'inférence YOLO26n (~8 à 15 FPS), le décodage ArUco et l'évitement d'obstacles LiDAR.",
+    glb: "assets/models/raspberry_pi_5.glb",
+    explodeOffset: [0, 1.15, 0]
+  },
+  {
+    id: "lidar",
+    name: "LiDAR 360° Slamtec RPLiDAR C1",
+    short: "Dôme télémètre laser supérieur",
+    specs7: "Portée 12 m · Balayage 360° · Liaison USB/UART",
+    specs10: "Portée 12 m · Balayage 360° · Liaison USB/UART",
+    desc: "Monté sur la platine supérieure dégagée pour offrir un champ de vision horizontal complet à 360°, il détecte les arbres et lisières boisées en bout de parcelle lors des demi-tours.",
+    glb: "assets/models/rplidar_c1.glb",
+    explodeOffset: [0, 1.85, 0]
+  },
+  {
+    id: "cam_nadir",
+    name: "Caméra Nadir (Sony IMX708)",
+    short: "Visée verticale sol · YOLO26n",
+    specs7: "Capteur 12 MP · Nappe MIPI CSI-2 · Détection faons",
+    specs10: "Capteur 12 MP · Nappe MIPI CSI-2 · Détection faons",
+    desc: "Installée sous le nez du châssis avec visée verticale vers le sol, elle inspecte en continu la bande de 8,0 m devant la faucheuse pour repérer le pelage tacheté des faons.",
+    glb: "assets/models/camera_nadir.glb",
+    explodeOffset: [0, -0.85, 0.35]
+  },
+  {
+    id: "cam_rear",
+    name: "Caméra Arrière ArUco & GPS M10",
+    short: "Suivi tracteur + module GNSS",
+    specs7: "Caméra IMX708 inclinée 25° + GPS M10 GLONASS",
+    specs10: "Caméra IMX708 inclinée 25° + GPS M10 magnétomètre",
+    desc: "La caméra arrière verrouille visuellement les marqueurs ArUco du tracteur (ID 1 en patrouille, ID 0 pour l'atterrissage sur le toit), tandis que le module GPS M10 assure le positionnement global et le retour sécurité.",
+    glb: "assets/models/camera_rear.glb",
+    explodeOffset: [0, 0.7, -1.05]
+  },
+  {
+    id: "battery_lora",
+    name: "Pack Batterie 6S & Liaison LoRa",
+    short: "Cellules Molicel P42A + Heltec V3",
+    specs7: "Pack 6S1P (4 200 mAh / 93 Wh) + LoRa 868 MHz + ELRS",
+    specs10: "Pack 6S2P (8 400 mAh / 186 Wh) + LoRa 868 MHz + ELRS",
+    desc: "Le pack batterie Li-ion 21700 s'installe sur le berceau supérieur à changement rapide, accompagné du nœud radio Heltec LoRa 868 MHz qui transmet l'alerte de freinage à la cabine du tracteur.",
+    glb: "assets/models/battery_lora.glb",
+    explodeOffset: [0, 1.5, -0.45]
+  }
+];
+
 let currentSeq = 0;
 let currentSource = "clip";
 
@@ -134,6 +223,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initViewTabs();
   initBomSwitcher();
   initJuryButton();
+  initDrone3DViewer();
 });
 
 function initHeroMediaFallback() {
@@ -185,7 +275,7 @@ function initChapterVideoFallback() {
 }
 
 function initSequenceControls() {
-  const buttons = document.querySelectorAll(".chapter-btn");
+  const buttons = document.querySelectorAll("#chapter-nav .chapter-btn");
   buttons.forEach((btn) => {
     btn.addEventListener("click", () => {
       currentSeq = Number(btn.dataset.idx);
@@ -197,7 +287,7 @@ function initSequenceControls() {
 }
 
 function initViewTabs() {
-  const tabs = document.querySelectorAll(".view-tab");
+  const tabs = document.querySelectorAll("#simulation .view-tab");
   tabs.forEach((tab) => {
     tab.addEventListener("click", () => {
       currentSource = tab.dataset.source;
@@ -317,4 +407,496 @@ function initJuryButton() {
     document.body.classList.toggle("jury-mode");
     btn.classList.toggle("active");
   });
+}
+
+/* ==========================================================================
+   MOTEUR 3D INTERACTIF & SIMULATION DE MONTAGE (THREE.JS)
+   ========================================================================== */
+function initDrone3DViewer() {
+  const canvas = document.getElementById("drone-3d-canvas");
+  const wrap = document.getElementById("cad-canvas-wrap");
+  if (!canvas || !wrap) return;
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  const scene = new THREE.Scene();
+
+  const camera = new THREE.PerspectiveCamera(38, wrap.clientWidth / wrap.clientHeight, 0.1, 50);
+  const DEFAULT_CAM_POS = new THREE.Vector3(3.4, 2.35, 3.65);
+  camera.position.copy(DEFAULT_CAM_POS);
+
+  const controls = new OrbitControls(camera, canvas);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.06;
+  controls.minDistance = 1.8;
+  controls.maxDistance = 9.5;
+  controls.target.set(0, 0.2, 0);
+
+  // Éclairage studio doux
+  const hemiLight = new THREE.HemisphereLight(0xffffff, 0xe8e4dc, 1.35);
+  scene.add(hemiLight);
+
+  const dirLight = new THREE.DirectionalLight(0xffffff, 1.45);
+  dirLight.position.set(4.5, 7, 4);
+  dirLight.castShadow = true;
+  dirLight.shadow.mapSize.set(1024, 1024);
+  scene.add(dirLight);
+
+  const rimLight = new THREE.DirectionalLight(0xdbe7f8, 0.65);
+  rimLight.position.set(-4, 3, -4);
+  scene.add(rimLight);
+
+  // Grille technique au sol
+  const grid = new THREE.GridHelper(6, 24, 0xd8d3c8, 0xe8e4dc);
+  grid.position.y = -0.85;
+  scene.add(grid);
+
+  // Matériaux CAD réalistes
+  const mats = {
+    carbon: new THREE.MeshStandardMaterial({ color: 0x222326, roughness: 0.42, metalness: 0.25 }),
+    alu: new THREE.MeshStandardMaterial({ color: 0x9aa2ae, roughness: 0.3, metalness: 0.8 }),
+    pcbDark: new THREE.MeshStandardMaterial({ color: 0x1b2838, roughness: 0.45, metalness: 0.15 }),
+    pcbGreen: new THREE.MeshStandardMaterial({ color: 0x1f5e3b, roughness: 0.48, metalness: 0.12 }),
+    copper: new THREE.MeshStandardMaterial({ color: 0xb86b35, roughness: 0.35, metalness: 0.85 }),
+    accentBlue: new THREE.MeshStandardMaterial({ color: 0x2b4c7e, roughness: 0.35, metalness: 0.3 }),
+    batteryCell: new THREE.MeshStandardMaterial({ color: 0x3a5a78, roughness: 0.4, metalness: 0.2 }),
+    lens: new THREE.MeshStandardMaterial({ color: 0x101318, roughness: 0.15, metalness: 0.9 }),
+    prop: new THREE.MeshStandardMaterial({ color: 0x3b3d42, roughness: 0.4, metalness: 0.1, transparent: true, opacity: 0.86 }),
+    fovCone: new THREE.MeshBasicMaterial({ color: 0x2b4c7e, transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false }),
+    guideLine: new THREE.LineDashedMaterial({ color: 0x2b4c7e, dashSize: 0.06, gapSize: 0.04, transparent: true, opacity: 0.55 })
+  };
+
+  let cadSize = 7;
+  let explodeFactor = 0; // 0 = assemblé, 1 = éclaté
+  let targetExplode = 0;
+  let selectedPartId = null;
+  let assemblyAnimActive = false;
+  let assemblyStepProgress = 8; // 0 -> 8 sous-ensembles montés
+
+  const droneRoot = new THREE.Group();
+  scene.add(droneRoot);
+
+  const partGroups = {};
+  const propellers = [];
+  const guideLines = [];
+  const selectableMeshes = [];
+  const gltfLoader = new GLTFLoader();
+
+  function registerPart(partDef, group) {
+    group.userData.partId = partDef.id;
+    group.userData.basePos = group.position.clone();
+    group.userData.explodeOffset = new THREE.Vector3(...partDef.explodeOffset);
+    group.traverse((obj) => {
+      if (obj.isMesh) {
+        obj.userData.partId = partDef.id;
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+        selectableMeshes.push(obj);
+      }
+    });
+    partGroups[partDef.id] = group;
+    droneRoot.add(group);
+
+    // Ligne pointillée d'axe de montage
+    const offset = group.userData.explodeOffset;
+    if (offset.lengthSq() > 0.001) {
+      const pts = [
+        group.userData.basePos.clone(),
+        group.userData.basePos.clone().add(offset)
+      ];
+      const geom = new THREE.BufferGeometry().setFromPoints(pts);
+      const line = new THREE.Line(geom, mats.guideLine);
+      line.computeLineDistances();
+      line.visible = false;
+      droneRoot.add(line);
+      guideLines.push(line);
+    }
+
+    // Chargement automatique d'un vrai modèle .glb s'il est ajouté dans docs/assets/models/
+    gltfLoader.load(
+      partDef.glb,
+      (gltf) => {
+        while (group.children.length) group.remove(group.children[0]);
+        const model = gltf.scene;
+        model.traverse((obj) => {
+          if (obj.isMesh) {
+            obj.userData.partId = partDef.id;
+            obj.castShadow = true;
+            obj.receiveShadow = true;
+            selectableMeshes.push(obj);
+          }
+        });
+        group.add(model);
+      },
+      undefined,
+      () => {
+        // Aucun fichier .glb externe détecté : conservation du modèle 3D paramétrique natif
+      }
+    );
+  }
+
+  function buildDroneAssembly() {
+    while (droneRoot.children.length) droneRoot.remove(droneRoot.children[0]);
+    propellers.length = 0;
+    guideLines.length = 0;
+    selectableMeshes.length = 0;
+
+    const scaleArm = cadSize === 10 ? 1.32 : 1.0;
+    const propRadius = cadSize === 10 ? 0.62 : 0.44;
+
+    // 1. Châssis carbone X-Frame
+    const frameGroup = new THREE.Group();
+    const bottomPlate = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.03, 1.15), mats.carbon);
+    bottomPlate.position.y = 0;
+    const topPlate = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.025, 1.02), mats.carbon);
+    topPlate.position.y = 0.24;
+    frameGroup.add(bottomPlate, topPlate);
+
+    // 4 bras carbone en X + entretoises
+    const armAngles = [Math.PI / 4, (3 * Math.PI) / 4, -Math.PI / 4, (-3 * Math.PI) / 4];
+    armAngles.forEach((ang) => {
+      const armLen = 1.15 * scaleArm;
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.035, armLen), mats.carbon);
+      arm.position.set(Math.sin(ang) * (armLen * 0.48), 0.02, Math.cos(ang) * (armLen * 0.48));
+      arm.rotation.y = ang;
+      frameGroup.add(arm);
+    });
+    [
+      [-0.22, -0.4], [0.22, -0.4], [-0.22, 0.4], [0.22, 0.4],
+      [-0.22, 0], [0.22, 0]
+    ].forEach(([sx, sz]) => {
+      const standoff = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.22, 12), mats.alu);
+      standoff.position.set(sx, 0.12, sz);
+      frameGroup.add(standoff);
+    });
+    registerPart(DRONE_PARTS[0], frameGroup);
+
+    // 2. Propulsion (4 moteurs + hélices tripales)
+    const propGroup = new THREE.Group();
+    armAngles.forEach((ang, idx) => {
+      const dist = 0.98 * scaleArm;
+      const mx = Math.sin(ang) * dist;
+      const mz = Math.cos(ang) * dist;
+
+      const motorUnit = new THREE.Group();
+      motorUnit.position.set(mx, 0.04, mz);
+
+      const stator = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.06, 20), mats.copper);
+      stator.position.y = 0.03;
+      const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.075, 20), mats.alu);
+      bell.position.y = 0.085;
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.07, 12), mats.alu);
+      shaft.position.y = 0.14;
+      motorUnit.add(stator, bell, shaft);
+
+      const rotor = new THREE.Group();
+      rotor.position.y = 0.145;
+      for (let b = 0; b < 3; b++) {
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.008, propRadius), mats.prop);
+        const bAng = (b * 2 * Math.PI) / 3;
+        blade.position.set(Math.sin(bAng) * (propRadius * 0.48), 0, Math.cos(bAng) * (propRadius * 0.48));
+        blade.rotation.y = bAng;
+        blade.rotation.z = idx % 2 === 0 ? 0.14 : -0.14;
+        rotor.add(blade);
+      }
+      motorUnit.add(rotor);
+      propellers.push({ mesh: rotor, dir: idx % 2 === 0 ? 1 : -1 });
+      propGroup.add(motorUnit);
+    });
+    registerPart(DRONE_PARTS[1], propGroup);
+
+    // 3. Stack Contrôleur de vol F405 + ESC 60A
+    const stackGroup = new THREE.Group();
+    stackGroup.position.set(0, 0.07, 0.05);
+    const escBoard = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.02, 0.28), mats.pcbDark);
+    const fcBoard = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.02, 0.26), mats.accentBlue);
+    fcBoard.position.y = 0.055;
+    const mcu = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.015, 0.07), mats.carbon);
+    mcu.position.y = 0.07;
+    stackGroup.add(escBoard, fcBoard, mcu);
+    registerPart(DRONE_PARTS[2], stackGroup);
+
+    // 4. Raspberry Pi 5 + Active Cooler
+    const piGroup = new THREE.Group();
+    piGroup.position.set(0, 0.27, 0.12);
+    const piBoard = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.018, 0.54), mats.pcbGreen);
+    const cooler = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.055, 0.36), mats.alu);
+    cooler.position.set(0, 0.036, -0.02);
+    const fanHub = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.06, 20), mats.carbon);
+    fanHub.position.set(0, 0.038, 0.02);
+    const usbPort = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.07, 0.09), mats.alu);
+    usbPort.position.set(0, 0.04, 0.23);
+    piGroup.add(piBoard, cooler, fanHub, usbPort);
+    registerPart(DRONE_PARTS[3], piGroup);
+
+    // 5. LiDAR 360° Slamtec RPLiDAR C1
+    const lidarGroup = new THREE.Group();
+    lidarGroup.position.set(0, 0.36, 0.28);
+    const lidarBase = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.24), mats.carbon);
+    const lidarTurret = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.085, 24), mats.accentBlue);
+    lidarTurret.position.y = 0.065;
+    const lidarCap = new THREE.Mesh(new THREE.CylinderGeometry(0.108, 0.108, 0.015, 24), mats.alu);
+    lidarCap.position.y = 0.11;
+    lidarGroup.add(lidarBase, lidarTurret, lidarCap);
+    registerPart(DRONE_PARTS[4], lidarGroup);
+
+    // 6. Caméra Nadir (Sony IMX708) + cône de détection
+    const nadirGroup = new THREE.Group();
+    nadirGroup.position.set(0, -0.05, 0.42);
+    const camBoard = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.018, 0.15), mats.pcbDark);
+    const lensBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.055, 18), mats.lens);
+    lensBarrel.position.y = -0.032;
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.72, 24, 1, true), mats.fovCone);
+    cone.position.y = -0.40;
+    nadirGroup.add(camBoard, lensBarrel, cone);
+    registerPart(DRONE_PARTS[5], nadirGroup);
+
+    // 7. Caméra Arrière ArUco (inclinée 25°) + GPS M10
+    const rearGroup = new THREE.Group();
+    rearGroup.position.set(0, 0.24, -0.52);
+    const rearMount = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.06), mats.carbon);
+    rearMount.rotation.x = 0.42;
+    const rearLens = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.042, 0.05, 16), mats.lens);
+    rearLens.rotation.x = Math.PI / 2 + 0.42;
+    rearLens.position.set(0, -0.01, -0.035);
+    const gpsMast = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.14, 10), mats.alu);
+    gpsMast.position.set(0.16, 0.08, 0.04);
+    const gpsPuck = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.03, 0.12), mats.carbon);
+    gpsPuck.position.set(0.16, 0.15, 0.04);
+    rearGroup.add(rearMount, rearLens, gpsMast, gpsPuck);
+    registerPart(DRONE_PARTS[6], rearGroup);
+
+    // 8. Pack Batterie Li-ion (6S1P ou 6S2P) + Module LoRa 868 MHz
+    const batGroup = new THREE.Group();
+    batGroup.position.set(0, 0.34, -0.26);
+    const cols = cadSize === 10 ? 6 : 3;
+    const rows = 2;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const cell = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.26, 14), mats.batteryCell);
+        cell.rotation.z = Math.PI / 2;
+        cell.position.set(
+          0,
+          r * 0.078,
+          (c - (cols - 1) / 2) * 0.078
+        );
+        batGroup.add(cell);
+      }
+    }
+    const loraBoard = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.025, 0.26), mats.pcbDark);
+    loraBoard.position.set(-0.22, 0.03, 0);
+    const loraAntenna = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.014, 0.28, 10), mats.carbon);
+    loraAntenna.position.set(-0.22, 0.17, -0.1);
+    batGroup.add(loraBoard, loraAntenna);
+    registerPart(DRONE_PARTS[7], batGroup);
+
+    applyExplodeState(explodeFactor);
+    renderPartsSidebar();
+  }
+
+  function applyExplodeState(factor) {
+    DRONE_PARTS.forEach((p, idx) => {
+      const grp = partGroups[p.id];
+      if (!grp) return;
+
+      // Si l'animation séquentielle de montage est active, chaque pièce descend à son tour
+      let localFactor = factor;
+      if (assemblyAnimActive) {
+        const mountedRatio = Math.max(0, Math.min(1, assemblyStepProgress - idx));
+        localFactor = 1 - mountedRatio;
+      }
+
+      grp.position.copy(grp.userData.basePos).addScaledVector(grp.userData.explodeOffset, localFactor);
+    });
+
+    guideLines.forEach((line) => {
+      line.visible = factor > 0.04 || assemblyAnimActive;
+    });
+
+    const pct = Math.round(factor * 100);
+    const slider = document.getElementById("explode-slider");
+    const valEl = document.getElementById("explode-value");
+    if (slider) slider.value = String(pct);
+    if (valEl) valEl.textContent = `${pct} %`;
+  }
+
+  function selectPart(partId) {
+    selectedPartId = partId;
+    const part = DRONE_PARTS.find((p) => p.id === partId);
+
+    document.querySelectorAll("#cad-parts-list .chapter-btn").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.partId === partId);
+    });
+
+    // Mise en évidence subtile de la pièce sélectionnée
+    Object.entries(partGroups).forEach(([id, grp]) => {
+      grp.traverse((obj) => {
+        if (obj.isMesh && obj.material && obj.material.emissive) {
+          obj.material.emissive.setHex(id === partId ? 0x1b3358 : 0x000000);
+        }
+      });
+    });
+
+    const titleEl = document.getElementById("cad-part-title");
+    const specsEl = document.getElementById("cad-part-specs");
+    const descEl = document.getElementById("cad-part-desc");
+
+    if (!part) {
+      titleEl.textContent =
+        cadSize === 10
+          ? "Drone 10\" Mark4 — Configuration produit fini (6S2P)"
+          : "Drone 7\" — Configuration d'essai (6S1P)";
+      specsEl.textContent =
+        cadSize === 10
+          ? "Empattement 473 mm · Pack 6S2P · Autonomie ~32 min"
+          : "Empattement 315 mm · Pack 6S1P · Autonomie ~20 min";
+      descEl.textContent =
+        "Cliquez sur un composant directement dans la vue 3D ou dans la liste ci-contre pour isoler son emplacement, son interface de communication et son rôle dans la boucle autonome.";
+      return;
+    }
+
+    titleEl.textContent = part.name;
+    specsEl.textContent = cadSize === 10 ? part.specs10 : part.specs7;
+    descEl.textContent = part.desc;
+  }
+
+  function renderPartsSidebar() {
+    const listEl = document.getElementById("cad-parts-list");
+    if (!listEl) return;
+    listEl.innerHTML = DRONE_PARTS.map(
+      (p) => `
+      <button type="button" class="chapter-btn ${selectedPartId === p.id ? "active" : ""}" data-part-id="${p.id}">
+        <span class="chapter-dot" aria-hidden="true"></span>
+        <div class="chapter-meta">
+          <strong>${p.name}</strong>
+          <span>${p.short}</span>
+        </div>
+      </button>`
+    ).join("");
+
+    listEl.querySelectorAll(".chapter-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.partId;
+        selectPart(selectedPartId === id ? null : id);
+      });
+    });
+  }
+
+  // Événements UI 3D
+  const slider = document.getElementById("explode-slider");
+  slider?.addEventListener("input", () => {
+    assemblyAnimActive = false;
+    targetExplode = Number(slider.value) / 100;
+    explodeFactor = targetExplode;
+    applyExplodeState(explodeFactor);
+    document.getElementById("cad-step-badge").textContent =
+      explodeFactor > 0.05 ? `Vue éclatée · ${Math.round(explodeFactor * 100)} %` : "Assemblage complet · 8 / 8 sous-ensembles";
+  });
+
+  document.getElementById("btn-3d-explode")?.addEventListener("click", () => {
+    assemblyAnimActive = false;
+    targetExplode = targetExplode > 0.5 ? 0 : 1;
+    document.getElementById("cad-step-badge").textContent =
+      targetExplode > 0.5 ? "Vue éclatée · 100 %" : "Assemblage complet · 8 / 8 sous-ensembles";
+  });
+
+  document.getElementById("btn-3d-assemble")?.addEventListener("click", () => {
+    assemblyAnimActive = true;
+    assemblyStepProgress = 0;
+    explodeFactor = 1;
+    targetExplode = 0;
+    selectPart(null);
+  });
+
+  document.getElementById("btn-3d-reset")?.addEventListener("click", () => {
+    camera.position.copy(DEFAULT_CAM_POS);
+    controls.target.set(0, 0.2, 0);
+    selectPart(null);
+  });
+
+  document.querySelectorAll(".cad-size-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      cadSize = Number(btn.dataset.cadSize);
+      document.querySelectorAll(".cad-size-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      buildDroneAssembly();
+      selectPart(selectedPartId);
+    });
+  });
+
+  // Clic sur une pièce 3D (Raycasting)
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  let downPos = { x: 0, y: 0 };
+
+  canvas.addEventListener("pointerdown", (e) => {
+    downPos = { x: e.clientX, y: e.clientY };
+  });
+
+  canvas.addEventListener("pointerup", (e) => {
+    if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 5) return;
+    const rect = canvas.getBoundingClientRect();
+    pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    const hits = raycaster.intersectObjects(selectableMeshes, false);
+    if (hits.length > 0 && hits[0].object.userData.partId) {
+      selectPart(hits[0].object.userData.partId);
+    } else {
+      selectPart(null);
+    }
+  });
+
+  // Redimensionnement responsive
+  window.addEventListener("resize", () => {
+    if (!wrap.clientWidth || !wrap.clientHeight) return;
+    camera.aspect = wrap.clientWidth / wrap.clientHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+  });
+
+  buildDroneAssembly();
+  selectPart(null);
+
+  // Boucle de rendu 60 FPS
+  let lastTime = performance.now();
+  function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    if (assemblyAnimActive) {
+      assemblyStepProgress += dt * 1.45;
+      const stepIdx = Math.min(DRONE_PARTS.length - 1, Math.floor(assemblyStepProgress));
+      const mountedCount = Math.min(DRONE_PARTS.length, Math.floor(assemblyStepProgress) + 1);
+      document.getElementById("cad-step-badge").textContent =
+        `Montage étape ${mountedCount}/${DRONE_PARTS.length} · ${DRONE_PARTS[stepIdx].name}`;
+      applyExplodeState(1);
+
+      if (assemblyStepProgress >= DRONE_PARTS.length) {
+        assemblyAnimActive = false;
+        explodeFactor = 0;
+        targetExplode = 0;
+        applyExplodeState(0);
+        document.getElementById("cad-step-badge").textContent = "Assemblage terminé · Prêt au vol";
+      }
+    } else if (Math.abs(explodeFactor - targetExplode) > 0.002) {
+      explodeFactor += (targetExplode - explodeFactor) * Math.min(1, dt * 8);
+      applyExplodeState(explodeFactor);
+    }
+
+    // Rotation douce des hélices lorsque le drone est assemblé
+    const spinSpeed = explodeFactor < 0.08 && !assemblyAnimActive ? 6.5 : 0.4;
+    propellers.forEach((p) => {
+      p.mesh.rotation.y += p.dir * spinSpeed * dt;
+    });
+
+    controls.update();
+    renderer.render(scene, camera);
+  }
+
+  requestAnimationFrame(animate);
 }

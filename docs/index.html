@@ -8,7 +8,15 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=6" />
+  <link rel="stylesheet" href="style.css?v=7" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+    }
+  }
+  </script>
 </head>
 <body>
 
@@ -23,6 +31,7 @@
       <nav class="site-nav" aria-label="Navigation principale">
         <a href="#enjeux">Enjeux</a>
         <a href="#simulation">Simulation</a>
+        <a href="#assemblage-3d">Assemblage 3D</a>
         <a href="#architecture">Architecture IA</a>
         <a href="#budget">Matériel &amp; Budget</a>
         <a href="#equipe">Équipe</a>
@@ -57,7 +66,7 @@
           </p>
           <div class="hero-buttons">
             <a href="#simulation" class="btn btn-dark">Explorer la simulation</a>
-            <a href="#budget" class="btn btn-outline">Configurations &amp; budget</a>
+            <a href="#assemblage-3d" class="btn btn-outline">Vue 3D du drone</a>
           </div>
         </div>
 
@@ -187,19 +196,16 @@
         <!-- Lecteur principal + liste des séquences -->
         <div class="showcase-layout">
           <div class="showcase-media">
-            <!-- Lecteur vidéo unifié (Cinéma / Capteur Nadir / Capteur Arrière) -->
             <div id="sim-video-box" class="stage-box">
               <video id="chapter-video" controls muted loop playsinline poster="assets/chap_01_cine.jpg">
                 <source id="chapter-video-src" src="assets/chap_01.mp4" type="video/mp4" />
               </video>
             </div>
 
-            <!-- Fallback image uniquement si la vidéo capteur n'est pas encore générée -->
             <div id="sim-image-box" class="stage-box sensor-fit hidden">
               <img id="chapter-sensor-img" src="assets/chap_01_nadir.jpg" alt="Flux capteur embarqué du drone" />
             </div>
 
-            <!-- Intégration vidéo YouTube -->
             <div id="sim-youtube-box" class="stage-box youtube-box hidden">
               <div id="yt-container" class="yt-container">
                 <div class="yt-empty">
@@ -215,7 +221,6 @@
               </div>
             </div>
 
-            <!-- Légende détaillée sous le lecteur -->
             <div class="showcase-caption">
               <div class="caption-top">
                 <h3 id="chap-title">Décollage &amp; balayage initial PRE_SCAN</h3>
@@ -227,7 +232,6 @@
             </div>
           </div>
 
-          <!-- Colonne des séquences -->
           <div class="chapter-nav" id="chapter-nav">
             <button type="button" class="chapter-btn active" data-idx="0">
               <span class="chapter-dot" aria-hidden="true"></span>
@@ -281,8 +285,71 @@
       </div>
     </section>
 
+    <!-- SECTION : EXPLORATEUR 3D INTERACTIF & SIMULATION DU MONTAGE -->
+    <section class="section" id="assemblage-3d">
+      <div class="container">
+        <div class="split-intro">
+          <div>
+            <span class="section-index">Jumeau matériel 3D</span>
+            <h2>Architecture mécanique &amp; simulation du montage.</h2>
+          </div>
+          <p class="section-intro-text">
+            Manipulez le modèle 3D du drone en rotation libre, utilisez le curseur d'éclatement pour inspecter l'empilement des cartes électroniques et capteurs, ou lancez l'animation séquentielle d'assemblage.
+          </p>
+        </div>
+
+        <!-- Barre de commandes 3D -->
+        <div class="viewer-toolbar">
+          <div class="view-tabs">
+            <button type="button" class="view-tab active" id="btn-3d-assemble">Simuler le montage</button>
+            <button type="button" class="view-tab" id="btn-3d-explode">Vue éclatée</button>
+            <button type="button" class="view-tab" id="btn-3d-reset">Réinitialiser caméra</button>
+          </div>
+
+          <div class="cad-frame-switch" role="group" aria-label="Châssis 3D">
+            <button type="button" class="cad-size-btn active" data-cad-size="7">Châssis 7" (6S1P)</button>
+            <button type="button" class="cad-size-btn" data-cad-size="10">Châssis 10" Mark4 (6S2P)</button>
+          </div>
+        </div>
+
+        <div class="cad-layout">
+          <!-- Scène WebGL Three.js -->
+          <div class="cad-stage-card">
+            <div class="cad-canvas-wrap" id="cad-canvas-wrap">
+              <canvas id="drone-3d-canvas"></canvas>
+              <div class="cad-overlay-top">
+                <span class="mono-pill" id="cad-step-badge">Assemblage complet · 8 / 8 sous-ensembles</span>
+                <span class="cad-hint">Clic gauche : pivoter · Molette : zoomer · Clic pièce : inspecter</span>
+              </div>
+            </div>
+
+            <!-- Curseur manuel d'éclatement -->
+            <div class="cad-slider-bar">
+              <label for="explode-slider">Éclatement</label>
+              <input type="range" id="explode-slider" min="0" max="100" value="0" />
+              <span class="mono-pill" id="explode-value">0 %</span>
+            </div>
+
+            <!-- Fiche du composant sélectionné -->
+            <div class="showcase-caption">
+              <div class="caption-top">
+                <h3 id="cad-part-title">Drone complet — Architecture multicouche</h3>
+                <span class="spec-pill" id="cad-part-specs">Empattement 315 mm (7") · Masse ~1,45 kg</span>
+              </div>
+              <p id="cad-part-desc">
+                Cliquez sur un composant directement dans la vue 3D ou dans la liste ci-contre pour isoler son emplacement, son interface de communication et son rôle dans la boucle autonome.
+              </p>
+            </div>
+          </div>
+
+          <!-- Liste interactive des 8 sous-ensembles -->
+          <div class="chapter-nav" id="cad-parts-list"></div>
+        </div>
+      </div>
+    </section>
+
     <!-- SECTION : ARCHITECTURE SYSTÈME -->
-    <section class="section" id="architecture">
+    <section class="section section-stone" id="architecture">
       <div class="container">
         <div class="split-intro">
           <div>
@@ -458,12 +525,13 @@
       <div class="footer-links">
         <a href="https://github.com/nathancarton88-web/fauche-et-faons-isaac" target="_blank" rel="noopener">GitHub</a>
         <a href="#simulation">Simulation</a>
+        <a href="#assemblage-3d">Assemblage 3D</a>
         <a href="#budget">Budget</a>
         <a href="#equipe">Équipe</a>
       </div>
     </div>
   </footer>
 
-  <script src="app.js?v=6"></script>
+  <script type="module" src="app.js?v=7"></script>
 </body>
 </html>
