@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fauche & Faons — Drone Éclaireur Autonome | Polytech Grenoble</title>
+  <meta name="description" content="Système collaboratif drone-tracteur autonome avec IA embarquée (YOLO26n, LiDAR 360°, ArUco, LoRa) pour sauver les faons lors de la fauche. Candidature BeSponsored by JPP 2027." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Fond topographique subtil -->
+  <div class="bg-grid" aria-hidden="true"></div>
+
+  <!-- Navigation fixe -->
+  <header class="navbar" id="navbar">
+    <div class="container nav-inner">
+      <a href="#top" class="brand">
+        <span class="brand-dot"></span>
+        <span>FAUCHE <span class="accent">&amp;</span> FAONS</span>
+      </a>
+
+      <nav class="nav-links" id="nav-links">
+        <a href="#probleme">Enjeux</a>
+        <a href="#simulateur">Simulateur Interactif</a>
+        <a href="#architecture">Architecture IA</a>
+        <a href="#budget">Budget &amp; Matériel</a>
+        <a href="#equipe">Équipe Polytech</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button class="btn btn-ghost btn-sm" id="btn-jury-mode" title="Basculer l'affichage épuré pour présentation orale">
+          <span class="pulse-mini"></span> Mode Jury
+        </button>
+        <a href="https://github.com/nathancarton88-web/fauche-et-faons-isaac" target="_blank" rel="noopener" class="btn btn-outline btn-sm">
+          GitHub ↗
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- HERO SECTION -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-content reveal">
+          <div class="pill-badge">
+            <span class="pill-dot"></span>
+            Polytech Grenoble · Filière IESE · Candidature BeSponsored by JPP 2027
+          </div>
+          <h1>
+            Protéger la faune sauvage avant le passage de la <span class="gradient-text">barre de fauche</span>.
+          </h1>
+          <p class="hero-lead">
+            Un drone éclaireur autonome guidé par vision embarquée (<strong>YOLO26n</strong>, suivi visuel <strong>ArUco</strong> et <strong>LiDAR 360°</strong>) détecte les faons tapis dans les herbes hautes et alerte instantanément le tracteur par liaison radio <strong>LoRa</strong>.
+          </p>
+
+          <div class="hero-cta">
+            <a href="#simulateur" class="btn btn-primary">
+              Explorer la mission interactive ↓
+            </a>
+            <a href="#budget" class="btn btn-secondary">
+              Voir le prototype &amp; budget (635 €)
+            </a>
+          </div>
+
+          <div class="hero-kpis">
+            <div class="kpi-card">
+              <span class="kpi-value" data-target="8.0" data-suffix=" m">8,0 m</span>
+              <span class="kpi-label">Largeur barre de fauche</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-value" data-target="6.5" data-suffix=" m">6,5 m</span>
+              <span class="kpi-label">Altitude vol éclaireur</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-value" data-target="8" data-suffix=" FPS">~8 FPS</span>
+              <span class="kpi-label">YOLO26n NCNN sur Pi 5</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-value" data-target="100" data-suffix=" %">100 %</span>
+              <span class="kpi-label">Étudiants Polytech</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Aperçu Radar / Télémétrie Hero -->
+        <div class="hero-visual reveal">
+          <div class="telemetry-shell">
+            <div class="shell-topbar">
+              <div class="dots"><span></span><span></span><span></span></div>
+              <span class="mono-tag">ISAAC SIM + PEGASUS · TWIN LIVE</span>
+              <span class="status-live">● ACTIF</span>
+            </div>
+            <canvas id="hero-radar-canvas" width="540" height="360"></canvas>
+            <div class="shell-footer">
+              <div>
+                <span class="micro-label">SUIVI RELATIF</span>
+                <strong class="mono">ArUco ID 1 · Δx = +9,5 m</strong>
+              </div>
+              <div>
+                <span class="micro-label">LIAISON CABINE</span>
+                <strong class="mono text-emerald">LoRa 868 MHz · OK</strong>
+              </div>
+              <div>
+                <span class="micro-label">PERCEPTION</span>
+                <strong class="mono text-amber">RGB IMX708 + LiDAR 360°</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ENJEUX & PROBLÉMATIQUE -->
+    <section class="section" id="probleme">
+      <div class="container">
+        <div class="section-header reveal">
+          <span class="section-kicker">01 · PROBLÉMATIQUE &amp; IMPACT SOCIÉTAL</span>
+          <h2>Pourquoi les caméras thermiques échouent lors des fauches de printemps</h2>
+          <p>
+            Au printemps, les faons de chevreuil restent tapis immobiles par réflexe de camouflage. Les solutions thermiques actuelles perdent leur contraste dès que le soleil chauffe la prairie — précisément aux heures de fauche.
+          </p>
+        </div>
+
+        <div class="cards-3">
+          <article class="feature-card reveal">
+            <div class="icon-box icon-amber">☀</div>
+            <h3>Limite du thermique en journée</h3>
+            <p>
+              Lorsque l'herbe et le sol dépassent 25–30 °C au soleil, la signature infrarouge d'un faon se fond dans le décor, générant faux négatifs et passages manqués.
+            </p>
+          </article>
+
+          <article class="feature-card reveal">
+            <div class="icon-box icon-emerald">👁</div>
+            <h3>Vision RGB basse altitude + IA</h3>
+            <p>
+              À <strong>6,5 m</strong> d'altitude, notre caméra haute définition (Sony IMX708) couplée à <strong>YOLO26n</strong> distingue le pelage tacheté même sous couvert végétal dense.
+            </p>
+          </article>
+
+          <article class="feature-card reveal">
+            <div class="icon-box icon-blue">🛡</div>
+            <h3>Sauvetage sans contact humain</h3>
+            <p>
+              Le tracteur s'arrête avant la zone critique ; l'agriculteur met le faon à l'abri en caisse aérée (zéro dépôt d'odeur humaine) avant de reprendre la fauche.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- SIMULATEUR INTERACTIF & VIDÉO PITCH -->
+    <section class="section section-alt" id="simulateur">
+      <div class="container">
+        <div class="section-header reveal">
+          <span class="section-kicker">02 · JUMEAU NUMÉRIQUE &amp; DÉMONSTRATION</span>
+          <h2>Explorez chaque étape de la mission autonome</h2>
+          <p>
+            Naviguez entre les 6 séquences clés validées sous <strong>NVIDIA Isaac Sim</strong> et <strong>Pegasus Simulator</strong>, ou lancez directement notre vidéo de présentation BeSponsored.
+          </p>
+        </div>
+
+        <!-- Onglets de mode : Simulateur Tactique vs Vidéo YouTube -->
+        <div class="sim-controls-bar reveal">
+          <div class="view-switcher" role="tablist">
+            <button class="switch-btn active" data-view="tactical">Vue Tactique &amp; Capteurs 2D</button>
+            <button class="switch-btn" data-view="nadir">Caméra Nadir (YOLO26n)</button>
+            <button class="switch-btn" data-view="rear">Caméra Arrière (ArUco)</button>
+            <button class="switch-btn" data-view="youtube">Vidéo Pitch YouTube (3–5 min)</button>
+          </div>
+          <div class="playback-controls">
+            <button class="btn btn-sm btn-outline" id="btn-play-pause">⏸ Pause simu</button>
+            <span class="mono-badge" id="sim-phase-badge">PHASE : PATROL_PASS</span>
+          </div>
+        </div>
+
+        <div class="sim-workspace reveal">
+          <!-- Sélecteur de chapitres à gauche -->
+          <div class="chapter-list" id="chapter-list">
+            <button class="chapter-item active" data-chapter="0">
+              <span class="chap-num">01</span>
+              <div class="chap-text">
+                <strong>Décollage &amp; PRE_SCAN</strong>
+                <span>Élimination de l'angle mort (2,2 m → 9,5 m)</span>
+              </div>
+              <span class="chap-time mono">00:15</span>
+            </button>
+
+            <button class="chapter-item" data-chapter="1">
+              <span class="chap-num">02</span>
+              <div class="chap-text">
+                <strong>Patrouille &amp; Suivi ArUco ID 1</strong>
+                <span>Asservissement visuel devant la barre 8 m</span>
+              </div>
+              <span class="chap-time mono">00:48</span>
+            </button>
+
+            <button class="chapter-item" data-chapter="2">
+              <span class="chap-num">03</span>
+              <div class="chap-text">
+                <strong>Évitement LiDAR 360° PhysX</strong>
+                <span>Détection des arbres en lisière de parcelle</span>
+              </div>
+              <span class="chap-time mono">01:25</span>
+            </button>
+
+            <button class="chapter-item" data-chapter="3">
+              <span class="chap-num">04</span>
+              <div class="chap-text">
+                <strong>Détection IA &amp; Alerte LoRa</strong>
+                <span>Confirmation multi-trames YOLO26n</span>
+              </div>
+              <span class="chap-time mono">02:05</span>
+            </button>
+
+            <button class="chapter-item" data-chapter="4">
+              <span class="chap-num">05</span>
+              <div class="chap-text">
+                <strong>Sauvetage en Caisse Aérée</strong>
+                <span>Arrêt tracteur &amp; mise à l'abri en lisière</span>
+              </div>
+              <span class="chap-time mono">02:45</span>
+            </button>
+
+            <button class="chapter-item" data-chapter="5">
+              <span class="chap-num">06</span>
+              <div class="chap-text">
+                <strong>Relais Batterie (ArUco ID 0)</strong>
+                <span>Posé de précision sur le toit &amp; échange pack</span>
+              </div>
+              <span class="chap-time mono">03:30</span>
+            </button>
+          </div>
+
+          <!-- Écran principal de simulation / vidéo -->
+          <div class="sim-viewport">
+            <div id="canvas-stage" class="canvas-stage">
+              <canvas id="mission-canvas" width="820" height="470"></canvas>
+              <div class="hud-overlay-top">
+                <span class="hud-chip" id="hud-cam-label">VUE TACTIQUE PARCELLE · 100×80 m</span>
+                <span class="hud-chip hud-chip-green" id="hud-alert-label">● AUCUNE ALERTE FAON</span>
+              </div>
+            </div>
+
+            <!-- Conteneur YouTube (affiché quand l'onglet Vidéo Pitch est actif) -->
+            <div id="youtube-stage" class="youtube-stage hidden">
+              <div class="yt-embed-wrapper" id="yt-embed-wrapper">
+                <div class="yt-placeholder" id="yt-placeholder">
+                  <div class="yt-icon">▶</div>
+                  <h3>Vidéo de présentation BeSponsored by JPP (3–5 min)</h3>
+                  <p>
+                    Collez l'ID ou l'URL de votre vidéo YouTube ci-dessous (ou renseignez <code>YOUTUBE_VIDEO_ID</code> dans <code>app.js</code>) pour l'intégrer directement ici.
+                  </p>
+                  <div class="yt-input-row">
+                    <input type="text" id="yt-url-input" placeholder="Ex: https://youtu.be/votre_id ou ID vidéo" />
+                    <button class="btn btn-primary btn-sm" id="btn-load-yt">Charger la vidéo</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Barre d'explication pédagogique du chapitre actif -->
+            <div class="chapter-detail-box" id="chapter-detail-box">
+              <div class="detail-header">
+                <h3 id="detail-title">01 · Décollage &amp; Balayage PRE_SCAN</h3>
+                <span class="mono-tag" id="detail-tech">Pegasus Flight Controller · MAVLink</span>
+              </div>
+              <p id="detail-desc">
+                Avant que le tracteur n'entame sa première bande, le drone décolle de la plateforme de toit et balaye les 9,5 premiers mètres devant la barre de fauche afin de supprimer tout angle mort initial.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bandeau de télémétrie en direct -->
+        <div class="telemetry-strip reveal">
+          <div class="telem-box">
+            <span class="telem-lbl">ALTITUDE DRONE</span>
+            <strong class="mono" id="tel-alt">6,50 m</strong>
+          </div>
+          <div class="telem-box">
+            <span class="telem-lbl">VITESSE TRACTEUR</span>
+            <strong class="mono" id="tel-speed">2,20 m/s</strong>
+          </div>
+          <div class="telem-box">
+            <span class="telem-lbl">CONFIANCE YOLO26n</span>
+            <strong class="mono text-emerald" id="tel-yolo">En veille</strong>
+          </div>
+          <div class="telem-box">
+            <span class="telem-lbl">BATTERIE LIPO</span>
+            <strong class="mono" id="tel-bat">94 %</strong>
+          </div>
+          <div class="telem-box">
+            <span class="telem-lbl">PARCELLE FAUCHÉE</span>
+            <strong class="mono" id="tel-mowed">18 %</strong>
+          </div>
+          <div class="telem-box">
+            <span class="telem-lbl">FAONS SAUVÉS</span>
+            <strong class="mono text-amber" id="tel-saved">0 / 4</strong>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ARCHITECTURE TECHNIQUE -->
+    <section class="section" id="architecture">
+      <div class="container">
+        <div class="section-header reveal">
+          <span class="section-kicker">03 · ARCHITECTURE SYSTÈME &amp; IA EMBARQUÉE</span>
+          <h2>De la simulation Isaac Sim au prototype matériel temps réel</h2>
+          <p>
+            Cliquez sur chaque brique de la chaîne pour inspecter les choix matériels et logiciels conçus par notre équipe IESE.
+          </p>
+        </div>
+
+        <div class="arch-pipeline reveal" id="arch-pipeline">
+          <button class="arch-node active" data-node="0">
+            <span class="node-step">ÉTAPE 1</span>
+            <h4>Jumeau Numérique</h4>
+            <p>NVIDIA Isaac Sim &amp; Pegasus</p>
+          </button>
+          <div class="arch-arrow">→</div>
+          <button class="arch-node" data-node="1">
+            <span class="node-step">ÉTAPE 2</span>
+            <h4>Perception Edge AI</h4>
+            <p>Raspberry Pi 5 + YOLO26n NCNN</p>
+          </button>
+          <div class="arch-arrow">→</div>
+          <button class="arch-node" data-node="2">
+            <span class="node-step">ÉTAPE 3</span>
+            <h4>Vol &amp; Sécurité 3D</h4>
+            <p>Stack F405 + RPLiDAR C1 + ELRS</p>
+          </button>
+          <div class="arch-arrow">→</div>
+          <button class="arch-node" data-node="4">
+            <span class="node-step">ÉTAPE 4</span>
+            <h4>Alerte Cabine LoRa</h4>
+            <p>Heltec ESP32-S3 SX1262 + Buzzer</p>
+          </button>
+        </div>
+
+        <div class="arch-inspector reveal" id="arch-inspector">
+          <div class="inspector-main">
+            <span class="mono-tag" id="insp-tag">OPENUSD · PHYSX · RAYTRACING</span>
+            <h3 id="insp-title">Simulation physique haute fidélité &amp; génération de dataset</h3>
+            <p id="insp-desc">
+              Modélisation complète d'une prairie vallonnée (~71 000 touffes d'herbe instanciées), d'un tracteur avec barre de fauche 8 m, d'une lisière de 550 arbres avec colliders PhysX et d'un drone quadricoptère sous Pegasus. Génération automatique de 3 500+ images synthétiques annotées pour entraîner YOLO26n avant les essais en champ.
+            </p>
+          </div>
+          <ul class="inspector-specs" id="insp-specs">
+            <li><strong>Moteur physique :</strong> Isaac Sim + Pegasus Multirotor</li>
+            <li><strong>Capteurs simulés :</strong> Caméras Nadir/Arrière + LiDAR 360° 3 nappes</li>
+            <li><strong>Code modulaire :</strong> <code>fauche_mission_isaac.py</code>, <code>scene_ferme.py</code>, <code>vol_drone.py</code></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- BUDGET & MATÉRIEL (BESPONSORED BY JPP) -->
+    <section class="section section-alt" id="budget">
+      <div class="container">
+        <div class="section-header reveal">
+          <span class="section-kicker">04 · FINANCEMENT BESPONSORED BY JPP 2027</span>
+          <h2>Budget du prototype : une plateforme modulaire réutilisable à Polytech</h2>
+          <p>
+            Nous visons une enveloppe maîtrisée entre <strong>500 € et 1 100 €</strong>. Comparez notre configuration d'essai optimisée (7 pouces) et la version longue endurance (10 pouces).
+          </p>
+        </div>
+
+        <!-- Argument clé réutilisation Polytech -->
+        <div class="polytech-banner reveal">
+          <div class="polytech-banner-icon">🎓</div>
+          <div>
+            <h3>Un investissement durable pour les étudiants de Polytech Grenoble</h3>
+            <p>
+              Plutôt qu'un prototype figé, nous concevons une <strong>plateforme drone ouverte et modulaire</strong> (châssis carbone standard, contrôleur F405, LiDAR 360°, radio ELRS et télémétrie LoRa) qui restera à disposition des associations et projets étudiants de Polytech Grenoble (club robotique, filière IESE, projets tutorés SLAM, cartographie et vision embarquée) après nos essais.
+            </p>
+          </div>
+        </div>
+
+        <!-- Sélecteur de configuration BOM -->
+        <div class="bom-toolbar reveal">
+          <div class="bom-switch-group">
+            <button class="bom-btn active" data-bom="downgrade">
+              Config A · Prototype Test 7" Optimisé (Recommandée)
+            </button>
+            <button class="bom-btn" data-bom="full10">
+              Config B · Plateforme 10" Mark4 Long-Range
+            </button>
+          </div>
+          <div class="bom-total-pill">
+            <span>TOTAL ESTIMÉ TTC :</span>
+            <strong class="mono" id="bom-total-price">634,60 €</strong>
+          </div>
+        </div>
+
+        <!-- Tableau BOM dynamique -->
+        <div class="bom-table-wrap reveal">
+          <table class="bom-table">
+            <thead>
+              <tr>
+                <th>Catégorie</th>
+                <th>Composant</th>
+                <th>Rôle dans le système</th>
+                <th class="num">Qté</th>
+                <th class="num">Prix TTC</th>
+              </tr>
+            </thead>
+            <tbody id="bom-tbody">
+              <!-- Rempli dynamiquement par app.js -->
+            </tbody>
+          </table>
+        </div>
+        <p class="bom-note reveal" id="bom-note">
+          * Calculateur Raspberry Pi 5 (8 Go) mobilisé sur matériel étudiant existant (ou +85 € TTC si inclus dans la dotation, soit ~720 € TTC au total — pleinement dans la cible 500–1 100 €).
+        </p>
+      </div>
+    </section>
+
+    <!-- ÉQUIPE POLYTECH GRENOBLE -->
+    <section class="section" id="equipe">
+      <div class="container">
+        <div class="section-header reveal">
+          <span class="section-kicker">05 · L'ÉQUIPE PROJET</span>
+          <h2>3 étudiants ingénieurs de Polytech Grenoble (100 % Polytech)</h2>
+          <p>
+            Une équipe complémentaire issue de la filière <strong>IESE</strong> (Informatique et Électronique des Systèmes Embarqués), réunissant simulation 3D, IA embarquée, électronique drone et radiofréquences.
+          </p>
+        </div>
+
+        <div class="cards-3">
+          <article class="team-card reveal">
+            <div class="avatar">NC</div>
+            <h3>Nathan Carton</h3>
+            <span class="team-role">Simulation Isaac Sim &amp; IA Embarquée</span>
+            <p>
+              Développement du jumeau numérique sous Isaac Sim / Pegasus, entraînement et quantification NCNN de YOLO26n sur Raspberry Pi 5 et machine à états de mission.
+            </p>
+            <span class="school-tag">Polytech Grenoble · 4A IESE</span>
+          </article>
+
+          <article class="team-card reveal">
+            <div class="avatar">AA</div>
+            <h3>Arthur Abt</h3>
+            <span class="team-role">Architecture Drone &amp; Électronique</span>
+            <p>
+              Dimensionnement propulsion et packs Li-ion, intégration de la stack F405, du LiDAR 360° RPLiDAR C1 et conception des supports imprimés 3D.
+            </p>
+            <span class="school-tag">Polytech Grenoble · 4A IESE</span>
+          </article>
+
+          <article class="team-card reveal">
+            <div class="avatar">GP</div>
+            <h3>Gabriel Palanché</h3>
+            <span class="team-role">Télécommunications LoRa &amp; Essais Terrain</span>
+            <p>
+              Mise en œuvre de la liaison radio LoRa cabine tracteur (Heltec ESP32-S3), protocoles d'alerte opérateur et protocole de validation en conditions réelles.
+            </p>
+            <span class="school-tag">Polytech Grenoble · 4A IESE</span>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>Fauche &amp; Faons</strong> · Projet étudiant Polytech Grenoble (IESE)
+        <p class="footer-sub">Candidature BeSponsored by JPP — Campagne 2027 · Code source ouvert sur GitHub</p>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/nathancarton88-web/fauche-et-faons-isaac" target="_blank" rel="noopener">Dépôt GitHub</a>
+        <a href="#simulateur">Simulateur</a>
+        <a href="#budget">Budget</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
