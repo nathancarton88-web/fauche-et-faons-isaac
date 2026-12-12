@@ -1,5 +1,5 @@
 /* ==========================================================================
-   FAUCHE & FAONS — Contrôleur d'extraits simulation & comparateur matériel
+   FAUCHE & FAONS — Contrôleur d'extraits vidéo multi-caméras & comparateur
    ========================================================================== */
 
 // Renseignez l'identifiant de votre vidéo YouTube une fois publiée (ex: "dQw4w9WgXcQ")
@@ -13,8 +13,10 @@ const SEQUENCES = [
     desc: "Avant l'avancée de la barre de fauche, le drone décolle depuis le toit du tracteur et inspecte la zone comprise entre 2,2 m et 9,5 m afin de supprimer tout angle mort au démarrage de la bande.",
     clip: "assets/chap_01.mp4",
     poster: "assets/chap_01_cine.jpg",
-    nadir: "assets/chap_01_nadir.jpg",
-    rear: "assets/chap_01_rear.jpg"
+    nadirClip: "assets/chap_01_nadir.mp4",
+    nadirPoster: "assets/chap_01_nadir.jpg",
+    rearClip: "assets/chap_01_rear.mp4",
+    rearPoster: "assets/chap_01_rear.jpg"
   },
   {
     code: "PATROL_PASS",
@@ -23,8 +25,10 @@ const SEQUENCES = [
     desc: "Le tracteur progresse à 2,2 m/s avec sa barre frontale de 8,0 m. Le drone maintient un décalage constant en verrouillant visuellement le marqueur ArUco ID 1 fixé à l'avant, sans nécessiter de GPS RTK.",
     clip: "assets/chap_02.mp4",
     poster: "assets/chap_02_cine.jpg",
-    nadir: "assets/chap_02_nadir.jpg",
-    rear: "assets/chap_02_rear.jpg"
+    nadirClip: "assets/chap_02_nadir.mp4",
+    nadirPoster: "assets/chap_02_nadir.jpg",
+    rearClip: "assets/chap_02_rear.mp4",
+    rearPoster: "assets/chap_02_rear.jpg"
   },
   {
     code: "LIDAR_AVOID",
@@ -33,8 +37,10 @@ const SEQUENCES = [
     desc: "À l'approche de la lisière boisée, le LiDAR 360° détecte les arbres environnants en temps réel et adapte la trajectoire du drone pendant les manœuvres de demi-tour.",
     clip: "assets/chap_03.mp4",
     poster: "assets/chap_03_cine.jpg",
-    nadir: "assets/chap_03_nadir.jpg",
-    rear: "assets/chap_03_rear.jpg"
+    nadirClip: "assets/chap_03_nadir.mp4",
+    nadirPoster: "assets/chap_03_nadir.jpg",
+    rearClip: "assets/chap_03_rear.mp4",
+    rearPoster: "assets/chap_03_rear.jpg"
   },
   {
     code: "FAWN_DETECT",
@@ -43,8 +49,10 @@ const SEQUENCES = [
     desc: "La caméra Nadir repère un faon tapi dans les herbes hautes. Après confirmation multi-trames anti-faux-positifs, une alerte LoRa déclenche l'arrêt automatique du tracteur avant la zone critique.",
     clip: "assets/chap_04.mp4",
     poster: "assets/chap_04_cine.jpg",
-    nadir: "assets/chap_04_nadir.jpg",
-    rear: "assets/chap_04_rear.jpg"
+    nadirClip: "assets/chap_04_nadir.mp4",
+    nadirPoster: "assets/chap_04_nadir.jpg",
+    rearClip: "assets/chap_04_rear.mp4",
+    rearPoster: "assets/chap_04_rear.jpg"
   },
   {
     code: "FAWN_RESCUE",
@@ -53,8 +61,10 @@ const SEQUENCES = [
     desc: "Le drone reste en vol stationnaire au-dessus du faon pour guider l'agriculteur. L'animal est transporté dans une caisse ventilée jusqu'à la lisière sécurisée, sans dépôt d'odeur humaine.",
     clip: "assets/chap_05.mp4",
     poster: "assets/chap_05_cine.jpg",
-    nadir: "assets/chap_05_nadir.jpg",
-    rear: "assets/chap_05_rear.jpg"
+    nadirClip: "assets/chap_05_nadir.mp4",
+    nadirPoster: "assets/chap_05_nadir.jpg",
+    rearClip: "assets/chap_05_rear.mp4",
+    rearPoster: "assets/chap_05_rear.jpg"
   },
   {
     code: "BATTERY_SWAP",
@@ -63,8 +73,10 @@ const SEQUENCES = [
     desc: "Sous le seuil critique de batterie, le drone rejoint la plateforme du toit du tracteur via le marqueur ArUco ID 0, permet le remplacement rapide du pack batterie et achève la parcelle.",
     clip: "assets/chap_06.mp4",
     poster: "assets/chap_06_cine.jpg",
-    nadir: "assets/chap_06_nadir.jpg",
-    rear: "assets/chap_06_rear.jpg"
+    nadirClip: "assets/chap_06_nadir.mp4",
+    nadirPoster: "assets/chap_06_nadir.jpg",
+    rearClip: "assets/chap_06_rear.mp4",
+    rearPoster: "assets/chap_06_rear.jpg"
   }
 ];
 
@@ -117,6 +129,7 @@ let currentSource = "clip";
 
 document.addEventListener("DOMContentLoaded", () => {
   initHeroMediaFallback();
+  initChapterVideoFallback();
   initSequenceControls();
   initViewTabs();
   initBomSwitcher();
@@ -143,6 +156,32 @@ function initHeroMediaFallback() {
     heroImg.classList.add("hidden");
     notice.classList.remove("hidden");
   });
+}
+
+function initChapterVideoFallback() {
+  const video = document.getElementById("chapter-video");
+  const source = document.getElementById("chapter-video-src");
+  const videoBox = document.getElementById("sim-video-box");
+  const imageBox = document.getElementById("sim-image-box");
+
+  if (!video || !source) return;
+
+  const fallbackToPoster = () => {
+    if (currentSource === "youtube") return;
+    const seq = SEQUENCES[currentSeq];
+    const img = document.getElementById("chapter-sensor-img");
+    img.src =
+      currentSource === "nadir"
+        ? seq.nadirPoster
+        : currentSource === "rear"
+        ? seq.rearPoster
+        : seq.poster;
+    videoBox.classList.add("hidden");
+    imageBox.classList.remove("hidden");
+  };
+
+  video.addEventListener("error", fallbackToPoster);
+  source.addEventListener("error", fallbackToPoster);
 }
 
 function initSequenceControls() {
@@ -199,20 +238,30 @@ function updateShowcase() {
     return;
   }
 
-  if (currentSource === "nadir" || currentSource === "rear") {
-    imageBox.classList.remove("hidden");
-    const img = document.getElementById("chapter-sensor-img");
-    img.src = currentSource === "nadir" ? seq.nadir : seq.rear;
-    img.alt = `${seq.title} (${currentSource === "nadir" ? "Caméra Nadir YOLO26n" : "Caméra Arrière ArUco"})`;
-    return;
-  }
-
   videoBox.classList.remove("hidden");
+  const isSensor = currentSource === "nadir" || currentSource === "rear";
+  videoBox.classList.toggle("sensor-fit", isSensor);
+
   const video = document.getElementById("chapter-video");
   const source = document.getElementById("chapter-video-src");
-  video.poster = seq.poster;
-  if (source.getAttribute("src") !== seq.clip) {
-    source.setAttribute("src", seq.clip);
+
+  const targetClip =
+    currentSource === "nadir"
+      ? seq.nadirClip
+      : currentSource === "rear"
+      ? seq.rearClip
+      : seq.clip;
+
+  const targetPoster =
+    currentSource === "nadir"
+      ? seq.nadirPoster
+      : currentSource === "rear"
+      ? seq.rearPoster
+      : seq.poster;
+
+  video.poster = targetPoster;
+  if (source.getAttribute("src") !== targetClip) {
+    source.setAttribute("src", targetClip);
     video.load();
     video.play().catch(() => {});
   }

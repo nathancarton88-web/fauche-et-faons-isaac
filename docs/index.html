@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=5" />
+  <link rel="stylesheet" href="style.css?v=6" />
 </head>
 <body>
 
@@ -39,7 +39,7 @@
 
   <main id="top">
 
-    <!-- HERO : Esthétique produit IA & robotique autonome -->
+    <!-- HERO -->
     <section class="hero-section">
       <div class="container">
         <div class="ai-status-pill">
@@ -61,7 +61,7 @@
           </div>
         </div>
 
-        <!-- Grande fenêtre média pleine largeur -->
+        <!-- Fenêtre vidéo principale -->
         <figure class="hero-media-frame">
           <div class="media-wrapper" id="hero-media-wrapper">
             <video
@@ -119,7 +119,7 @@
       </div>
     </section>
 
-    <!-- SECTION : ENJEUX & APPROCHE -->
+    <!-- SECTION : ENJEUX -->
     <section class="section border-top" id="enjeux">
       <div class="container">
         <div class="split-intro">
@@ -160,7 +160,7 @@
       </div>
     </section>
 
-    <!-- SECTION : EXTRAITS DE LA SIMULATION & VIDÉO PITCH -->
+    <!-- SECTION : EXTRAITS VIDÉO MULTI-CAMÉRAS & VIDÉO PITCH -->
     <section class="section section-stone" id="simulation">
       <div class="container">
         <div class="split-intro">
@@ -169,16 +169,16 @@
             <h2>Les séquences clés de la simulation.</h2>
           </div>
           <p class="section-intro-text">
-            Sélectionnez une phase de la mission pour visionner l'extrait correspondant issu du jumeau numérique, basculer entre les flux capteurs embarqués ou lancer la vidéo pitch.
+            Sélectionnez une phase de la mission pour visionner la vidéo correspondante en vue cinéma, depuis le capteur Nadir (détection YOLO26n) ou depuis le capteur arrière (suivi ArUco).
           </p>
         </div>
 
-        <!-- Barre de sélection du point de vue -->
+        <!-- Barre de sélection de caméra -->
         <div class="viewer-toolbar">
           <div class="view-tabs" role="tablist">
-            <button type="button" class="view-tab active" data-source="clip">Extrait vidéo (Caméra cinéma)</button>
-            <button type="button" class="view-tab" data-source="nadir">Capteur Nadir (YOLO26n)</button>
-            <button type="button" class="view-tab" data-source="rear">Capteur Arrière (ArUco)</button>
+            <button type="button" class="view-tab active" data-source="clip">Vidéo · Caméra cinéma</button>
+            <button type="button" class="view-tab" data-source="nadir">Vidéo · Capteur Nadir (YOLO26n)</button>
+            <button type="button" class="view-tab" data-source="rear">Vidéo · Capteur Arrière (ArUco)</button>
             <button type="button" class="view-tab" data-source="youtube">Vidéo Pitch</button>
           </div>
           <span class="phase-indicator" id="phase-indicator">Phase active · PRE_SCAN</span>
@@ -187,15 +187,15 @@
         <!-- Lecteur principal + liste des séquences -->
         <div class="showcase-layout">
           <div class="showcase-media">
-            <!-- Lecteur vidéo extrait simulation -->
+            <!-- Lecteur vidéo unifié (Cinéma / Capteur Nadir / Capteur Arrière) -->
             <div id="sim-video-box" class="stage-box">
               <video id="chapter-video" controls muted loop playsinline poster="assets/chap_01_cine.jpg">
                 <source id="chapter-video-src" src="assets/chap_01.mp4" type="video/mp4" />
               </video>
             </div>
 
-            <!-- Image haute résolution capteur Nadir ou Arrière -->
-            <div id="sim-image-box" class="stage-box hidden">
+            <!-- Fallback image uniquement si la vidéo capteur n'est pas encore générée -->
+            <div id="sim-image-box" class="stage-box sensor-fit hidden">
               <img id="chapter-sensor-img" src="assets/chap_01_nadir.jpg" alt="Flux capteur embarqué du drone" />
             </div>
 
@@ -227,7 +227,7 @@
             </div>
           </div>
 
-          <!-- Colonne des séquences (sans numérotation devant) -->
+          <!-- Colonne des séquences -->
           <div class="chapter-nav" id="chapter-nav">
             <button type="button" class="chapter-btn active" data-idx="0">
               <span class="chapter-dot" aria-hidden="true"></span>
@@ -464,6 +464,6 @@
     </div>
   </footer>
 
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>

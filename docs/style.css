@@ -544,7 +544,7 @@ p {
 .stage-box {
   width: 100%;
   aspect-ratio: 16 / 9;
-  background: #1b1b19;
+  background: #141413;
 }
 
 .stage-box video,
@@ -552,6 +552,12 @@ p {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* Affiche l'intégralité du cadre capteur (YOLO / ArUco) sans rogner les bords */
+.stage-box.sensor-fit video,
+.stage-box.sensor-fit img {
+  object-fit: contain;
 }
 
 .youtube-box {
@@ -641,7 +647,7 @@ p {
   font-size: 0.95rem;
 }
 
-/* Liste verticale des séquences (sans chiffres) */
+/* Liste verticale des séquences */
 .chapter-nav {
   display: flex;
   flex-direction: column;
