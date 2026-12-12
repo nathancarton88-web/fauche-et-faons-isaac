@@ -144,7 +144,7 @@ const DRONE_PARTS = [
     specs7: "4× Brushless 2806.5 + Hélices 7 pouces",
     specs10: "4× Brushless 3115 + Hélices 10 pouces",
     desc: "Quatre moteurs brushless montés en bout de bras assurent la sustentation et la stabilité face au vent latéral au-dessus des prairies. Les hélices tournent en sens opposé deux à deux (CW / CCW).",
-    explodeOffset: [0, 0.35, 0]
+    explodeOffset: [0, 0.38, 0]
   },
   {
     id: "stack",
@@ -189,7 +189,7 @@ const DRONE_PARTS = [
     specs7: "Caméra Module 3 + GPS M10 GLONASS",
     specs10: "Caméra Module 3 + GPS M10 magnétomètre",
     desc: "La caméra arrière verrouille visuellement les marqueurs ArUco du tracteur (ID 1 en patrouille, ID 0 pour l'atterrissage sur le toit), tandis que le module GPS M10 assure le positionnement global et le retour sécurité.",
-    explodeOffset: [0, 0.7, -1.05]
+    explodeOffset: [0, 0.72, -1.05]
   },
   {
     id: "battery_lora",
@@ -486,7 +486,6 @@ function initDrone3DViewer() {
     });
   }
 
-  // Tente de charger une liste ordonnée de .glb (ex: ["assets/models/motor_7.glb", "assets/models/motor.glb"])
   function tryLoadGlbCandidates(urls, onLoaded) {
     if (!urls || urls.length === 0) return;
     const [first, ...rest] = urls;
@@ -536,21 +535,31 @@ function initDrone3DViewer() {
     guideLines.length = 0;
     selectableMeshes.length = 0;
 
-    const scaleArm = cadSize === 10 ? 1.32 : 1.0;
-    const propRadius = cadSize === 10 ? 0.62 : 0.44;
-    const armAngles = [Math.PI / 4, (3 * Math.PI) / 4, -Math.PI / 4, (-3 * Math.PI) / 4];
+    const scaleArm = cadSize === 10 ? 1.28 : 1.0;
+    const propRadius = cadSize === 10 ? 0.58 : 0.43;
+
+    // Géométrie Deadcat Mark4 (bras avant légèrement plus écartés, bras arrière plus longs)
+    const motorMounts = [
+      { x: 0.76 * scaleArm, z: 0.72 * scaleArm, dir: 1 },
+      { x: -0.76 * scaleArm, z: 0.72 * scaleArm, dir: -1 },
+      { x: 0.72 * scaleArm, z: -0.82 * scaleArm, dir: -1 },
+      { x: -0.72 * scaleArm, z: -0.82 * scaleArm, dir: 1 }
+    ];
 
     // 1. Châssis carbone (GEPRC Mark4 7" ou 10")
     const frameGroup = new THREE.Group();
+    frameGroup.position.set(0, 0.1, 0);
     const bottomPlate = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.03, 1.15), mats.carbon);
+    bottomPlate.position.y = -0.1;
     const topPlate = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.025, 1.02), mats.carbon);
-    topPlate.position.y = 0.24;
+    topPlate.position.y = 0.14;
     frameGroup.add(bottomPlate, topPlate);
 
-    armAngles.forEach((ang) => {
-      const armLen = 1.15 * scaleArm;
+    motorMounts.forEach((m) => {
+      const armLen = Math.hypot(m.x, m.z) * 1.08;
+      const ang = Math.atan2(m.x, m.z);
       const arm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.035, armLen), mats.carbon);
-      arm.position.set(Math.sin(ang) * (armLen * 0.48), 0.02, Math.cos(ang) * (armLen * 0.48));
+      arm.position.set(m.x * 0.48, -0.08, m.z * 0.48);
       arm.rotation.y = ang;
       frameGroup.add(arm);
     });
@@ -559,7 +568,7 @@ function initDrone3DViewer() {
       [-0.22, 0], [0.22, 0]
     ].forEach(([sx, sz]) => {
       const standoff = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.22, 12), mats.alu);
-      standoff.position.set(sx, 0.12, sz);
+      standoff.position.set(sx, 0.02, sz);
       frameGroup.add(standoff);
     });
 
@@ -569,7 +578,7 @@ function initDrone3DViewer() {
         : ["assets/models/frame_7.glb", "assets/models/frame.glb"];
     registerPart(DRONE_PARTS[0], frameGroup, frameGlbs);
 
-    // 2. Propulsion : 4 moteurs individuels + 4 hélices tournantes
+    // 2. Propulsion : 4 moteurs individuels + 4 hélices tournantes horizontales
     const propGroup = new THREE.Group();
     const motorGlbs =
       cadSize === 10
@@ -583,13 +592,9 @@ function initDrone3DViewer() {
     const motorHolders = [];
     const rotorHolders = [];
 
-    armAngles.forEach((ang, idx) => {
-      const dist = 0.98 * scaleArm;
-      const mx = Math.sin(ang) * dist;
-      const mz = Math.cos(ang) * dist;
-
+    motorMounts.forEach((m, idx) => {
       const motorUnit = new THREE.Group();
-      motorUnit.position.set(mx, 0.04, mz);
+      motorUnit.position.set(m.x, 0.04, m.z);
 
       const motorBodyHolder = new THREE.Group();
       const stator = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.06, 20), mats.copper);
@@ -603,7 +608,7 @@ function initDrone3DViewer() {
       motorHolders.push(motorBodyHolder);
 
       const rotor = new THREE.Group();
-      rotor.position.y = 0.145;
+      rotor.position.y = 0.15;
       for (let b = 0; b < 3; b++) {
         const blade = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.008, propRadius), mats.prop);
         const bAng = (b * 2 * Math.PI) / 3;
@@ -614,7 +619,7 @@ function initDrone3DViewer() {
       }
       motorUnit.add(rotor);
       rotorHolders.push(rotor);
-      propellers.push({ mesh: rotor, dir: idx % 2 === 0 ? 1 : -1 });
+      propellers.push({ mesh: rotor, dir: m.dir });
       propGroup.add(motorUnit);
     });
 
@@ -624,7 +629,7 @@ function initDrone3DViewer() {
       motorHolders.forEach((holder) => {
         while (holder.children.length) holder.remove(holder.children[0]);
         const clone = motorTemplate.clone(true);
-        clone.position.y = 0.07;
+        clone.position.y = 0.08;
         attachInteractiveMeshes(clone, "propulsion");
         holder.add(clone);
       });
@@ -634,50 +639,42 @@ function initDrone3DViewer() {
       rotorHolders.forEach((rotor, idx) => {
         while (rotor.children.length) rotor.remove(rotor.children[0]);
         const clone = propTemplate.clone(true);
-        if (idx % 2 === 1) clone.scale.x *= -1; // Sens de pas inversé CW / CCW
+        if (idx % 2 === 1) clone.scale.x *= -1;
         attachInteractiveMeshes(clone, "propulsion");
         rotor.add(clone);
       });
     });
 
-    // 3. Stack Contrôleur de vol Mamba / GEPRC F405 + ESC 4-en-1
+    // 3. Stack Contrôleur de vol Mamba F405 + ESC 4-en-1
     const stackGroup = new THREE.Group();
-    stackGroup.position.set(0, 0.07, 0.05);
+    stackGroup.position.set(0, 0.09, 0.04);
     const escBoard = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.02, 0.28), mats.pcbDark);
     const fcBoard = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.02, 0.26), mats.accentBlue);
     fcBoard.position.y = 0.055;
-    const mcu = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.015, 0.07), mats.carbon);
-    mcu.position.y = 0.07;
-    stackGroup.add(escBoard, fcBoard, mcu);
+    stackGroup.add(escBoard, fcBoard);
     registerPart(DRONE_PARTS[2], stackGroup, ["assets/models/stack_f405.glb"]);
 
     // 4. Raspberry Pi 5 + Active Cooler
     const piGroup = new THREE.Group();
-    piGroup.position.set(0, 0.27, 0.12);
+    piGroup.position.set(0, 0.25, 0.14);
     const piBoard = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.018, 0.54), mats.pcbGreen);
     const cooler = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.055, 0.36), mats.alu);
     cooler.position.set(0, 0.036, -0.02);
-    const fanHub = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.06, 20), mats.carbon);
-    fanHub.position.set(0, 0.038, 0.02);
-    const usbPort = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.07, 0.09), mats.alu);
-    usbPort.position.set(0, 0.04, 0.23);
-    piGroup.add(piBoard, cooler, fanHub, usbPort);
+    piGroup.add(piBoard, cooler);
     registerPart(DRONE_PARTS[3], piGroup, ["assets/models/raspberry_pi_5.glb"]);
 
     // 5. LiDAR 360° Slamtec RPLiDAR C1
     const lidarGroup = new THREE.Group();
-    lidarGroup.position.set(0, 0.36, 0.28);
+    lidarGroup.position.set(0, 0.42, 0.30);
     const lidarBase = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.24), mats.carbon);
     const lidarTurret = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.085, 24), mats.accentBlue);
     lidarTurret.position.y = 0.065;
-    const lidarCap = new THREE.Mesh(new THREE.CylinderGeometry(0.108, 0.108, 0.015, 24), mats.alu);
-    lidarCap.position.y = 0.11;
-    lidarGroup.add(lidarBase, lidarTurret, lidarCap);
+    lidarGroup.add(lidarBase, lidarTurret);
     registerPart(DRONE_PARTS[4], lidarGroup, ["assets/models/rplidar_c1.glb"]);
 
-    // 6. Caméra Nadir (Sony IMX708) + cône de détection
+    // 6. Caméra Nadir (Sony IMX708) + cône de détection vers le sol
     const nadirGroup = new THREE.Group();
-    nadirGroup.position.set(0, -0.05, 0.42);
+    nadirGroup.position.set(0, 0.01, 0.62);
     const nadirCamHolder = new THREE.Group();
     const camBoard = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.018, 0.15), mats.pcbDark);
     const lensBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.055, 18), mats.lens);
@@ -685,7 +682,7 @@ function initDrone3DViewer() {
     nadirCamHolder.add(camBoard, lensBarrel);
 
     const cone = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.72, 24, 1, true), mats.fovCone);
-    cone.position.y = -0.40;
+    cone.position.y = -0.38;
     nadirGroup.add(nadirCamHolder, cone);
     registerPart(DRONE_PARTS[5], nadirGroup, []);
 
@@ -695,9 +692,9 @@ function initDrone3DViewer() {
       nadirCamHolder.add(camModel);
     });
 
-    // 7. Caméra Arrière ArUco + Module GPS M10
+    // 7. Caméra Arrière ArUco (inclinée vers l'arrière -Z) + Module GPS M10
     const rearGroup = new THREE.Group();
-    rearGroup.position.set(0, 0.24, -0.52);
+    rearGroup.position.set(0, 0.22, -0.68);
 
     const rearCamHolder = new THREE.Group();
     const rearMount = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.06), mats.carbon);
@@ -708,9 +705,9 @@ function initDrone3DViewer() {
     rearCamHolder.add(rearMount, rearLens);
 
     const gpsHolder = new THREE.Group();
-    gpsHolder.position.set(0.16, 0.14, 0.04);
+    gpsHolder.position.set(0.18, 0.14, 0.04);
     const gpsMast = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.14, 10), mats.alu);
-    gpsMast.position.set(0.16, 0.07, 0.04);
+    gpsMast.position.set(0.18, 0.07, 0.04);
     const gpsPuck = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.03, 0.12), mats.carbon);
     gpsHolder.add(gpsPuck);
 
@@ -720,7 +717,8 @@ function initDrone3DViewer() {
     tryLoadGlbCandidates(["assets/models/camera_rear.glb", "assets/models/camera_nadir.glb"], (camModel) => {
       while (rearCamHolder.children.length) rearCamHolder.remove(rearCamHolder.children[0]);
       const clone = camModel.clone(true);
-      clone.rotation.x = 0.42;
+      // Orienter l'objectif (+Y après --rx -90) vers l'arrière (-Z) et incliné de 24° vers le bas
+      clone.rotation.x = -(Math.PI / 2 + 0.42);
       attachInteractiveMeshes(clone, "cam_rear");
       rearCamHolder.add(clone);
     });
@@ -733,7 +731,7 @@ function initDrone3DViewer() {
 
     // 8. Pack Batterie Li-ion (6S1P / 6S2P) + Module Heltec LoRa 868 MHz
     const batGroup = new THREE.Group();
-    batGroup.position.set(0, 0.34, -0.26);
+    batGroup.position.set(0, 0.28, -0.32);
 
     const packHolder = new THREE.Group();
     const cols = cadSize === 10 ? 6 : 3;
@@ -748,7 +746,7 @@ function initDrone3DViewer() {
     }
 
     const loraHolder = new THREE.Group();
-    loraHolder.position.set(-0.24, 0.04, 0);
+    loraHolder.position.set(-0.24, 0.08, -0.06);
     const loraBoard = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.025, 0.26), mats.pcbDark);
     const loraAntenna = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.014, 0.28, 10), mats.carbon);
     loraAntenna.position.set(0, 0.14, -0.1);
@@ -765,7 +763,7 @@ function initDrone3DViewer() {
     tryLoadGlbCandidates(batGlbs, (batModel) => {
       while (packHolder.children.length) packHolder.remove(packHolder.children[0]);
       const clone = batModel.clone(true);
-      clone.position.y = 0.06;
+      clone.position.y = 0.05;
       attachInteractiveMeshes(clone, "battery_lora");
       packHolder.add(clone);
     });
