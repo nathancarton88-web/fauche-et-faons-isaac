@@ -2,24 +2,37 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import Lenis from "lenis";
-
-gsap.registerPlugin(ScrollTrigger);
 
 /* ==========================================================================
-   FAUCHE & FAONS — Contrôleur vidéo multi-caméras, Assemblage 3D PBR & Motion
+   FAUCHE & FAONS — Interface interactive & Jumeau matériel 3D
    ========================================================================== */
 
 const YOUTUBE_VIDEO_ID = "";
 
+const HOTSPOT_DETAILS = [
+  {
+    title: "Repérage visuel à basse altitude",
+    body: "À 6,5 mètres au-dessus de l'herbe, la caméra verticale distingue le pelage tacheté des faons entre les tiges. Le programme embarqué analyse environ 8 images par seconde et confirme chaque détection sur plusieurs images consécutives pour éviter les fausses alertes."
+  },
+  {
+    title: "Positionnement automatique devant le tracteur",
+    body: "Une seconde caméra orientée vers l'arrière suit un repère visuel (marqueur ArUco) fixé à l'avant du tracteur. Le drone maintient ainsi une distance constante de 9,5 mètres devant la barre de fauche sans avoir besoin d'un GPS centimétrique coûteux."
+  },
+  {
+    title: "Détection des arbres et lisières à 360°",
+    body: "Un télémètre laser rotatif placé au sommet du drone surveille l'environnement sur 360° autour de l'appareil. Lors des demi-tours en bout de champ, il détecte les branches et les arbres pour contourner les obstacles automatiquement."
+  },
+  {
+    title: "Arrêt du tracteur et mise à l'abri sans odeur",
+    body: "Dès qu'un faon est confirmé, une liaison radio longue portée (868 MHz) déclenche une alarme sonore et visuelle en cabine pour stopper le tracteur. Le drone reste en vol stationnaire au-dessus de l'animal afin que l'agriculteur le déplace dans une caisse aérée sans laisser d'odeur humaine."
+  }
+];
+
 const SEQUENCES = [
   {
-    code: "PRE_SCAN",
-    title: "Décollage & balayage initial PRE_SCAN",
-    metrics: "Altitude 6,5 m · Vitesse tracteur 0,0 m/s · Zone 2,2 → 9,5 m",
-    desc: "Avant l'avancée de la barre de fauche, le drone décolle depuis le toit du tracteur et inspecte la zone comprise entre 2,2 m et 9,5 m afin de supprimer tout angle mort au démarrage de la bande.",
+    title: "Décollage et balayage de départ",
+    metrics: "Hauteur 6,5 m · Tracteur à l'arrêt",
+    desc: "Avant que le tracteur n'avance, le drone décolle depuis le toit de la cabine et inspecte les premiers mètres devant la barre de coupe pour éviter tout angle mort au démarrage.",
     clip: "assets/chap_01.mp4",
     poster: "assets/chap_01_cine.jpg",
     nadirClip: "assets/chap_01_nadir.mp4",
@@ -28,10 +41,9 @@ const SEQUENCES = [
     rearPoster: "assets/chap_01_rear.jpg"
   },
   {
-    code: "PATROL_PASS",
-    title: "Patrouille & suivi visuel ArUco ID 1",
-    metrics: "Altitude 6,5 m · Vitesse tracteur 2,2 m/s · Décalage +9,5 m",
-    desc: "Le tracteur progresse à 2,2 m/s avec sa barre frontale de 8,0 m. Le drone maintient un décalage constant en verrouillant visuellement le marqueur ArUco ID 1 fixé à l'avant, sans nécessiter de GPS RTK.",
+    title: "Suivi automatique du tracteur",
+    metrics: "Hauteur 6,5 m · Avancement 8 km/h · Distance 9,5 m",
+    desc: "Le tracteur avance avec sa barre de fauche de 8 m de large. Le drone maintient un écart constant devant la coupe en suivant le repère visuel fixé à l'avant.",
     clip: "assets/chap_02.mp4",
     poster: "assets/chap_02_cine.jpg",
     nadirClip: "assets/chap_02_nadir.mp4",
@@ -40,10 +52,9 @@ const SEQUENCES = [
     rearPoster: "assets/chap_02_rear.jpg"
   },
   {
-    code: "LIDAR_AVOID",
-    title: "Évitement d'obstacles LiDAR 360° PhysX",
-    metrics: "RPLiDAR C1 · 3 nappes 3D · Demi-tour en bout de parcelle",
-    desc: "À l'approche de la lisière boisée, le LiDAR 360° détecte les arbres environnants en temps réel et adapte la trajectoire du drone pendant les manœuvres de demi-tour.",
+    title: "Évitement des arbres en bordure",
+    metrics: "Télémètre laser 360° · Demi-tour en bout de parcelle",
+    desc: "À l'approche de la lisière boisée, le capteur laser 360° repère les arbres environnants et adapte la trajectoire du drone pendant les manœuvres de demi-tour.",
     clip: "assets/chap_03.mp4",
     poster: "assets/chap_03_cine.jpg",
     nadirClip: "assets/chap_03_nadir.mp4",
@@ -52,10 +63,9 @@ const SEQUENCES = [
     rearPoster: "assets/chap_03_rear.jpg"
   },
   {
-    code: "FAWN_DETECT",
-    title: "Détection YOLO26n & alerte cabine LoRa",
-    metrics: "Inférence ~8 FPS (NCNN) · Alerte LoRa 868 MHz · Freinage immédiat",
-    desc: "La caméra Nadir repère un faon tapi dans les herbes hautes. Après confirmation multi-trames anti-faux-positifs, une alerte LoRa déclenche l'arrêt automatique du tracteur avant la zone critique.",
+    title: "Repérage d'un faon et alerte cabine",
+    metrics: "Analyse ~8 images/s · Alerte radio 868 MHz",
+    desc: "La caméra orientée vers le sol détecte un faon tapi dans les herbes hautes. Après confirmation sur plusieurs images, l'alerte radio déclenche l'arrêt du tracteur avant la zone critique.",
     clip: "assets/chap_04.mp4",
     poster: "assets/chap_04_cine.jpg",
     nadirClip: "assets/chap_04_nadir.mp4",
@@ -64,10 +74,9 @@ const SEQUENCES = [
     rearPoster: "assets/chap_04_rear.jpg"
   },
   {
-    code: "FAWN_RESCUE",
-    title: "Sauvetage sans contact humain",
-    metrics: "Stationnaire balise à 4,6 m · Mise à l'abri en caisse aérée",
-    desc: "Le drone reste en vol stationnaire au-dessus du faon pour guider l'agriculteur. L'animal est transporté dans une caisse ventilée jusqu'à la lisière sécurisée, sans dépôt d'odeur humaine.",
+    title: "Mise à l'abri sans contact humain",
+    metrics: "Stationnaire balise à 4,6 m · Transport en caisse aérée",
+    desc: "Le drone reste en vol stationnaire au-dessus du faon pour guider l'agriculteur. L'animal est déplacé dans une caisse ventilée jusqu'à la lisière, sans contact manuel.",
     clip: "assets/chap_05.mp4",
     poster: "assets/chap_05_cine.jpg",
     nadirClip: "assets/chap_05_nadir.mp4",
@@ -76,10 +85,9 @@ const SEQUENCES = [
     rearPoster: "assets/chap_05_rear.jpg"
   },
   {
-    code: "BATTERY_SWAP",
-    title: "Relais batterie autonome sur marqueur ArUco ID 0",
-    metrics: "Plateforme toit 72 cm · Pack Li-ion 6S · 100 % parcelle fauchée",
-    desc: "Sous le seuil critique de batterie, le drone rejoint la plateforme du toit du tracteur via le marqueur ArUco ID 0, permet le remplacement rapide du pack batterie et achève la parcelle.",
+    title: "Retour sur le toit pour changer la batterie",
+    metrics: "Plateforme toit 72 cm · Relais batterie rapide",
+    desc: "Lorsque le niveau de batterie devient faible, le drone se pose automatiquement sur le toit du tracteur grâce à un repère visuel, permettant un remplacement rapide du pack batterie.",
     clip: "assets/chap_06.mp4",
     poster: "assets/chap_06_cine.jpg",
     nadirClip: "assets/chap_06_nadir.mp4",
@@ -91,44 +99,48 @@ const SEQUENCES = [
 
 const BOM_CONFIGS = {
   test7: {
-    autonomy: "~18 à 22 min",
+    autonomy: "~20 min",
     price: "634,60 €",
+    summaryNote:
+      "Batterie 6S1P (4 200 mAh) · Hors calculateur Raspberry Pi 5 (150 à 200 € selon mémoire 4 Go ou 8 Go, déjà disponible à l'école).",
     footnote:
-      "Version d'essai 7 pouces (pack 6S1P 4 200 mAh, ~18 à 22 min d'autonomie par batterie avec relais sur le toit du tracteur) : plateforme agile et réutilisable par les étudiants de Polytech Grenoble pour valider les algorithmes de détection et d'évitement. Calculateur Raspberry Pi 5 (150 € en version 4 Go à 200 € en version 8 Go) mobilisé sur matériel existant ou à ajouter selon dotation (soit ~785 € à 835 € TTC au total).",
+      "Cette version d'essai 7 pouces permet de valider l'ensemble des algorithmes en vol tout en restant réutilisable par les étudiants de Polytech Grenoble. Avec le calculateur Raspberry Pi 5 inclus (4 Go ou 8 Go), le coût total s'établit entre 785 € et 835 € TTC.",
     rows: [
-      ["Châssis", "Châssis carbone 7 pouces (type Mark4 7\")", "Plateforme d'essai réutilisable à Polytech", 1, "26,90 €"],
-      ["Propulsion", "4× Moteurs brushless 2806.5 + hélices 7\"", "Poussée adaptée à la charge utile capteurs", 1, "79,80 €"],
-      ["Contrôleur de vol", "Stack GEPRC Taker F405 BLS 60A V2 ICM42688-P", "Stabilisation de vol et régulation ESC 4-en-1", 1, "94,90 €"],
-      ["Navigation GNSS", "GPS Team BlackSheep M10 GLONASS", "Positionnement satellite et sécurité RTH", 1, "16,90 €"],
-      ["Batterie vol (6S1P)", "6× Cellules Li-ion 21700 Molicel P42A 4200 mAh", "Pack 6S1P (93 Wh) · Autonomie ~18 à 22 min", 6, "36,18 €"],
-      ["Charge terrain", "Chargeur ToolkitRC M7 1-6S 15A 300W DC", "Charge équilibrée rapide sur site", 1, "45,90 €"],
-      ["Radiocommande", "RadioMaster Pocket + Récepteur RP1 V2 ELRS 2.4 GHz", "Télécommande de sécurité longue portée", 1, "99,80 €"],
-      ["LiDAR 360°", "LiDAR Slamtec RPLiDAR C1", "Détection d'obstacles et cartographie SLAM", 1, "81,12 €"],
-      ["Vision embarquée", "Module Caméra v3 Raspberry Pi (Sony IMX708 12 MP)", "Caméras Nadir (YOLO26n) et Arrière (ArUco)", 2, "64,20 €"],
-      ["Liaison LoRa", "2× Heltec WiFi LoRa 32 V3 (ESP32-S3 + SX1262)", "Communication drone ↔ cabine tracteur", 2, "49,90 €"],
-      ["Alimentation & alerte", "BEC Matek 12S Pro 5/8/12V 5A + Buzzer 95 dB", "Régulation 5V Raspberry Pi et alarme cabine", 1, "39,00 €"],
-      ["Calculateur IA", "Raspberry Pi 5 (4 Go ~150 € / 8 Go ~200 €)", "Exécution YOLO26n NCNN (matériel existant)", 1, "150–200 €*"]
+      ["Châssis", "Châssis carbone 7 pouces (type Mark4 7\")", "Structure légère réutilisable à Polytech", 1, "26,90 €"],
+      ["Propulsion", "4× Moteurs brushless 2806.5 + hélices 7\"", "Sustentation adaptée aux capteurs embarqués", 1, "79,80 €"],
+      ["Contrôleur de vol", "Stack GEPRC Taker F405 BLS 60A V2", "Stabilisation de vol et pilotage des 4 moteurs", 1, "94,90 €"],
+      ["Navigation satellite", "Module GPS Team BlackSheep M10", "Positionnement et retour de sécurité", 1, "16,90 €"],
+      ["Batterie (6S1P)", "6× Cellules Li-ion 21700 Molicel P42A 4200 mAh", "Pack 6S1P (93 Wh) · Autonomie ~20 min", 6, "36,18 €"],
+      ["Charge terrain", "Chargeur ToolkitRC M7 1-6S 15A 300W", "Recharge rapide sur site", 1, "45,90 €"],
+      ["Radiocommande", "RadioMaster Pocket + Récepteur ELRS 2,4 GHz", "Reprise manuelle de sécurité longue portée", 1, "99,80 €"],
+      ["Télémètre laser 360°", "Slamtec RPLiDAR C1", "Détection des arbres et obstacles", 1, "81,12 €"],
+      ["Caméras embarquées", "2× Module Caméra v3 Raspberry Pi (Sony IMX708 12 MP)", "Visée vers le sol et suivi du tracteur", 2, "64,20 €"],
+      ["Liaison radio cabine", "2× Heltec WiFi LoRa 32 V3 (868 MHz)", "Transmission d'alerte drone ↔ tracteur", 2, "49,90 €"],
+      ["Alimentation & alarme", "Régulateur BEC Matek 5V/5A + Buzzer 95 dB", "Alimentation du calculateur et alerte cabine", 1, "39,00 €"],
+      ["Calculateur embarqué", "Raspberry Pi 5 (4 Go ou 8 Go)", "Exécution de la détection (matériel existant)", 1, "150–200 €*"]
     ]
   },
   long10: {
-    autonomy: "~30 à 35 min",
-    price: "804,68 €",
+    autonomy: "~32 min",
+    price: "764,38 €",
+    summaryNote:
+      "Batterie haute capacité 6S2P (8 400 mAh) · Hors calculateur Raspberry Pi 5 (150 à 200 € selon mémoire 4 Go ou 8 Go, déjà disponible à l'école).",
     footnote:
-      "Version produit fini 10 pouces Mark4 (pack haute capacité 6S2P 8 400 mAh, ~30 à 35 min d'autonomie continue par vol) : réutilisable pour les projets de recherche et robotique à Polytech Grenoble et directement dimensionnée pour une exploitation agricole en produit fini. Avec un Raspberry Pi 5 (150 € en 4 Go à 200 € en 8 Go), l'ensemble s'établit entre ~955 € et ~1 005 € TTC.",
+      "Cette version 10 pouces Mark4 double la capacité énergétique (pack 6S2P) pour atteindre environ 32 minutes de vol continu et évoluer vers un produit fini sur le terrain. Avec le calculateur Raspberry Pi 5 inclus (4 Go ou 8 Go), le coût total s'établit entre 914 € et 964 € TTC.",
     rows: [
-      ["Châssis", "Cadre Châssis Mark4 10 pouces (473 mm)", "Architecture produit fini & réutilisable Polytech", 1, "44,90 €"],
+      ["Châssis", "Cadre Châssis Mark4 10 pouces (473 mm)", "Structure renforcée pour usage terrain", 1, "44,90 €"],
       ["Propulsion", "4× Moteurs RCinpower EX 3115 Plus 900Kv", "Motorisation haut rendement 10 pouces", 4, "119,60 €"],
-      ["Hélices", "Hélices Gemfan tripales 1050 (10×5×3) shaft M5", "2 jeux complets d'hélices 10 pouces", 2, "14,40 €"],
-      ["Contrôleur de vol", "Stack GEPRC Taker F405 BLS 60A V2 ICM42688-P", "Contrôleur de vol + ESC 60A", 1, "94,90 €"],
-      ["Navigation GNSS", "Module GPS M10 avec magnétomètre QMC5883 - Axisflying", "Positionnement GNSS et compas externe", 1, "33,90 €"],
-      ["Batterie vol (6S2P)", "12× Cellules Li-ion 21700 Molicel P42A 4200 mAh", "Pack 6S2P (8 400 mAh / 186 Wh) · ~30 à 35 min", 12, "72,36 €"],
-      ["Charge terrain", "Chargeur ToolkitRC M7 1-6S 15A 300W DC", "Chargeur équilibré 300W", 1, "45,90 €"],
-      ["Radiocommande", "RadioMaster Pocket + Récepteur RP1 V2 ELRS 2.4 GHz", "Liaison commande sécurité 2,4 GHz", 1, "99,80 €"],
-      ["LiDAR 360°", "LiDAR Slamtec RPLiDAR C1", "Évitement d'obstacles 360°", 1, "81,12 €"],
-      ["Vision embarquée", "Module Caméra v3 Raspberry Pi (Sony IMX708 12 MP)", "Caméras Nadir et Arrière", 2, "64,20 €"],
-      ["Liaison LoRa", "2× Heltec WiFi LoRa 32 V3 (ESP32-S3 + SX1262)", "Télémétrie drone ↔ tracteur", 2, "49,90 €"],
-      ["Alimentation & alerte", "BEC Matek 12S Pro 5/8/12V 5A + Buzzer SFM-27 95 dB", "Régulation 5V/5A et alarme sonore cabine", 1, "43,40 €"],
-      ["Calculateur IA", "Raspberry Pi 5 (4 Go ~150 € / 8 Go ~200 €)", "Exécution YOLO26n NCNN (matériel existant)", 1, "150–200 €*"]
+      ["Hélices", "Hélices tripales Gemfan 1050 (2 jeux)", "Propulsion silencieuse et portance accrue", 2, "14,40 €"],
+      ["Contrôleur de vol", "Stack GEPRC Taker F405 BLS 60A V2", "Stabilisation de vol et variateurs 60A", 1, "94,90 €"],
+      ["Navigation satellite", "Module GPS M10 avec compas magnétique", "Positionnement précis et maintien de cap", 1, "33,90 €"],
+      ["Batterie (6S2P)", "12× Cellules Li-ion 21700 Molicel P42A 4200 mAh", "Pack 6S2P (186 Wh) · Autonomie ~32 min", 12, "72,36 €"],
+      ["Charge terrain", "Chargeur ToolkitRC M7 1-6S 15A 300W", "Recharge équilibrée rapide", 1, "45,90 €"],
+      ["Radiocommande", "RadioMaster Pocket + Récepteur ELRS 2,4 GHz", "Reprise manuelle de sécurité longue portée", 1, "99,80 €"],
+      ["Télémètre laser 360°", "Slamtec RPLiDAR C1", "Détection des arbres et obstacles", 1, "81,12 €"],
+      ["Caméras embarquées", "2× Module Caméra v3 Raspberry Pi (Sony IMX708 12 MP)", "Visée vers le sol et suivi du tracteur", 2, "64,20 €"],
+      ["Liaison radio cabine", "2× Heltec WiFi LoRa 32 V3 (868 MHz)", "Transmission d'alerte drone ↔ tracteur", 2, "49,90 €"],
+      ["Alimentation & alarme", "Régulateur BEC Matek 5V/5A + Buzzer 95 dB", "Alimentation du calculateur et alerte cabine", 1, "43,40 €"],
+      ["Calculateur embarqué", "Raspberry Pi 5 (4 Go ou 8 Go)", "Exécution de la détection (matériel existant)", 1, "150–200 €*"]
     ]
   }
 };
@@ -136,199 +148,253 @@ const BOM_CONFIGS = {
 const DRONE_PARTS = [
   {
     id: "frame",
-    name: "Châssis carbone X-Frame",
-    short: "Structure centrale & bras 3K",
-    specs7: "Mark4 7\" · Bras carbone 5 mm · Entretoises M3",
-    specs10: "Mark4 10\" (473 mm) · Bras carbone 6 mm · Portance élevée",
-    desc: "Structure centrale composée d'une plaque inférieure, d'une plaque supérieure et de quatre bras en fibre de carbone 3K reliés par entretoises aluminium. Supporte l'empilement électronique au centre et les capteurs en extrémité.",
+    name: "Châssis carbone",
+    short: "Structure centrale et bras",
+    specs7: "Mark4 7\" · Bras carbone 5 mm",
+    specs10: "Mark4 10\" (473 mm) · Bras carbone 6 mm",
+    desc: "Structure centrale en fibre de carbone relie les quatre bras moteurs et protège les cartes électroniques. Son architecture ouverte facilite le démontage et la réutilisation par les étudiants.",
     explodeOffset: [0, 0, 0]
   },
   {
     id: "propulsion",
-    name: "Propulsion (4× Moteurs & Hélices)",
-    short: "Moteurs brushless + hélices 7\" / 10\"",
-    specs7: "4× Brushless 2806.5 + Hélices 7 pouces",
-    specs10: "4× Brushless 3115 + Hélices 10 pouces",
-    desc: "Quatre moteurs brushless montés en bout de bras assurent la sustentation et la stabilité face au vent latéral au-dessus des prairies. Les hélices tournent en sens opposé deux à deux (CW / CCW).",
+    name: "Moteurs et hélices (×4)",
+    short: "Sustentation et stabilité",
+    specs7: "4× Moteurs 2806.5 · Hélices 7\"",
+    specs10: "4× Moteurs 3115 · Hélices 10\"",
+    desc: "Quatre moteurs brushless montés en bout de bras assurent le vol stationnaire et la tenue face au vent latéral au-dessus des prairies. Les hélices tournent en sens opposé deux à deux.",
     explodeOffset: [0, 0.38, 0]
   },
   {
     id: "stack",
-    name: "Stack Contrôleur de Vol F405",
-    short: "Stack F405-MK2 / GEPRC + ESC 4-en-1",
-    specs7: "Entraxe 30,5×30,5 mm · Gyro ICM42688-P · UART MAVLink",
-    specs10: "Entraxe 30,5×30,5 mm · Gyro ICM42688-P · UART MAVLink",
-    desc: "Double carte empilée sur amortisseurs silicone au cœur du châssis : l'ESC 4-en-1 pilote les moteurs tandis que le contrôleur de vol F405 exécute l'asservissement d'attitude et reçoit les consignes du Raspberry Pi 5.",
+    name: "Contrôleur de vol",
+    short: "Stabilisation et pilotage moteurs",
+    specs7: "Carte F405 + Variateur 4-en-1 60A",
+    specs10: "Carte F405 + Variateur 4-en-1 60A",
+    desc: "Double carte électronique placée au centre du châssis : elle maintient l'équilibre du drone en temps réel et exécute les trajectoires envoyées par le calculateur embarqué.",
     explodeOffset: [0, 0.55, 0]
   },
   {
     id: "pi5",
-    name: "Calculateur IA Raspberry Pi 5",
-    short: "Raspberry Pi 5 + Active Cooler",
-    specs7: "Cortex-A76 2,4 GHz · Dissipateur actif · YOLO26n NCNN",
-    specs10: "Cortex-A76 2,4 GHz · Dissipateur actif · YOLO26n NCNN",
-    desc: "Cerveau embarqué fixé au-dessus de la stack F405 avec son dissipateur actif ventilé. Exécute simultanément l'inférence YOLO26n (~8 à 15 FPS), le décodage ArUco et l'évitement d'obstacles LiDAR.",
+    name: "Calculateur embarqué (Raspberry Pi 5)",
+    short: "Analyse d'image en temps réel",
+    specs7: "Processeur 4 cœurs · Dissipateur ventilé · ~8 images/s",
+    specs10: "Processeur 4 cœurs · Dissipateur ventilé · ~8 images/s",
+    desc: "Mini-ordinateur fixé au-dessus du contrôleur de vol avec un refroidissement actif. Il traite les flux des deux caméras à environ 8 images par seconde pour détecter les faons et lire les repères du tracteur.",
     explodeOffset: [0, 1.15, 0]
   },
   {
     id: "lidar",
-    name: "LiDAR 360° Slamtec RPLiDAR C1",
-    short: "Dôme télémètre laser supérieur",
-    specs7: "Portée 12 m · Balayage 360° · Liaison USB/UART",
-    specs10: "Portée 12 m · Balayage 360° · Liaison USB/UART",
-    desc: "Monté sur la platine supérieure dégagée pour offrir un champ de vision horizontal complet à 360°, il détecte les arbres et lisières boisées en bout de parcelle lors des demi-tours.",
+    name: "Télémètre laser 360°",
+    short: "Détection des arbres et bordures",
+    specs7: "Slamtec RPLiDAR C1 · Portée 12 m",
+    specs10: "Slamtec RPLiDAR C1 · Portée 12 m",
+    desc: "Placé au sommet pour dégager son champ de vision horizontal sur 360°, ce capteur laser mesure la distance aux arbres environnants afin d'éviter toute collision en bout de parcelle.",
     explodeOffset: [0, 1.85, 0]
   },
   {
     id: "cam_nadir",
-    name: "Caméra Nadir (Sony IMX708)",
-    short: "Visée verticale sol · YOLO26n",
-    specs7: "Raspberry Pi Camera Module 3 · 12 MP · Détection faons",
-    specs10: "Raspberry Pi Camera Module 3 · 12 MP · Détection faons",
-    desc: "Installée sous le nez du châssis avec visée verticale vers le sol, elle inspecte en continu la bande de 8,0 m devant la faucheuse pour repérer le pelage tacheté des faons.",
+    name: "Caméra orientée vers le sol",
+    short: "Repérage des faons dans l'herbe",
+    specs7: "Capteur Sony IMX708 · 12 mégapixels",
+    specs10: "Capteur Sony IMX708 · 12 mégapixels",
+    desc: "Fixée sous l'avant du drone avec visée verticale vers la prairie, elle filme la bande de 8 m devant la faucheuse pour repérer le pelage tacheté des faons.",
     explodeOffset: [0, -0.85, 0.35]
   },
   {
     id: "cam_rear",
-    name: "Caméra Arrière ArUco & GPS M10",
-    short: "Suivi tracteur + module GNSS M10",
-    specs7: "Caméra Module 3 + GPS M10 GLONASS",
-    specs10: "Caméra Module 3 + GPS M10 magnétomètre",
-    desc: "La caméra arrière verrouille visuellement les marqueurs ArUco du tracteur (ID 1 en patrouille, ID 0 pour l'atterrissage sur le toit), tandis que le module GPS M10 assure le positionnement global et le retour sécurité.",
+    name: "Caméra arrière et antenne GPS",
+    short: "Suivi du tracteur et positionnement",
+    specs7: "Caméra inclinée + Module GPS M10",
+    specs10: "Caméra inclinée + Module GPS M10",
+    desc: "La caméra arrière verrouille visuellement le repère fixé sur le tracteur pour conserver 9,5 m d'avance, tandis que le module GPS assure le positionnement global et le retour de sécurité.",
     explodeOffset: [0, 0.72, -1.05]
   },
   {
     id: "battery_lora",
-    name: "Pack Batterie 6S & Liaison LoRa",
-    short: "Cellules 21700 + ESP32 Heltec LoRa",
-    specs7: "Pack 6S1P (4 200 mAh / 93 Wh) + Heltec LoRa 868 MHz",
-    specs10: "Pack 6S2P (8 400 mAh / 186 Wh) + Heltec LoRa 868 MHz",
-    desc: "Le pack batterie Li-ion 21700 s'installe sur le berceau supérieur à changement rapide, accompagné du nœud radio Heltec WiFi LoRa 32 V3 qui transmet l'alerte de freinage à la cabine du tracteur.",
+    name: "Batterie et émetteur radio cabine",
+    short: "Énergie et alerte sans fil 868 MHz",
+    specs7: "Pack 6S1P (~20 min) + Radio LoRa 868 MHz",
+    specs10: "Pack 6S2P (~32 min) + Radio LoRa 868 MHz",
+    desc: "Le pack batterie amovible alimente l'ensemble du système et se remplace rapidement sur le toit du tracteur. À ses côtés, l'émetteur radio LoRa transmet l'alerte d'arrêt jusqu'à la cabine.",
     explodeOffset: [0, 1.5, -0.45]
   }
 ];
 
 let currentSeq = 0;
 let currentSource = "clip";
-let lenisInstance = null;
+let close3DDetailCallback = null;
 
 document.addEventListener("DOMContentLoaded", () => {
-  initSmoothScrollAndMotion();
-  initMagneticButtons();
+  initMobileNav();
   initHeroMediaFallback();
+  initDiagramHotspots();
   initChapterVideoFallback();
   initSequenceControls();
   initViewTabs();
+  initArchitectureAccordion();
   initBomSwitcher();
   initJuryButton();
   initDrone3DViewer();
+  initGlobalEscapeAndPanelCoordination();
 });
 
 /* ==========================================================================
-   LENIS SMOOTH SCROLL & GSAP SCROLLTRIGGER CHOREOGRAPHY
+   COHÉRENCE DES PANNEAUX OUVERTS (1 SEUL PANNEAU À LA FOIS + TOUCHE ÉCHAP)
    ========================================================================== */
-function initSmoothScrollAndMotion() {
-  try {
-    lenisInstance = new Lenis({
-      duration: 1.05,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      smoothWheel: true
+function closeAllDetailPanels(except = "") {
+  if (except !== "diagram") {
+    const panel = document.getElementById("diagram-detail-panel");
+    if (panel) panel.classList.add("hidden");
+    document.querySelectorAll(".hotspot").forEach((btn) => {
+      btn.classList.remove("active");
+      btn.setAttribute("aria-expanded", "false");
     });
-
-    lenisInstance.on("scroll", ScrollTrigger.update);
-    gsap.ticker.add((time) => {
-      lenisInstance.raf(time * 1000);
-    });
-    gsap.ticker.lagSmoothing(0);
-
-    // Ancres internes fluides via Lenis
-    document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
-      anchor.addEventListener("click", (e) => {
-        const targetId = anchor.getAttribute("href");
-        if (!targetId || targetId === "#") return;
-        const targetEl = document.querySelector(targetId);
-        if (targetEl && lenisInstance) {
-          e.preventDefault();
-          lenisInstance.scrollTo(targetEl, { offset: -72 });
-        }
-      });
-    });
-  } catch (_) {
-    // Fallback natif si Lenis indisponible
   }
 
-  // Entrée Hero séquentielle
-  gsap.from(".reveal-hero", {
-    y: 22,
-    opacity: 0,
-    duration: 0.85,
-    stagger: 0.1,
-    ease: "power3.out",
-    clearProps: "transform,opacity"
+  if (except !== "3d" && typeof close3DDetailCallback === "function") {
+    close3DDetailCallback();
+  }
+
+  if (except !== "accordion") {
+    document.querySelectorAll(".accordion-trigger").forEach((btn) => {
+      btn.setAttribute("aria-expanded", "false");
+      const icon = btn.querySelector(".accordion-icon");
+      if (icon) icon.textContent = "+";
+      const target = document.getElementById(btn.getAttribute("aria-controls"));
+      if (target) target.classList.add("hidden");
+    });
+  }
+
+  if (except !== "bom") {
+    const bomBtn = document.getElementById("btn-toggle-bom");
+    const bomWrap = document.getElementById("bom-table-wrapper");
+    if (bomBtn && bomWrap && !bomWrap.classList.contains("hidden")) {
+      bomWrap.classList.add("hidden");
+      bomBtn.setAttribute("aria-expanded", "false");
+      bomBtn.textContent = "Afficher la liste des composants";
+    }
+  }
+}
+
+function initGlobalEscapeAndPanelCoordination() {
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    closeAllDetailPanels();
+    closeMobileNav();
+  });
+}
+
+/* ==========================================================================
+   MENU MOBILE
+   ========================================================================== */
+function closeMobileNav() {
+  const btn = document.getElementById("btn-mobile-menu");
+  const panel = document.getElementById("mobile-nav-panel");
+  if (!btn || !panel) return;
+  panel.classList.add("hidden");
+  btn.setAttribute("aria-expanded", "false");
+  btn.textContent = "Menu";
+}
+
+function initMobileNav() {
+  const btn = document.getElementById("btn-mobile-menu");
+  const panel = document.getElementById("mobile-nav-panel");
+  if (!btn || !panel) return;
+
+  btn.addEventListener("click", () => {
+    const isOpen = !panel.classList.contains("hidden");
+    if (isOpen) {
+      closeMobileNav();
+    } else {
+      panel.classList.remove("hidden");
+      btn.setAttribute("aria-expanded", "true");
+      btn.textContent = "Fermer";
+    }
   });
 
-  // Apparitions au scroll
-  gsap.utils.toArray(".reveal-up").forEach((el) => {
-    gsap.from(el, {
-      scrollTrigger: {
-        trigger: el,
-        start: "top 86%",
-        once: true
-      },
-      y: 26,
-      opacity: 0,
-      duration: 0.75,
-      ease: "power2.out",
-      clearProps: "transform,opacity"
+  panel.querySelectorAll("a").forEach((link) => {
+    link.addEventListener("click", closeMobileNav);
+  });
+}
+
+/* ==========================================================================
+   SCHÉMA INTERACTIF (4 POINTS CLIQUABLES)
+   ========================================================================== */
+function initDiagramHotspots() {
+  const hotspots = document.querySelectorAll(".hotspot");
+  const panel = document.getElementById("diagram-detail-panel");
+  const titleEl = document.getElementById("diagram-detail-title");
+  const bodyEl = document.getElementById("diagram-detail-body");
+  if (!hotspots.length || !panel) return;
+
+  hotspots.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.dataset.hotspot);
+      const wasActive = btn.classList.contains("active");
+
+      closeAllDetailPanels("diagram");
+
+      if (wasActive) {
+        panel.classList.add("hidden");
+        btn.classList.remove("active");
+        btn.setAttribute("aria-expanded", "false");
+        return;
+      }
+
+      hotspots.forEach((b) => {
+        b.classList.toggle("active", b === btn);
+        b.setAttribute("aria-expanded", b === btn ? "true" : "false");
+      });
+
+      const info = HOTSPOT_DETAILS[idx];
+      titleEl.textContent = info.title;
+      bodyEl.textContent = info.body;
+      panel.classList.remove("hidden");
     });
   });
 
-  // Compteurs chiffrés animés
-  document.querySelectorAll(".metric-number[data-count]").forEach((el) => {
-    const endVal = parseFloat(el.dataset.count);
-    const decimals = parseInt(el.dataset.decimals || "0", 10);
-    const prefix = el.dataset.prefix || "";
-    const suffix = el.dataset.suffix || "";
-    const state = { val: 0 };
+  panel.querySelector("[data-close-panel]")?.addEventListener("click", () => {
+    closeAllDetailPanels();
+  });
+}
 
-    ScrollTrigger.create({
-      trigger: el,
-      start: "top 88%",
-      once: true,
-      onEnter: () => {
-        gsap.to(state, {
-          val: endVal,
-          duration: 1.2,
-          ease: "power2.out",
-          onUpdate: () => {
-            const formatted = state.val.toFixed(decimals).replace(".", ",");
-            el.textContent = `${prefix}${formatted}${suffix}`;
-          }
-        });
+/* ==========================================================================
+   ACCORDÉON ARCHITECTURE (1 SEUL BLOC OUVERT À LA FOIS)
+   ========================================================================== */
+function initArchitectureAccordion() {
+  const triggers = document.querySelectorAll(".accordion-trigger");
+  triggers.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const isExpanded = btn.getAttribute("aria-expanded") === "true";
+      closeAllDetailPanels("accordion");
+
+      triggers.forEach((other) => {
+        other.setAttribute("aria-expanded", "false");
+        const icon = other.querySelector(".accordion-icon");
+        if (icon) icon.textContent = "+";
+        const p = document.getElementById(other.getAttribute("aria-controls"));
+        if (p) p.classList.add("hidden");
+      });
+
+      if (!isExpanded) {
+        btn.setAttribute("aria-expanded", "true");
+        const icon = btn.querySelector(".accordion-icon");
+        if (icon) icon.textContent = "−";
+        const target = document.getElementById(btn.getAttribute("aria-controls"));
+        if (target) target.classList.remove("hidden");
       }
     });
   });
 }
 
-function initMagneticButtons() {
-  document.querySelectorAll(".magnetic-btn").forEach((btn) => {
-    btn.addEventListener("mousemove", (e) => {
-      const rect = btn.getBoundingClientRect();
-      const dx = (e.clientX - (rect.left + rect.width / 2)) * 0.16;
-      const dy = (e.clientY - (rect.top + rect.height / 2)) * 0.22;
-      btn.style.transform = `translate(${dx}px, ${dy}px)`;
-    });
-    btn.addEventListener("mouseleave", () => {
-      btn.style.transform = "";
-    });
-  });
-}
-
+/* ==========================================================================
+   VIDÉOS DE SIMULATION & FALLBACKS SANS MESSAGE TECHNIQUE
+   ========================================================================== */
 function initHeroMediaFallback() {
   const heroVideo = document.getElementById("hero-video");
   const heroSource = heroVideo ? heroVideo.querySelector("source") : null;
   const heroImg = document.getElementById("hero-fallback-img");
-  const notice = document.getElementById("hero-setup-notice");
+  const placeholder = document.getElementById("hero-placeholder");
 
   if (!heroVideo) return;
 
@@ -342,7 +408,7 @@ function initHeroMediaFallback() {
 
   heroImg.addEventListener("error", () => {
     heroImg.classList.add("hidden");
-    notice.classList.remove("hidden");
+    placeholder?.classList.remove("hidden");
   });
 }
 
@@ -385,6 +451,11 @@ function initSequenceControls() {
 }
 
 function initViewTabs() {
+  const pitchTab = document.getElementById("tab-pitch-video");
+  if (pitchTab && YOUTUBE_VIDEO_ID) {
+    pitchTab.classList.remove("hidden");
+  }
+
   const tabs = document.querySelectorAll("#simulation .view-tab");
   tabs.forEach((tab) => {
     tab.addEventListener("click", () => {
@@ -393,21 +464,11 @@ function initViewTabs() {
       updateShowcase();
     });
   });
-
-  const btnYt = document.getElementById("btn-yt-load");
-  if (btnYt) {
-    btnYt.addEventListener("click", () => {
-      const raw = document.getElementById("yt-input").value.trim();
-      const id = parseYouTubeId(raw);
-      if (id) mountYouTube(id);
-    });
-  }
 }
 
 function updateShowcase() {
   const seq = SEQUENCES[currentSeq];
 
-  document.getElementById("phase-indicator").textContent = `Phase active · ${seq.code}`;
   document.getElementById("chap-title").textContent = seq.title;
   document.getElementById("chap-metrics").textContent = seq.metrics;
   document.getElementById("chap-desc").textContent = seq.desc;
@@ -420,9 +481,10 @@ function updateShowcase() {
   imageBox.classList.add("hidden");
   ytBox.classList.add("hidden");
 
-  if (currentSource === "youtube") {
+  if (currentSource === "youtube" && YOUTUBE_VIDEO_ID) {
     ytBox.classList.remove("hidden");
-    if (YOUTUBE_VIDEO_ID) mountYouTube(YOUTUBE_VIDEO_ID);
+    const container = document.getElementById("yt-container");
+    container.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${YOUTUBE_VIDEO_ID}?rel=0" title="Vidéo de présentation Fauche et Faons" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
     return;
   }
 
@@ -455,17 +517,9 @@ function updateShowcase() {
   }
 }
 
-function parseYouTubeId(str) {
-  if (!str) return "";
-  const m = str.match(/(?:v=|youtu\.be\/|embed\/)([A-Za-z0-9_-]{11})/);
-  return m ? m[1] : str;
-}
-
-function mountYouTube(id) {
-  const container = document.getElementById("yt-container");
-  container.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${id}?rel=0" title="Vidéo Pitch Fauche et Faons" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
-}
-
+/* ==========================================================================
+   MATÉRIEL & BUDGET (TABLEAU REPLIÉ PAR DÉFAUT)
+   ========================================================================== */
 function initBomSwitcher() {
   const tabs = document.querySelectorAll(".bom-tab");
   tabs.forEach((tab) => {
@@ -474,6 +528,25 @@ function initBomSwitcher() {
       renderBomConfig(tab.dataset.config);
     });
   });
+
+  const toggleBtn = document.getElementById("btn-toggle-bom");
+  const wrapper = document.getElementById("bom-table-wrapper");
+  if (toggleBtn && wrapper) {
+    toggleBtn.addEventListener("click", () => {
+      const isHidden = wrapper.classList.contains("hidden");
+      closeAllDetailPanels("bom");
+      if (isHidden) {
+        wrapper.classList.remove("hidden");
+        toggleBtn.setAttribute("aria-expanded", "true");
+        toggleBtn.textContent = "Masquer la liste des composants";
+      } else {
+        wrapper.classList.add("hidden");
+        toggleBtn.setAttribute("aria-expanded", "false");
+        toggleBtn.textContent = "Afficher la liste des composants";
+      }
+    });
+  }
+
   renderBomConfig("test7");
 }
 
@@ -481,6 +554,7 @@ function renderBomConfig(key) {
   const cfg = BOM_CONFIGS[key];
   document.getElementById("bom-autonomy-display").textContent = cfg.autonomy;
   document.getElementById("bom-price-display").textContent = cfg.price;
+  document.getElementById("bom-summary-note").textContent = cfg.summaryNote;
   document.getElementById("bom-footnote").textContent = cfg.footnote;
 
   const tbody = document.getElementById("bom-body");
@@ -499,34 +573,42 @@ function renderBomConfig(key) {
 }
 
 function initJuryButton() {
-  const btn = document.getElementById("btn-jury");
-  if (!btn) return;
-  btn.addEventListener("click", () => {
-    document.body.classList.toggle("jury-mode");
-    btn.classList.toggle("active");
-    ScrollTrigger.refresh();
-  });
+  const toggleJury = () => {
+    const active = document.body.classList.toggle("jury-mode");
+    const btnDesk = document.getElementById("btn-jury");
+    const btnMob = document.getElementById("btn-jury-mobile");
+    if (btnDesk) {
+      btnDesk.classList.toggle("active", active);
+      btnDesk.setAttribute("aria-pressed", active ? "true" : "false");
+    }
+    if (btnMob) {
+      btnMob.classList.toggle("active", active);
+      btnMob.textContent = active ? "Mode présentation (actif)" : "Mode présentation";
+    }
+    closeMobileNav();
+  };
+
+  document.getElementById("btn-jury")?.addEventListener("click", toggleJury);
+  document.getElementById("btn-jury-mobile")?.addEventListener("click", toggleJury);
 }
 
 /* ==========================================================================
-   MOTEUR 3D INTERACTIF PBR STUDIO (THREE.JS + ROOMENVIRONMENT + GLTF)
+   MOTEUR 3D INTERACTIF (GÉOMÉTRIE ET ALIGNEMENT CONSERVÉS À L'IDENTIQUE)
    ========================================================================== */
 
-/* Implantation mesurée sur les .glb de assets/models (axes Three.js : +Y = haut,
-   +Z = avant du drone). À revoir si les modèles sont régénérés. */
 const FRAME_Y = 0.1;
 const DRONE_GEOMETRY = {
   7: {
-    motorX: 0.896, motorZ: 0.784,  // axes des perçages moteurs en bout de bras
-    armTop: 0.045,                 // face supérieure des bras
-    deckTop: 0.226,                // face supérieure de la platine haute
-    bellyY: -0.016,                // face inférieure du châssis
-    motorHalf: 0.07,               // demi-hauteur du moteur (base → bout d'arbre)
-    motorAxis: 0.044,              // décalage de l'axe (les câbles faussent le centrage)
-    bellTop: 0.088,                // dessus de la cloche, depuis la base moteur
+    motorX: 0.896, motorZ: 0.784,
+    armTop: 0.045,
+    deckTop: 0.226,
+    bellyY: -0.016,
+    motorHalf: 0.07,
+    motorAxis: 0.044,
+    bellTop: 0.088,
     propHalf: 0.027,
-    propHub: [-0.1009, 0.018],     // centre du moyeu (x, z) dans le modèle
-    propSpin: 1                    // sens de rotation correspondant au pas du modèle
+    propHub: [-0.1009, 0.018],
+    propSpin: 1
   },
   10: {
     motorX: 1.202, motorZ: 1.157,
@@ -549,8 +631,8 @@ function createContactShadowTexture() {
   c.height = size;
   const ctx = c.getContext("2d");
   const grad = ctx.createRadialGradient(size / 2, size / 2, 10, size / 2, size / 2, size / 2);
-  grad.addColorStop(0, "rgba(20, 20, 19, 0.24)");
-  grad.addColorStop(0.55, "rgba(20, 20, 19, 0.08)");
+  grad.addColorStop(0, "rgba(20, 20, 19, 0.22)");
+  grad.addColorStop(0.55, "rgba(20, 20, 19, 0.07)");
   grad.addColorStop(1, "rgba(20, 20, 19, 0)");
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
@@ -561,6 +643,7 @@ function initDrone3DViewer() {
   const canvas = document.getElementById("drone-3d-canvas");
   const wrap = document.getElementById("cad-canvas-wrap");
   const tooltip = document.getElementById("cad-hover-tooltip");
+  const closeDetailBtn = document.getElementById("btn-3d-close-detail");
   if (!canvas || !wrap) return;
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
@@ -573,7 +656,6 @@ function initDrone3DViewer() {
 
   const scene = new THREE.Scene();
 
-  // Éclairage studio HDRI procédural (reflets réalistes sur métal, carbone et optiques)
   const pmremGenerator = new THREE.PMREMGenerator(renderer);
   const envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = envTex;
@@ -598,7 +680,6 @@ function initDrone3DViewer() {
     desiredTarget = null;
   });
 
-  // Lumières studio complémentaires
   const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
   keyLight.position.set(4.5, 7.5, 4.2);
   keyLight.castShadow = true;
@@ -610,7 +691,6 @@ function initDrone3DViewer() {
   rimLight.position.set(-4.5, 3.2, -4.0);
   scene.add(rimLight);
 
-  // Ombre de contact douce + grille technique discrète
   const shadowPlane = new THREE.Mesh(
     new THREE.PlaneGeometry(3.6, 3.6),
     new THREE.MeshBasicMaterial({ map: createContactShadowTexture(), transparent: true, depthWrite: false })
@@ -623,7 +703,6 @@ function initDrone3DViewer() {
   grid.position.y = -0.85;
   scene.add(grid);
 
-  // Matériaux PBR calibrés
   const mats = {
     carbon: new THREE.MeshStandardMaterial({ color: 0x1d1e21, roughness: 0.36, metalness: 0.32 }),
     alu: new THREE.MeshStandardMaterial({ color: 0xb0b7c2, roughness: 0.24, metalness: 0.88 }),
@@ -707,7 +786,6 @@ function initDrone3DViewer() {
     }
   }
 
-  // Remplace la forme provisoire d'un support par le modèle chargé
   function replaceContent(holder, object, partId) {
     holder.traverse((obj) => {
       const i = selectableMeshes.indexOf(obj);
@@ -719,7 +797,6 @@ function initDrone3DViewer() {
     updateHighlights();
   }
 
-  // Redresse et recentre un modèle : rotation d'abord, puis position
   function orient(model, [rx, ry, rz], [x, y, z] = [0, 0, 0]) {
     model.rotation.set(rx, ry, rz);
     model.position.set(x, y, z);
@@ -739,7 +816,6 @@ function initDrone3DViewer() {
     guideLines.length = 0;
     selectableMeshes.length = 0;
 
-    // Ignore les chargements encore en cours d'un châssis précédent
     const build = ++buildId;
     const load = (urls, onLoaded) =>
       tryLoadGlbCandidates(urls, (model) => {
@@ -784,7 +860,6 @@ function initDrone3DViewer() {
     });
     registerPart(DRONE_PARTS[0], frameGroup);
 
-    // Le modèle est exporté à l'envers, nez vers +X : retournement puis cap vers +Z
     load([...models("frame"), "assets/models/frame.glb"], (model) => {
       replaceContent(frameGroup, pivot(orient(model, [Math.PI, 0, 0]), -Math.PI / 2), "frame");
     });
@@ -826,7 +901,6 @@ function initDrone3DViewer() {
     });
     registerPart(DRONE_PARTS[1], propGroup);
 
-    // Moteur exporté couché (arbre vers +X) : redressé, câbles orientés vers le centre
     load([...models("motor"), "assets/models/motor.glb"], (template) => {
       motorHolders.forEach((holder, i) => {
         const m = motorMounts[i];
@@ -836,7 +910,6 @@ function initDrone3DViewer() {
       });
     });
 
-    // Hélice recentrée sur son moyeu, en miroir pour les moteurs contrarotatifs
     load([...models("propeller"), "assets/models/propeller.glb"], (template) => {
       rotorHolders.forEach((rotor, i) => {
         const [hx, hz] = geo.propHub;
@@ -846,7 +919,7 @@ function initDrone3DViewer() {
       });
     });
 
-    // 3. Stack Contrôleur de vol F405, entre les deux platines
+    // 3. Contrôleur de vol F405
     const stackGroup = new THREE.Group();
     stackGroup.position.set(0, geo.armTop + 0.062, 0);
     const escBoard = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.02, 0.22), mats.pcbDark);
@@ -858,7 +931,7 @@ function initDrone3DViewer() {
       replaceContent(stackGroup, orient(model, [0, 0, 0], [0, 0, -0.011]), "stack");
     });
 
-    // 4. Raspberry Pi 5 + Active Cooler, au centre de la platine haute
+    // 4. Raspberry Pi 5
     const piGroup = new THREE.Group();
     piGroup.position.set(0, geo.deckTop + 0.068, 0);
     const piBoard = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.018, 0.56), mats.pcbGreen);
@@ -866,12 +939,11 @@ function initDrone3DViewer() {
     cooler.position.set(0, 0.036, -0.02);
     piGroup.add(piBoard, cooler);
     registerPart(DRONE_PARTS[3], piGroup);
-    // Grand côté dans l'axe du drone, ports USB vers l'arrière
     load(["assets/models/raspberry_pi_5.glb"], (model) => {
       replaceContent(piGroup, orient(model, [0, Math.PI / 2, 0]), "pi5");
     });
 
-    // 5. LiDAR 360° Slamtec RPLiDAR C1 + nappe laser rotative
+    // 5. LiDAR 360°
     const lidarGroup = new THREE.Group();
     lidarGroup.position.set(0, geo.deckTop + 0.089, 0.46);
     const lidarHolder = new THREE.Group();
@@ -888,12 +960,12 @@ function initDrone3DViewer() {
 
     lidarGroup.add(lidarHolder);
     registerPart(DRONE_PARTS[4], lidarGroup);
-    lidarGroup.add(lidarBeamMesh); // ajoutée après : décorative, non cliquable
+    lidarGroup.add(lidarBeamMesh);
     load(["assets/models/rplidar_c1.glb"], (model) => {
       replaceContent(lidarHolder, model, "lidar");
     });
 
-    // 6. Caméra Nadir sous le nez + cône de détection sol
+    // 6. Caméra Nadir
     const nadirGroup = new THREE.Group();
     nadirGroup.position.set(0, geo.bellyY - 0.037, 0.42);
     const nadirCamHolder = new THREE.Group();
@@ -903,14 +975,14 @@ function initDrone3DViewer() {
     nadirCamHolder.add(camBoard, lensBarrel);
 
     nadirConeMesh = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.72, 24, 1, true), mats.fovCone);
-    nadirConeMesh.position.y = -0.397; // sommet du cône sur l'objectif
+    nadirConeMesh.position.y = -0.397;
     nadirGroup.add(nadirCamHolder, nadirConeMesh);
     registerPart(DRONE_PARTS[5], nadirGroup);
     load(["assets/models/camera_nadir.glb"], (model) => {
       replaceContent(nadirCamHolder, model, "cam_nadir");
     });
 
-    // 7. Caméra Arrière ArUco + GPS M10 sur mât
+    // 7. Caméra Arrière + GPS M10
     const rearGroup = new THREE.Group();
     rearGroup.position.set(0, FRAME_Y, -0.8);
 
@@ -931,11 +1003,9 @@ function initDrone3DViewer() {
 
     rearGroup.add(rearCamHolder, gpsMast, gpsHolder);
     registerPart(DRONE_PARTS[6], rearGroup);
-    // Objectif vers l'arrière, incliné vers le sol (marqueurs du tracteur)
     load(["assets/models/camera_nadir.glb"], (model) => {
       replaceContent(rearCamHolder, orient(model, [Math.PI / 2 - 0.42, 0, 0]), "cam_rear");
     });
-    // Antenne céramique vers le ciel
     load(["assets/models/gps_m10.glb"], (model) => {
       replaceContent(gpsHolder, orient(model, [Math.PI / 2, 0, 0]), "cam_rear");
     });
@@ -957,7 +1027,6 @@ function initDrone3DViewer() {
       }
     }
 
-    // Nœud LoRa fixé sur le flanc gauche, antenne vers le haut
     const loraHolder = new THREE.Group();
     loraHolder.position.set(-0.17, FRAME_Y + 0.07 - geo.deckTop, 0.05);
     const loraBoard = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.12, 0.07), mats.pcbDark);
@@ -973,7 +1042,6 @@ function initDrone3DViewer() {
         ? ["assets/models/battery_6s2p.glb", "assets/models/battery_6s1p.glb", "assets/models/battery_lora.glb"]
         : ["assets/models/battery_6s1p.glb", "assets/models/battery_6s2p.glb", "assets/models/battery_lora.glb"];
 
-    // Recentrage sur le corps du pack (les câbles décalent la boîte englobante)
     load(batGlbs, (model) => {
       replaceContent(packHolder, orient(model, [0, 0, 0], [0.083, 0.064, -0.097]), "battery_lora");
     });
@@ -1026,9 +1094,13 @@ function initDrone3DViewer() {
     });
   }
 
-  function selectPart(partId) {
+  function selectPart(partId, keepOtherPanels = false) {
     selectedPartId = partId;
     const part = DRONE_PARTS.find((p) => p.id === partId);
+
+    if (part && !keepOtherPanels) {
+      closeAllDetailPanels("3d");
+    }
 
     document.querySelectorAll("#cad-parts-list .chapter-btn").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.partId === partId);
@@ -1043,14 +1115,15 @@ function initDrone3DViewer() {
     if (!part) {
       titleEl.textContent =
         cadSize === 10
-          ? "Drone 10\" Mark4 — Configuration produit fini (6S2P)"
-          : "Drone 7\" — Configuration d'essai (6S1P)";
+          ? "Modèle complet 10\" — Vue d'ensemble"
+          : "Modèle d'essai 7\" — Vue d'ensemble";
       specsEl.textContent =
         cadSize === 10
-          ? "Empattement 473 mm · Pack 6S2P · Autonomie ~32 min"
-          : "Empattement 315 mm · Pack 6S1P · Autonomie ~20 min";
+          ? "Autonomie ~32 min · Batterie 6S2P"
+          : "Autonomie ~20 min · Batterie 6S1P";
       descEl.textContent =
-        "Cliquez sur un composant directement dans la vue 3D ou dans la liste ci-contre pour isoler son emplacement, son interface de communication et son rôle dans la boucle autonome.";
+        "Cliquez sur un élément directement sur le modèle 3D ou dans la liste ci-contre pour afficher sa fonction et ses caractéristiques.";
+      closeDetailBtn?.classList.add("hidden");
       desiredTarget = DEFAULT_TARGET.clone();
       return;
     }
@@ -1058,8 +1131,8 @@ function initDrone3DViewer() {
     titleEl.textContent = part.name;
     specsEl.textContent = cadSize === 10 ? part.specs10 : part.specs7;
     descEl.textContent = part.desc;
+    closeDetailBtn?.classList.remove("hidden");
 
-    // Travelling doux vers le sous-ensemble sélectionné
     const grp = partGroups[partId];
     if (grp) {
       desiredTarget = grp.position.clone();
@@ -1067,6 +1140,16 @@ function initDrone3DViewer() {
       desiredCamPos = desiredTarget.clone().addScaledVector(dir, 2.85);
     }
   }
+
+  close3DDetailCallback = () => {
+    if (selectedPartId !== null) {
+      selectPart(null, true);
+    }
+  };
+
+  closeDetailBtn?.addEventListener("click", () => {
+    selectPart(null, true);
+  });
 
   function renderPartsSidebar() {
     const listEl = document.getElementById("cad-parts-list");
@@ -1097,14 +1180,14 @@ function initDrone3DViewer() {
     explodeFactor = targetExplode;
     applyExplodeState(explodeFactor);
     document.getElementById("cad-step-badge").textContent =
-      explodeFactor > 0.05 ? `Vue éclatée · ${Math.round(explodeFactor * 100)} %` : "Assemblage complet · 8 / 8 sous-ensembles";
+      explodeFactor > 0.05 ? `Vue éclatée · ${Math.round(explodeFactor * 100)} %` : "Assemblage complet · 8 composants";
   });
 
   document.getElementById("btn-3d-explode")?.addEventListener("click", () => {
     assemblyAnimActive = false;
     targetExplode = targetExplode > 0.5 ? 0 : 1;
     document.getElementById("cad-step-badge").textContent =
-      targetExplode > 0.5 ? "Vue éclatée · 100 %" : "Assemblage complet · 8 / 8 sous-ensembles";
+      targetExplode > 0.5 ? "Vue éclatée · 100 %" : "Assemblage complet · 8 composants";
   });
 
   document.getElementById("btn-3d-assemble")?.addEventListener("click", () => {
@@ -1112,13 +1195,13 @@ function initDrone3DViewer() {
     assemblyStepProgress = 0;
     explodeFactor = 1;
     targetExplode = 0;
-    selectPart(null);
+    selectPart(null, true);
   });
 
   document.getElementById("btn-3d-reset")?.addEventListener("click", () => {
     desiredCamPos = DEFAULT_CAM_POS.clone();
     desiredTarget = DEFAULT_TARGET.clone();
-    selectPart(null);
+    selectPart(null, true);
   });
 
   document.querySelectorAll(".cad-size-btn").forEach((btn) => {
@@ -1126,7 +1209,7 @@ function initDrone3DViewer() {
       cadSize = Number(btn.dataset.cadSize);
       document.querySelectorAll(".cad-size-btn").forEach((b) => b.classList.toggle("active", b === btn));
       buildDroneAssembly();
-      selectPart(selectedPartId);
+      selectPart(selectedPartId, true);
     });
   });
 
@@ -1187,7 +1270,7 @@ function initDrone3DViewer() {
     if (hits.length > 0 && hits[0].object.userData.partId) {
       selectPart(hits[0].object.userData.partId);
     } else {
-      selectPart(null);
+      selectPart(null, true);
     }
   });
 
@@ -1199,7 +1282,7 @@ function initDrone3DViewer() {
   });
 
   buildDroneAssembly();
-  selectPart(null);
+  selectPart(null, true);
 
   let lastTime = performance.now();
   function animate(now) {
@@ -1212,7 +1295,7 @@ function initDrone3DViewer() {
       const stepIdx = Math.min(DRONE_PARTS.length - 1, Math.floor(assemblyStepProgress));
       const mountedCount = Math.min(DRONE_PARTS.length, Math.floor(assemblyStepProgress) + 1);
       document.getElementById("cad-step-badge").textContent =
-        `Montage étape ${mountedCount}/${DRONE_PARTS.length} · ${DRONE_PARTS[stepIdx].name}`;
+        `Montage ${mountedCount}/${DRONE_PARTS.length} · ${DRONE_PARTS[stepIdx].name}`;
       applyExplodeState(1);
 
       if (assemblyStepProgress >= DRONE_PARTS.length) {
@@ -1227,7 +1310,6 @@ function initDrone3DViewer() {
       applyExplodeState(explodeFactor);
     }
 
-    // Rotation hélices + balayage LiDAR 360° + respiration cône Nadir
     const spinSpeed = explodeFactor < 0.08 && !assemblyAnimActive ? 6.5 : 0.4;
     propellers.forEach((p) => {
       p.mesh.rotation.y += p.dir * spinSpeed * dt;
@@ -1242,7 +1324,6 @@ function initDrone3DViewer() {
       nadirConeMesh.material.opacity = 0.07 + 0.035 * Math.sin(now * 0.0035);
     }
 
-    // Travelling caméra fluide vers la pièce sélectionnée
     if (desiredTarget) {
       controls.target.lerp(desiredTarget, Math.min(1, dt * 6));
       if (controls.target.distanceTo(desiredTarget) < 0.01) desiredTarget = null;
