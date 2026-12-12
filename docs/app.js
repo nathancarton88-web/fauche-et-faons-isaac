@@ -1,78 +1,16 @@
-/* ==========================================================================
-   FAUCHE & FAONS — Contrôleur d'extraits simulation & comparateur budget
-   ========================================================================== */
-
-// Renseignez l'identifiant de votre vidéo YouTube une fois publiée (ex: "dQw4w9WgXcQ")
-const YOUTUBE_VIDEO_ID = "";
-
+﻿const YOUTUBE_VIDEO_ID = "";
 const SEQUENCES = [
-  {
-    code: "PRE_SCAN",
-    title: "01. Décollage & balayage initial PRE_SCAN",
-    metrics: "Altitude 6,5 m · Vitesse tracteur 0,0 m/s · Zone 2,2 → 9,5 m",
-    desc: "Avant l'avancée de la barre de fauche, le drone décolle depuis le toit du tracteur et inspecte la zone comprise entre 2,2 m et 9,5 m afin de supprimer tout angle mort au démarrage de la bande.",
-    clip: "assets/chap_01.mp4",
-    poster: "assets/chap_01_cine.jpg",
-    nadir: "assets/chap_01_nadir.jpg",
-    rear: "assets/chap_01_rear.jpg"
-  },
-  {
-    code: "PATROL_PASS",
-    title: "02. Patrouille & suivi visuel ArUco ID 1",
-    metrics: "Altitude 6,5 m · Vitesse tracteur 2,2 m/s · Décalage +9,5 m",
-    desc: "Le tracteur progresse à 2,2 m/s avec sa barre frontale de 8,0 m. Le drone maintient un décalage constant en verrouillant visuellement le marqueur ArUco ID 1 fixé à l'avant, sans nécessiter de GPS RTK.",
-    clip: "assets/chap_02.mp4",
-    poster: "assets/chap_02_cine.jpg",
-    nadir: "assets/chap_02_nadir.jpg",
-    rear: "assets/chap_02_rear.jpg"
-  },
-  {
-    code: "LIDAR_AVOID",
-    title: "03. Évitement d'obstacles LiDAR 360° PhysX",
-    metrics: "RPLiDAR C1 · 3 nappes 3D · Demi-tour en bout de parcelle",
-    desc: "À l'approche de la lisière boisée, le LiDAR 360° détecte les arbres environnants en temps réel et adapte la trajectoire du drone pendant les manœuvres de demi-tour.",
-    clip: "assets/chap_03.mp4",
-    poster: "assets/chap_03_cine.jpg",
-    nadir: "assets/chap_03_nadir.jpg",
-    rear: "assets/chap_03_rear.jpg"
-  },
-  {
-    code: "FAWN_DETECT",
-    title: "04. Détection YOLO26n & alerte cabine LoRa",
-    metrics: "Inférence ~8 FPS (NCNN) · Alerte LoRa 868 MHz · Freinage immédiat",
-    desc: "La caméra Nadir repère un faon tapi dans les herbes hautes. Après confirmation multi-trames anti-faux-positifs, une alerte LoRa déclenche l'arrêt automatique du tracteur avant la zone critique.",
-    clip: "assets/chap_04.mp4",
-    poster: "assets/chap_04_cine.jpg",
-    nadir: "assets/chap_04_nadir.jpg",
-    rear: "assets/chap_04_rear.jpg"
-  },
-  {
-    code: "FAWN_RESCUE",
-    title: "05. Sauvetage sans contact humain",
-    metrics: "Stationnaire balise à 4,6 m · Mise à l'abri en caisse aérée",
-    desc: "Le drone reste en vol stationnaire au-dessus du faon pour guider l'agriculteur. L'animal est transporté dans une caisse ventilée jusqu'à la lisière sécurisée, sans dépôt d'odeur humaine.",
-    clip: "assets/chap_05.mp4",
-    poster: "assets/chap_05_cine.jpg",
-    nadir: "assets/chap_05_nadir.jpg",
-    rear: "assets/chap_05_rear.jpg"
-  },
-  {
-    code: "BATTERY_SWAP",
-    title: "06. Relais batterie autonome sur marqueur ArUco ID 0",
-    metrics: "Plateforme toit 72 cm · Pack Li-ion 6S · 100 % parcelle fauchée",
-    desc: "Sous le seuil critique de batterie, le drone rejoint la plateforme du toit du tracteur via le marqueur ArUco ID 0, permet le remplacement rapide du pack batterie et achève la parcelle.",
-    clip: "assets/chap_06.mp4",
-    poster: "assets/chap_06_cine.jpg",
-    nadir: "assets/chap_06_nadir.jpg",
-    rear: "assets/chap_06_rear.jpg"
-  }
+  { code: "PRE_SCAN", title: "01. Décollage & balayage initial PRE_SCAN", metrics: "Altitude 6,5 m · Vitesse tracteur 0,0 m/s · Zone 2,2 → 9,5 m", desc: "Avant l'avancée de la barre de fauche, le drone décolle depuis le toit du tracteur et inspecte la zone comprise entre 2,2 m et 9,5 m afin de supprimer tout angle mort au démarrage de la bande.", clip: "assets/chap_01.mp4", poster: "assets/chap_01_cine.jpg", nadir: "assets/chap_01_nadir.jpg", rear: "assets/chap_01_rear.jpg" },
+  { code: "PATROL_PASS", title: "02. Patrouille & suivi visuel ArUco ID 1", metrics: "Altitude 6,5 m · Vitesse tracteur 2,2 m/s · Décalage +9,5 m", desc: "Le tracteur progresse à 2,2 m/s avec sa barre frontale de 8,0 m. Le drone maintient un décalage constant en verrouillant visuellement le marqueur ArUco ID 1 fixé à l'avant, sans nécessiter de GPS RTK.", clip: "assets/chap_02.mp4", poster: "assets/chap_02_cine.jpg", nadir: "assets/chap_02_nadir.jpg", rear: "assets/chap_02_rear.jpg" },
+  { code: "LIDAR_AVOID", title: "03. Évitement d'obstacles LiDAR 360° PhysX", metrics: "RPLiDAR C1 · 3 nappes 3D · Demi-tour en bout de parcelle", desc: "À l'approche de la lisière boisée, le LiDAR 360° détecte les arbres environnants en temps réel et adapte la trajectoire du drone pendant les manœuvres de demi-tour.", clip: "assets/chap_03.mp4", poster: "assets/chap_03_cine.jpg", nadir: "assets/chap_03_nadir.jpg", rear: "assets/chap_03_rear.jpg" },
+  { code: "FAWN_DETECT", title: "04. Détection YOLO26n & alerte cabine LoRa", metrics: "Inférence ~8 FPS (NCNN) · Alerte LoRa 868 MHz · Freinage immédiat", desc: "La caméra Nadir repère un faon tapi dans les herbes hautes. Après confirmation multi-trames anti-faux-positifs, une alerte LoRa déclenche l'arrêt automatique du tracteur avant la zone critique.", clip: "assets/chap_04.mp4", poster: "assets/chap_04_cine.jpg", nadir: "assets/chap_04_nadir.jpg", rear: "assets/chap_04_rear.jpg" },
+  { code: "FAWN_RESCUE", title: "05. Sauvetage sans contact humain", metrics: "Stationnaire balise à 4,6 m · Mise à l'abri en caisse aérée", desc: "Le drone reste en vol stationnaire au-dessus du faon pour guider l'agriculteur. L'animal est transporté dans une caisse ventilée jusqu'à la lisière sécurisée, sans dépôt d'odeur humaine.", clip: "assets/chap_05.mp4", poster: "assets/chap_05_cine.jpg", nadir: "assets/chap_05_nadir.jpg", rear: "assets/chap_05_rear.jpg" },
+  { code: "BATTERY_SWAP", title: "06. Relais batterie autonome sur marqueur ArUco ID 0", metrics: "Plateforme toit 72 cm · Pack Li-ion 6S · 100 % parcelle fauchée", desc: "Sous le seuil critique de batterie, le drone rejoint la plateforme du toit du tracteur via le marqueur ArUco ID 0, permet le remplacement rapide du pack batterie et achève la parcelle.", clip: "assets/chap_06.mp4", poster: "assets/chap_06_cine.jpg", nadir: "assets/chap_06_nadir.jpg", rear: "assets/chap_06_rear.jpg" }
 ];
-
 const BOM_CONFIGS = {
   test7: {
     price: "634,60 €",
-    footnote:
-      "La configuration d'essai 7 pouces conserve l'intégralité des capteurs intelligents (RPLiDAR C1, double caméra IMX708, LoRa, ELRS) tout en optimisant le coût du châssis et de la propulsion. Le Raspberry Pi 5 est mobilisé sur matériel étudiant existant (+85 € TTC s'il est intégré à la dotation, soit ~720 € TTC au total).",
+    footnote: "La configuration d'essai 7 pouces conserve l'intégralité des capteurs intelligents (RPLiDAR C1, double caméra IMX708, LoRa, ELRS) tout en optimisant le coût du châssis et de la propulsion. Le Raspberry Pi 5 est mobilisé sur matériel étudiant existant (+85 € TTC s'il est intégré à la dotation, soit ~720 € TTC au total).",
     rows: [
       ["Châssis", "Châssis carbone 7 pouces (type Mark4 7\")", "Plateforme d'essai réutilisable à Polytech", 1, "26,90 €"],
       ["Propulsion", "4× Moteurs brushless 2806.5 + hélices 7\"", "Poussée adaptée à la charge utile capteurs", 1, "79,80 €"],
@@ -89,8 +27,7 @@ const BOM_CONFIGS = {
   },
   long10: {
     price: "768,50 €",
-    footnote:
-      "Configuration 10 pouces longue endurance dotée des moteurs RCinpower EX 3115 900Kv et d'un module GPS avec magnétomètre externe QMC5883, également comprise dans l'enveloppe BeSponsored by JPP (500 € – 1 100 €).",
+    footnote: "Configuration 10 pouces longue endurance dotée des moteurs RCinpower EX 3115 900Kv et d'un module GPS avec magnétomètre externe QMC5883, également comprise dans l'enveloppe BeSponsored by JPP (500 € – 1 100 €).",
     rows: [
       ["Châssis", "Cadre Châssis Mark4 10 pouces (473 mm)", "Portance élevée pour autonomie étendue", 1, "44,90 €"],
       ["Propulsion", "4× Moteurs RCinpower EX 3115 Plus 900Kv", "Motorisation haut rendement 10 pouces", 4, "119,60 €"],
@@ -107,157 +44,58 @@ const BOM_CONFIGS = {
     ]
   }
 };
-
-let currentSeq = 0;
-let currentSource = "clip";
-
+let currentSeq = 0, currentSource = "clip";
 document.addEventListener("DOMContentLoaded", () => {
-  initHeroMediaFallback();
-  initSequenceControls();
-  initViewTabs();
-  initBomSwitcher();
-  initJuryButton();
-});
-
-function initHeroMediaFallback() {
-  const heroVideo = document.getElementById("hero-video");
-  const heroImg = document.getElementById("hero-fallback-img");
-  const notice = document.getElementById("hero-setup-notice");
-
-  if (!heroVideo) return;
-
-  heroVideo.addEventListener("error", () => {
-    heroVideo.classList.add("hidden");
-    heroImg.classList.remove("hidden");
+  const heroVideo = document.getElementById("hero-video"), heroSource = heroVideo?.querySelector("source"), heroImg = document.getElementById("hero-fallback-img"), notice = document.getElementById("hero-setup-notice");
+  const showImg = () => { heroVideo.classList.add("hidden"); heroImg.classList.remove("hidden"); };
+  if (heroVideo) { heroVideo.addEventListener("error", showImg); if (heroSource) heroSource.addEventListener("error", showImg); }
+  if (heroImg) heroImg.addEventListener("error", () => { heroImg.classList.add("hidden"); notice.classList.remove("hidden"); });
+  document.querySelectorAll(".chapter-btn").forEach((btn) => btn.addEventListener("click", () => {
+    currentSeq = Number(btn.dataset.idx);
+    document.querySelectorAll(".chapter-btn").forEach((b, i) => b.classList.toggle("active", i === currentSeq));
+    updateShowcase();
+  }));
+  document.querySelectorAll(".view-tab").forEach((tab) => tab.addEventListener("click", () => {
+    currentSource = tab.dataset.source;
+    document.querySelectorAll(".view-tab").forEach((t) => t.classList.toggle("active", t === tab));
+    updateShowcase();
+  }));
+  document.getElementById("btn-yt-load")?.addEventListener("click", () => {
+    const raw = document.getElementById("yt-input").value.trim();
+    const m = raw.match(/(?:v=|youtu\.be\/|embed\/)([A-Za-z0-9_-]{11})/);
+    const id = m ? m[1] : raw;
+    if (id) document.getElementById("yt-container").innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${id}?rel=0" allowfullscreen></iframe>`;
   });
-
-  heroImg.addEventListener("error", () => {
-    heroImg.classList.add("hidden");
-    notice.classList.remove("hidden");
-  });
-}
-
-function initSequenceControls() {
-  const buttons = document.querySelectorAll(".chapter-btn");
-  buttons.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      currentSeq = Number(btn.dataset.idx);
-      buttons.forEach((b, i) => b.classList.toggle("active", i === currentSeq));
-      updateShowcase();
-    });
-  });
+  document.querySelectorAll(".bom-tab").forEach((tab) => tab.addEventListener("click", () => {
+    document.querySelectorAll(".bom-tab").forEach((t) => t.classList.toggle("active", t === tab));
+    renderBom(tab.dataset.config);
+  }));
+  document.getElementById("btn-jury")?.addEventListener("click", (e) => { document.body.classList.toggle("jury-mode"); e.currentTarget.classList.toggle("active"); });
   updateShowcase();
-}
-
-function initViewTabs() {
-  const tabs = document.querySelectorAll(".view-tab");
-  tabs.forEach((tab) => {
-    tab.addEventListener("click", () => {
-      currentSource = tab.dataset.source;
-      tabs.forEach((t) => t.classList.toggle("active", t === tab));
-      updateShowcase();
-    });
-  });
-
-  const btnYt = document.getElementById("btn-yt-load");
-  if (btnYt) {
-    btnYt.addEventListener("click", () => {
-      const raw = document.getElementById("yt-input").value.trim();
-      const id = parseYouTubeId(raw);
-      if (id) mountYouTube(id);
-    });
-  }
-}
-
+  renderBom("test7");
+});
 function updateShowcase() {
   const seq = SEQUENCES[currentSeq];
-
-  document.getElementById("phase-indicator").textContent =
-    `Séquence 0${currentSeq + 1} / 0${SEQUENCES.length} · ${seq.code}`;
+  document.getElementById("phase-indicator").textContent = `Séquence 0${currentSeq + 1} / 0${SEQUENCES.length} · ${seq.code}`;
   document.getElementById("chap-title").textContent = seq.title;
   document.getElementById("chap-metrics").textContent = seq.metrics;
   document.getElementById("chap-desc").textContent = seq.desc;
-
-  const videoBox = document.getElementById("sim-video-box");
-  const imageBox = document.getElementById("sim-image-box");
-  const ytBox = document.getElementById("sim-youtube-box");
-
-  videoBox.classList.add("hidden");
-  imageBox.classList.add("hidden");
-  ytBox.classList.add("hidden");
-
-  if (currentSource === "youtube") {
-    ytBox.classList.remove("hidden");
-    if (YOUTUBE_VIDEO_ID) mountYouTube(YOUTUBE_VIDEO_ID);
-    return;
-  }
-
+  const vBox = document.getElementById("sim-video-box"), iBox = document.getElementById("sim-image-box"), yBox = document.getElementById("sim-youtube-box");
+  vBox.classList.add("hidden"); iBox.classList.add("hidden"); yBox.classList.add("hidden");
+  if (currentSource === "youtube") { yBox.classList.remove("hidden"); return; }
   if (currentSource === "nadir" || currentSource === "rear") {
-    imageBox.classList.remove("hidden");
-    const img = document.getElementById("chapter-sensor-img");
-    img.src = currentSource === "nadir" ? seq.nadir : seq.rear;
-    img.alt = `${seq.title} — ${currentSource === "nadir" ? "Caméra Nadir YOLO26n" : "Caméra Arrière ArUco"}`;
+    iBox.classList.remove("hidden");
+    document.getElementById("chapter-sensor-img").src = currentSource === "nadir" ? seq.nadir : seq.rear;
     return;
   }
-
-  videoBox.classList.remove("hidden");
-  const video = document.getElementById("chapter-video");
-  const source = document.getElementById("chapter-video-src");
+  vBox.classList.remove("hidden");
+  const video = document.getElementById("chapter-video"), source = document.getElementById("chapter-video-src");
   video.poster = seq.poster;
-  if (source.getAttribute("src") !== seq.clip) {
-    source.setAttribute("src", seq.clip);
-    video.load();
-    video.play().catch(() => {});
-  }
+  if (source.getAttribute("src") !== seq.clip) { source.setAttribute("src", seq.clip); video.load(); video.play().catch(() => {}); }
 }
-
-function parseYouTubeId(str) {
-  if (!str) return "";
-  const m = str.match(/(?:v=|youtu\.be\/|embed\/)([A-Za-z0-9_-]{11})/);
-  return m ? m[1] : str;
-}
-
-function mountYouTube(id) {
-  const container = document.getElementById("yt-container");
-  container.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${id}?rel=0" title="Vidéo de présentation Fauche et Faons" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
-}
-
-function initBomSwitcher() {
-  const tabs = document.querySelectorAll(".bom-tab");
-  tabs.forEach((tab) => {
-    tab.addEventListener("click", () => {
-      tabs.forEach((t) => t.classList.toggle("active", t === tab));
-      renderBomConfig(tab.dataset.config);
-    });
-  });
-  renderBomConfig("test7");
-}
-
-function renderBomConfig(key) {
+function renderBom(key) {
   const cfg = BOM_CONFIGS[key];
   document.getElementById("bom-price-display").textContent = cfg.price;
   document.getElementById("bom-footnote").textContent = cfg.footnote;
-
-  const tbody = document.getElementById("bom-body");
-  tbody.innerHTML = cfg.rows
-    .map(
-      ([cat, ref, role, qty, price]) => `
-      <tr>
-        <td>${cat}</td>
-        <td><strong>${ref}</strong></td>
-        <td>${role}</td>
-        <td class="right">${qty}</td>
-        <td class="right"><strong>${price}</strong></td>
-      </tr>`
-    )
-    .join("");
-}
-
-function initJuryButton() {
-  const btn = document.getElementById("btn-jury");
-  if (!btn) return;
-  btn.addEventListener("click", () => {
-    document.body.classList.toggle("jury-mode");
-    btn.classList.toggle("active");
-  });
+  document.getElementById("bom-body").innerHTML = cfg.rows.map(([c, r, f, q, p]) => `<tr><td>${c}</td><td><strong>${r}</strong></td><td>${f}</td><td class="right">${q}</td><td class="right"><strong>${p}</strong></td></tr>`).join("");
 }
