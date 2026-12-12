@@ -70,7 +70,7 @@ def sauver_captures_segment(cap, t_debut: float, t_fin: float, fps: float, total
 
     # 1. Vue CinÃ©ma 1080p (quart supÃ©rieur gauche 75 % x 75 % de la composition multi-flux)
     cine = frame[0:int(h * 0.75), 0:int(w * 0.75)]
-    cine_hd = cv2.resize(cine, (1920, 1080), interpolation=cv2.INTER_AREA)
+    cine_hd = cv2.resize(cine, (2880, 1620), interpolation=cv2.INTER_AREA)
     cv2.imwrite(os.path.join(out_dir, f"{prefix}_cine.jpg"), cine_hd, [cv2.IMWRITE_JPEG_QUALITY, 92])
 
     # 2. CamÃ©ra ArriÃ¨re ArUco (quart supÃ©rieur droit)
@@ -90,12 +90,12 @@ def exporter_clip_ffmpeg(ffmpeg_exe: str, src_video: str, start_sec: float, end_
         "-ss", f"{max(0.0, start_sec):.2f}",
         "-i", src_video,
         "-t", f"{duree:.2f}",
-        "-vf", "crop=iw*0.75:ih*0.75:0:0,scale=1920:1080",
+        "-vf", "crop=iw*0.75:ih*0.75:0:0,scale=2880:1620",
         "-c:v", "libx264",
         "-preset", "medium",
         "-crf", "23",
-        "-maxrate", "4500k",
-        "-bufsize", "9000k",
+        "-maxrate", "9000k",
+        "-bufsize", "18000k",
         "-pix_fmt", "yuv420p",
         "-an",
         "-movflags", "+faststart",
@@ -160,4 +160,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
