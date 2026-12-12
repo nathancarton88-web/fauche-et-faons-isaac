@@ -7,13 +7,16 @@
   <meta name="description" content="Système collaboratif drone-tracteur autonome piloté par vision embarquée (YOLO26n, LiDAR 360°, ArUco, LoRa) pour détecter et protéger les faons lors de la fauche." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=7" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=8" />
   <script type="importmap">
   {
     "imports": {
       "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/",
+      "gsap": "https://esm.sh/gsap@3.12.5",
+      "gsap/ScrollTrigger": "https://esm.sh/gsap@3.12.5/ScrollTrigger",
+      "lenis": "https://esm.sh/lenis@1.1.18"
     }
   }
   </script>
@@ -31,9 +34,9 @@
       <nav class="site-nav" aria-label="Navigation principale">
         <a href="#enjeux">Enjeux</a>
         <a href="#simulation">Simulation</a>
-        <a href="#assemblage-3d">Assemblage 3D</a>
-        <a href="#architecture">Architecture IA</a>
-        <a href="#budget">Matériel &amp; Budget</a>
+        <a href="#assemblage-3d">Jumeau 3D</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#budget">Matériel</a>
         <a href="#equipe">Équipe</a>
       </nav>
 
@@ -51,27 +54,30 @@
     <!-- HERO -->
     <section class="hero-section">
       <div class="container">
-        <div class="ai-status-pill">
-          <span class="status-dot" aria-hidden="true"></span>
-          <span>Vision embarquée YOLO26n · Navigation relative ArUco · LiDAR 360°</span>
+        <div class="hero-meta-row reveal-hero">
+          <div class="ai-status-pill">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span>YOLO26n NCNN · ArUco DICT_4X4 · RPLiDAR C1</span>
+          </div>
+          <span class="mono-kicker">POLYTECH GRENOBLE // IESE 2027</span>
         </div>
 
-        <h1 class="hero-title">
-          Préserver la faune sauvage avant le passage de la <em>barre de fauche</em>.
+        <h1 class="hero-title reveal-hero">
+          Détecter les faons avant le passage de la <span>barre de fauche.</span>
         </h1>
 
-        <div class="hero-subrow">
+        <div class="hero-subrow reveal-hero">
           <p class="hero-lead">
-            Un drone éclaireur autonome précède le tracteur de 9,5 mètres, détecte en temps réel les faons tapis dans les herbes hautes grâce à l'intelligence artificielle embarquée et alerte instantanément la cabine par liaison radio LoRa.
+            Un drone éclaireur autonome précède le tracteur de 9,5 mètres à 6,5 mètres d'altitude, repère les animaux tapis dans les herbes hautes par vision RGB embarquée et déclenche l'arrêt cabine par liaison radio LoRa 868 MHz.
           </p>
           <div class="hero-buttons">
-            <a href="#simulation" class="btn btn-dark">Explorer la simulation</a>
-            <a href="#assemblage-3d" class="btn btn-outline">Vue 3D du drone</a>
+            <a href="#simulation" class="btn btn-dark magnetic-btn">Explorer la simulation</a>
+            <a href="#assemblage-3d" class="btn btn-outline magnetic-btn">Inspecter le drone 3D</a>
           </div>
         </div>
 
         <!-- Fenêtre vidéo principale -->
-        <figure class="hero-media-frame">
+        <figure class="hero-media-frame reveal-hero">
           <div class="media-wrapper" id="hero-media-wrapper">
             <video
               id="hero-video"
@@ -98,73 +104,130 @@
             </div>
           </div>
           <figcaption class="media-caption">
-            <span>Jumeau numérique sous NVIDIA Isaac Sim &amp; Pegasus Simulator : barre de fauche de 8,0 m et drone éclaireur à 6,5 m d'altitude.</span>
+            <span>Jumeau numérique sous NVIDIA Isaac Sim &amp; Pegasus Simulator · Barre de fauche 8,0 m · Vitesse 2,2 m/s</span>
             <span class="caption-tags">
-              <span class="mono-pill">YOLO26n · NCNN</span>
+              <span class="mono-pill">OpenUSD / PhysX</span>
               <span class="mono-pill">LoRa 868 MHz</span>
             </span>
           </figcaption>
         </figure>
 
         <!-- Chiffres clés -->
-        <div class="metrics-bar">
+        <div class="metrics-bar reveal-up">
           <div class="metric-item">
-            <span class="metric-number">8,0 m</span>
+            <span class="metric-number" data-count="8.0" data-decimals="1" data-suffix=" m">8,0 m</span>
             <span class="metric-desc">Largeur de fauche sécurisée en continu</span>
           </div>
           <div class="metric-item">
-            <span class="metric-number">~8 FPS</span>
+            <span class="metric-number" data-count="8" data-decimals="0" data-prefix="~" data-suffix=" FPS">~8 FPS</span>
             <span class="metric-desc">Inférence YOLO26n sur Raspberry Pi 5</span>
           </div>
           <div class="metric-item">
-            <span class="metric-number">20 à 32 min</span>
+            <span class="metric-number">20–32 min</span>
             <span class="metric-desc">Autonomie selon pack Li-ion (6S1P / 6S2P)</span>
           </div>
           <div class="metric-item">
-            <span class="metric-number">635 €</span>
+            <span class="metric-number" data-count="635" data-decimals="0" data-suffix=" €">635 €</span>
             <span class="metric-desc">Base prototype réutilisable (version 7")</span>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- SECTION : ENJEUX -->
+    <!-- SECTION : ENJEUX (BENTO GRID ASYMÉTRIQUE) -->
     <section class="section border-top" id="enjeux">
       <div class="container">
-        <div class="split-intro">
+        <div class="split-intro reveal-up">
           <div>
-            <span class="section-index">Problématique</span>
-            <h2>Pourquoi le thermique atteint ses limites en pleine journée.</h2>
+            <span class="section-index">01 // Problématique terrain</span>
+            <h2>Pourquoi le thermique échoue en pleine journée.</h2>
           </div>
           <p class="section-intro-text">
-            Chaque printemps, les jeunes faons de chevreuil restent tapis immobiles par réflexe de camouflage à l'approche des machines agricoles. Lorsque le soleil réchauffe la prairie en journée, le contraste thermique disparaît et rend les capteurs infrarouges peu fiables au moment même où la fauche a lieu.
+            Chaque printemps, les jeunes faons restent tapis immobiles par réflexe de camouflage devant les machines agricoles. Lorsque le soleil réchauffe la prairie en journée, le contraste infrarouge disparaît au moment même où la fauche s'effectue.
           </p>
         </div>
 
-        <div class="editorial-grid-3">
-          <article class="editorial-card">
-            <span class="card-tag">Perception visuelle</span>
-            <h3>Détection RGB à basse altitude</h3>
+        <div class="bento-enjeux">
+          <!-- Grande carte principale avec schéma géométrique vectoriel -->
+          <article class="bento-card bento-main reveal-up">
+            <div class="bento-card-header">
+              <span class="card-tag">01 · Perception RGB basse altitude</span>
+              <span class="mono-pill">Sony IMX708 · 12 MP</span>
+            </div>
+            <h3>Fenêtre d'anticipation de 9,5 mètres devant la coupe</h3>
             <p>
-              En volant à 6,5 mètres au-dessus de la végétation, la caméra haute définition Sony IMX708 couplée au modèle YOLO26n identifie le pelage tacheté même sous couvert d'herbes hautes.
+              En évoluant à 6,5 m d'altitude devant la barre frontale de 8,0 m, la caméra Nadir observe verticalement entre les tiges d'herbe haute. À 2,2 m/s d'avancement, le système dispose de plus de 4 secondes d'anticipation pour freiner le tracteur avant impact.
             </p>
+
+            <!-- Schéma technique SVG épuré -->
+            <div class="telemetry-diagram" aria-hidden="true">
+              <svg viewBox="0 0 640 175" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- Sol / Prairie -->
+                <line x1="24" y1="145" x2="616" y2="145" stroke="#141413" stroke-opacity="0.22" stroke-width="1.5"/>
+                <path d="M40 145 L44 134 M56 145 L53 132 M72 145 L75 135 M490 145 L494 131 M508 145 L505 133 M524 145 L527 132" stroke="#1E5631" stroke-opacity="0.55" stroke-width="1.2"/>
+
+                <!-- Tracteur -->
+                <rect x="64" y="96" width="96" height="36" rx="4" fill="#141413"/>
+                <rect x="84" y="72" width="48" height="26" rx="3" fill="#2A2A28"/>
+                <!-- Barre de fauche -->
+                <rect x="160" y="131" width="38" height="10" rx="2" fill="#1E5631"/>
+                <circle cx="88" cy="134" r="11" fill="#141413" stroke="#F6F5F1" stroke-width="2"/>
+                <circle cx="142" cy="134" r="14" fill="#141413" stroke="#F6F5F1" stroke-width="2"/>
+                <!-- Marqueur ArUco avant -->
+                <rect x="162" y="102" width="10" height="10" fill="#F6F5F1" stroke="#141413" stroke-width="1.5"/>
+                <text x="64" y="62" fill="#5C5953" font-family="JetBrains Mono, monospace" font-size="10">TRACTEUR · 2,2 M/S</text>
+
+                <!-- Drone à 6.5m et +9.5m -->
+                <line x1="440" y1="32" x2="480" y2="32" stroke="#141413" stroke-width="3" stroke-linecap="round"/>
+                <line x1="432" y1="28" x2="448" y2="28" stroke="#1E5631" stroke-width="2"/>
+                <line x1="472" y1="28" x2="488" y2="28" stroke="#1E5631" stroke-width="2"/>
+                <text x="412" y="18" fill="#141413" font-family="JetBrains Mono, monospace" font-size="10">DRONE · ALT. 6,5 M</text>
+
+                <!-- Cône caméra Nadir -->
+                <polygon points="460,35 415,145 505,145" fill="#1E5631" fill-opacity="0.10"/>
+                <line x1="460" y1="35" x2="415" y2="145" stroke="#1E5631" stroke-opacity="0.45" stroke-dasharray="4 3"/>
+                <line x1="460" y1="35" x2="505" y2="145" stroke="#1E5631" stroke-opacity="0.45" stroke-dasharray="4 3"/>
+
+                <!-- Faon détecté -->
+                <circle cx="462" cy="138" r="6" fill="#1E5631"/>
+                <rect x="448" y="124" width="28" height="20" rx="2" stroke="#1E5631" stroke-width="1.5"/>
+                <text x="435" y="162" fill="#1E5631" font-family="JetBrains Mono, monospace" font-size="10" font-weight="500">FAON DÉTECTÉ</text>
+
+                <!-- Liaison visuelle ArUco -->
+                <line x1="445" y1="34" x2="172" y2="106" stroke="#141413" stroke-opacity="0.35" stroke-dasharray="5 4"/>
+                <text x="242" y="64" fill="#5C5953" font-family="JetBrains Mono, monospace" font-size="10">SUIVI VISUEL ARUCO ID 1</text>
+
+                <!-- Cote distance 9.5m -->
+                <line x1="198" y1="156" x2="425" y2="156" stroke="#141413" stroke-opacity="0.35"/>
+                <text x="260" y="169" fill="#141413" font-family="JetBrains Mono, monospace" font-size="10">ANTICIPATION : +9,5 M</text>
+              </svg>
+            </div>
           </article>
 
-          <article class="editorial-card">
-            <span class="card-tag">Asservissement embarqué</span>
-            <h3>Navigation relative sans GPS RTK</h3>
-            <p>
-              Le drone maintient sa trajectoire devant la barre de fauche en verrouillant visuellement un marqueur ArUco fixé à l'avant du tracteur, complété par un LiDAR 360° le long des lisières boisées.
-            </p>
-          </article>
+          <!-- Colonne droite : 2 cartes empilées -->
+          <div class="bento-stack">
+            <article class="bento-card reveal-up">
+              <div class="bento-card-header">
+                <span class="card-tag">02 · Navigation relative</span>
+                <span class="mono-pill">Sans GPS RTK</span>
+              </div>
+              <h3>Verrouillage visuel ArUco &amp; LiDAR 360°</h3>
+              <p>
+                La caméra arrière suit en continu le marqueur ArUco ID 1 fixé à l'avant du tracteur pour maintenir un décalage constant, tandis que le LiDAR 360° sécurise les demi-tours en lisière boisée.
+              </p>
+            </article>
 
-          <article class="editorial-card">
-            <span class="card-tag">Boucle de sécurité</span>
-            <h3>Mise à l'abri sans contact humain</h3>
-            <p>
-              Dès qu'un faon est confirmé par suivi multi-trames, une alerte radio LoRa arrête le tracteur. L'agriculteur déplace l'animal dans une caisse aérée jusqu'à la lisière, évitant tout dépôt d'odeur humaine.
-            </p>
-          </article>
+            <article class="bento-card reveal-up">
+              <div class="bento-card-header">
+                <span class="card-tag">03 · Protocole sans odeur</span>
+                <span class="mono-pill">LoRa 868 MHz</span>
+              </div>
+              <h3>Alerte cabine &amp; mise à l'abri en caisse</h3>
+              <p>
+                Après confirmation multi-trames anti-faux-positifs, une alerte LoRa stoppe le tracteur. Le drone reste en stationnaire balise à 4,6 m pendant que l'agriculteur déplace le faon en caisse ventilée sans contact manuel.
+              </p>
+            </article>
+          </div>
         </div>
       </div>
     </section>
@@ -172,29 +235,29 @@
     <!-- SECTION : EXTRAITS VIDÉO MULTI-CAMÉRAS & VIDÉO PITCH -->
     <section class="section section-stone" id="simulation">
       <div class="container">
-        <div class="split-intro">
+        <div class="split-intro reveal-up">
           <div>
-            <span class="section-index">Démonstration</span>
+            <span class="section-index">02 // Démonstration Isaac Sim</span>
             <h2>Les séquences clés de la simulation.</h2>
           </div>
           <p class="section-intro-text">
-            Sélectionnez une phase de la mission pour visionner la vidéo correspondante en vue cinéma, depuis le capteur Nadir (détection YOLO26n) ou depuis le capteur arrière (suivi ArUco).
+            Basculez entre la caméra cinéma, le flux Nadir (inférence YOLO26n) et le flux arrière (suivi ArUco) pour inspecter chaque phase de la machine à états.
           </p>
         </div>
 
         <!-- Barre de sélection de caméra -->
-        <div class="viewer-toolbar">
+        <div class="viewer-toolbar reveal-up">
           <div class="view-tabs" role="tablist">
-            <button type="button" class="view-tab active" data-source="clip">Vidéo · Caméra cinéma</button>
-            <button type="button" class="view-tab" data-source="nadir">Vidéo · Capteur Nadir (YOLO26n)</button>
-            <button type="button" class="view-tab" data-source="rear">Vidéo · Capteur Arrière (ArUco)</button>
+            <button type="button" class="view-tab active" data-source="clip">Caméra cinéma</button>
+            <button type="button" class="view-tab" data-source="nadir">Capteur Nadir (YOLO26n)</button>
+            <button type="button" class="view-tab" data-source="rear">Capteur Arrière (ArUco)</button>
             <button type="button" class="view-tab" data-source="youtube">Vidéo Pitch</button>
           </div>
           <span class="phase-indicator" id="phase-indicator">Phase active · PRE_SCAN</span>
         </div>
 
         <!-- Lecteur principal + liste des séquences -->
-        <div class="showcase-layout">
+        <div class="showcase-layout reveal-up">
           <div class="showcase-media">
             <div id="sim-video-box" class="stage-box">
               <video id="chapter-video" controls muted loop playsinline poster="assets/chap_01_cine.jpg">
@@ -236,7 +299,7 @@
             <button type="button" class="chapter-btn active" data-idx="0">
               <span class="chapter-dot" aria-hidden="true"></span>
               <div class="chapter-meta">
-                <strong>Décollage &amp; PRE_SCAN</strong>
+                <strong>01 · Décollage &amp; PRE_SCAN</strong>
                 <span>Suppression de l'angle mort initial</span>
               </div>
             </button>
@@ -244,7 +307,7 @@
             <button type="button" class="chapter-btn" data-idx="1">
               <span class="chapter-dot" aria-hidden="true"></span>
               <div class="chapter-meta">
-                <strong>Patrouille &amp; suivi ArUco ID 1</strong>
+                <strong>02 · Patrouille &amp; suivi ArUco ID 1</strong>
                 <span>Maintien relatif à +9,5 m devant la coupe</span>
               </div>
             </button>
@@ -252,7 +315,7 @@
             <button type="button" class="chapter-btn" data-idx="2">
               <span class="chapter-dot" aria-hidden="true"></span>
               <div class="chapter-meta">
-                <strong>Évitement LiDAR 360° PhysX</strong>
+                <strong>03 · Évitement LiDAR 360° PhysX</strong>
                 <span>Détection des arbres en bout de parcelle</span>
               </div>
             </button>
@@ -260,7 +323,7 @@
             <button type="button" class="chapter-btn" data-idx="3">
               <span class="chapter-dot" aria-hidden="true"></span>
               <div class="chapter-meta">
-                <strong>Détection YOLO26n &amp; alerte LoRa</strong>
+                <strong>04 · Détection YOLO26n &amp; alerte LoRa</strong>
                 <span>Confirmation IA et freinage du tracteur</span>
               </div>
             </button>
@@ -268,7 +331,7 @@
             <button type="button" class="chapter-btn" data-idx="4">
               <span class="chapter-dot" aria-hidden="true"></span>
               <div class="chapter-meta">
-                <strong>Sauvetage en caisse aérée</strong>
+                <strong>05 · Sauvetage en caisse aérée</strong>
                 <span>Stationnaire de guidage et mise en lisière</span>
               </div>
             </button>
@@ -276,7 +339,7 @@
             <button type="button" class="chapter-btn" data-idx="5">
               <span class="chapter-dot" aria-hidden="true"></span>
               <div class="chapter-meta">
-                <strong>Relais batterie sur le toit</strong>
+                <strong>06 · Relais batterie sur le toit</strong>
                 <span>Posé de précision sur marqueur ArUco ID 0</span>
               </div>
             </button>
@@ -288,18 +351,18 @@
     <!-- SECTION : EXPLORATEUR 3D INTERACTIF & SIMULATION DU MONTAGE -->
     <section class="section" id="assemblage-3d">
       <div class="container">
-        <div class="split-intro">
+        <div class="split-intro reveal-up">
           <div>
-            <span class="section-index">Jumeau matériel 3D</span>
+            <span class="section-index">03 // Jumeau matériel 3D</span>
             <h2>Architecture mécanique &amp; simulation du montage.</h2>
           </div>
           <p class="section-intro-text">
-            Manipulez le modèle 3D du drone en rotation libre, utilisez le curseur d'éclatement pour inspecter l'empilement des cartes électroniques et capteurs, ou lancez l'animation séquentielle d'assemblage.
+            Inspectez le drone en rendu PBR studio temps réel : survolez ou cliquez sur chaque sous-ensemble pour cadrer la caméra, utilisez le curseur d'éclatement ou lancez la séquence d'assemblage.
           </p>
         </div>
 
         <!-- Barre de commandes 3D -->
-        <div class="viewer-toolbar">
+        <div class="viewer-toolbar reveal-up">
           <div class="view-tabs">
             <button type="button" class="view-tab active" id="btn-3d-assemble">Simuler le montage</button>
             <button type="button" class="view-tab" id="btn-3d-explode">Vue éclatée</button>
@@ -312,14 +375,15 @@
           </div>
         </div>
 
-        <div class="cad-layout">
+        <div class="cad-layout reveal-up">
           <!-- Scène WebGL Three.js -->
           <div class="cad-stage-card">
             <div class="cad-canvas-wrap" id="cad-canvas-wrap">
               <canvas id="drone-3d-canvas"></canvas>
+              <div class="cad-hover-tooltip hidden" id="cad-hover-tooltip"></div>
               <div class="cad-overlay-top">
                 <span class="mono-pill" id="cad-step-badge">Assemblage complet · 8 / 8 sous-ensembles</span>
-                <span class="cad-hint">Clic gauche : pivoter · Molette : zoomer · Clic pièce : inspecter</span>
+                <span class="cad-hint">Orbite : clic gauche · Zoom : molette · Inspecter : clic pièce</span>
               </div>
             </div>
 
@@ -333,8 +397,8 @@
             <!-- Fiche du composant sélectionné -->
             <div class="showcase-caption">
               <div class="caption-top">
-                <h3 id="cad-part-title">Drone complet — Architecture multicouche</h3>
-                <span class="spec-pill" id="cad-part-specs">Empattement 315 mm (7") · Masse ~1,45 kg</span>
+                <h3 id="cad-part-title">Drone 7" — Configuration d'essai (6S1P)</h3>
+                <span class="spec-pill" id="cad-part-specs">Empattement 315 mm · Pack 6S1P · Autonomie ~20 min</span>
               </div>
               <p id="cad-part-desc">
                 Cliquez sur un composant directement dans la vue 3D ou dans la liste ci-contre pour isoler son emplacement, son interface de communication et son rôle dans la boucle autonome.
@@ -351,18 +415,18 @@
     <!-- SECTION : ARCHITECTURE SYSTÈME -->
     <section class="section section-stone" id="architecture">
       <div class="container">
-        <div class="split-intro">
+        <div class="split-intro reveal-up">
           <div>
-            <span class="section-index">Architecture embarquée</span>
+            <span class="section-index">04 // Architecture embarquée</span>
             <h2>Du jumeau numérique au prototype matériel.</h2>
           </div>
           <p class="section-intro-text">
-            Chaque brique logicielle validée dans Isaac Sim est dimensionnée pour s'exécuter en temps réel sur un calculateur embarqué sobre, léger et reproductible.
+            Chaque brique logicielle validée sous Isaac Sim est dimensionnée pour tourner en temps réel sur un calculateur embarqué sobre, léger et reproductible.
           </p>
         </div>
 
         <div class="arch-table">
-          <div class="arch-row">
+          <div class="arch-row reveal-up">
             <div class="arch-col-title">
               <span class="arch-tag">Simulation &amp; Données</span>
               <h3>NVIDIA Isaac Sim &amp; Pegasus</h3>
@@ -375,7 +439,7 @@
             </div>
           </div>
 
-          <div class="arch-row">
+          <div class="arch-row reveal-up">
             <div class="arch-col-title">
               <span class="arch-tag">Vision &amp; IA Embarquée</span>
               <h3>Raspberry Pi 5 + YOLO26n (NCNN)</h3>
@@ -388,7 +452,7 @@
             </div>
           </div>
 
-          <div class="arch-row">
+          <div class="arch-row reveal-up">
             <div class="arch-col-title">
               <span class="arch-tag">Contrôle de Vol &amp; LiDAR</span>
               <h3>Stack F405 + RPLiDAR C1 + ELRS</h3>
@@ -401,7 +465,7 @@
             </div>
           </div>
 
-          <div class="arch-row">
+          <div class="arch-row reveal-up">
             <div class="arch-col-title">
               <span class="arch-tag">Liaison Cabine</span>
               <h3>Double nœud LoRa 868 MHz</h3>
@@ -420,9 +484,9 @@
     <!-- SECTION : MATÉRIEL & BUDGET -->
     <section class="section section-dark" id="budget">
       <div class="container">
-        <div class="split-intro">
+        <div class="split-intro reveal-up">
           <div>
-            <span class="section-index index-light">Matériel &amp; Budget</span>
+            <span class="section-index index-light">05 // Matériel &amp; Budget</span>
             <h2>Deux configurations modulaires, réutilisables à Polytech.</h2>
           </div>
           <p class="section-intro-text text-light-muted">
@@ -430,7 +494,7 @@
           </p>
         </div>
 
-        <div class="bom-controls">
+        <div class="bom-controls reveal-up">
           <div class="bom-tabs">
             <button type="button" class="bom-tab active" data-config="test7">
               Version d'essai 7" (6S1P · ~20 min) : 634,60 €
@@ -451,7 +515,7 @@
           </div>
         </div>
 
-        <div class="bom-card">
+        <div class="bom-card reveal-up">
           <table class="bom-table">
             <thead>
               <tr>
@@ -473,43 +537,58 @@
     <!-- SECTION : ÉQUIPE -->
     <section class="section" id="equipe">
       <div class="container">
-        <div class="split-intro">
-          <div>
-            <span class="section-index">Équipe projet</span>
+        <div class="team-editorial-layout">
+          <div class="team-sticky-col reveal-up">
+            <span class="section-index">06 // Équipe projet</span>
             <h2>Trois étudiants ingénieurs de Polytech Grenoble.</h2>
+            <p class="section-intro-text">
+              Équipe issue de la filière <strong>IESE</strong> (Informatique et Électronique des Systèmes Embarqués), réunissant architecture drone, simulation physique, IA embarquée et télécommunications radio.
+            </p>
           </div>
-          <p class="section-intro-text">
-            Équipe issue de la filière <strong>IESE</strong> (Informatique et Électronique des Systèmes Embarqués) à Polytech Grenoble, réunissant conduite de projet, simulation 3D, IA embarquée et télécommunications.
-          </p>
-        </div>
 
-        <div class="editorial-grid-3">
-          <article class="team-item">
-            <span class="team-dept">Polytech Grenoble · 4A IESE</span>
-            <h3>Arthur Abt</h3>
-            <p class="team-role">Chef de projet · Architecture Drone &amp; Électronique</p>
-            <p>
-              Coordination du projet, dimensionnement propulsion et packs Li-ion (6S1P / 6S2P), intégration de la stack F405, du LiDAR 360° RPLiDAR C1 et conception mécanique des supports imprimés 3D.
-            </p>
-          </article>
+          <div class="team-list-col">
+            <article class="team-row reveal-up">
+              <div class="team-row-head">
+                <span class="team-num">01</span>
+                <div>
+                  <h3>Arthur Abt</h3>
+                  <p class="team-role">Chef de projet · Architecture Drone &amp; Électronique</p>
+                </div>
+                <span class="mono-pill">4A IESE</span>
+              </div>
+              <p>
+                Coordination du projet, dimensionnement propulsion et packs Li-ion (6S1P / 6S2P), intégration de la stack F405, du LiDAR 360° RPLiDAR C1 et conception mécanique des supports imprimés 3D.
+              </p>
+            </article>
 
-          <article class="team-item">
-            <span class="team-dept">Polytech Grenoble · 4A IESE</span>
-            <h3>Nathan Carton</h3>
-            <p class="team-role">Simulation Isaac Sim &amp; IA Embarquée</p>
-            <p>
-              Conception du jumeau numérique sous NVIDIA Isaac Sim / Pegasus, entraînement et quantification NCNN de YOLO26n sur Raspberry Pi 5 et machine à états de mission.
-            </p>
-          </article>
+            <article class="team-row reveal-up">
+              <div class="team-row-head">
+                <span class="team-num">02</span>
+                <div>
+                  <h3>Nathan Carton</h3>
+                  <p class="team-role">Simulation Isaac Sim &amp; IA Embarquée</p>
+                </div>
+                <span class="mono-pill">4A IESE</span>
+              </div>
+              <p>
+                Conception du jumeau numérique sous NVIDIA Isaac Sim / Pegasus, entraînement et quantification NCNN de YOLO26n sur Raspberry Pi 5 et machine à états de mission.
+              </p>
+            </article>
 
-          <article class="team-item">
-            <span class="team-dept">Polytech Grenoble · 4A IESE</span>
-            <h3>Gabriel Palanché</h3>
-            <p class="team-role">Télécommunications LoRa &amp; Validation Terrain</p>
-            <p>
-              Développement de la liaison radio LoRa 868 MHz entre le drone et la cabine tracteur, système d'alerte opérateur et protocole d'essais en extérieur.
-            </p>
-          </article>
+            <article class="team-row reveal-up">
+              <div class="team-row-head">
+                <span class="team-num">03</span>
+                <div>
+                  <h3>Gabriel Palanché</h3>
+                  <p class="team-role">Télécommunications LoRa &amp; Validation Terrain</p>
+                </div>
+                <span class="mono-pill">4A IESE</span>
+              </div>
+              <p>
+                Développement de la liaison radio LoRa 868 MHz entre le drone et la cabine tracteur, système d'alerte opérateur et protocole d'essais en extérieur.
+              </p>
+            </article>
+          </div>
         </div>
       </div>
     </section>
@@ -525,13 +604,13 @@
       <div class="footer-links">
         <a href="https://github.com/nathancarton88-web/fauche-et-faons-isaac" target="_blank" rel="noopener">GitHub</a>
         <a href="#simulation">Simulation</a>
-        <a href="#assemblage-3d">Assemblage 3D</a>
+        <a href="#assemblage-3d">Jumeau 3D</a>
         <a href="#budget">Budget</a>
         <a href="#equipe">Équipe</a>
       </div>
     </div>
   </footer>
 
-  <script type="module" src="app.js?v=7"></script>
+  <script type="module" src="app.js?v=8"></script>
 </body>
 </html>

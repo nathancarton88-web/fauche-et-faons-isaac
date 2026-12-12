@@ -1,9 +1,15 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import Lenis from "lenis";
+
+gsap.registerPlugin(ScrollTrigger);
 
 /* ==========================================================================
-   FAUCHE & FAONS — Contrôleur vidéo multi-caméras, Assemblage 3D & Matériel
+   FAUCHE & FAONS — Contrôleur vidéo multi-caméras, Assemblage 3D PBR & Motion
    ========================================================================== */
 
 const YOUTUBE_VIDEO_ID = "";
@@ -204,8 +210,11 @@ const DRONE_PARTS = [
 
 let currentSeq = 0;
 let currentSource = "clip";
+let lenisInstance = null;
 
 document.addEventListener("DOMContentLoaded", () => {
+  initSmoothScrollAndMotion();
+  initMagneticButtons();
   initHeroMediaFallback();
   initChapterVideoFallback();
   initSequenceControls();
@@ -214,6 +223,106 @@ document.addEventListener("DOMContentLoaded", () => {
   initJuryButton();
   initDrone3DViewer();
 });
+
+/* ==========================================================================
+   LENIS SMOOTH SCROLL & GSAP SCROLLTRIGGER CHOREOGRAPHY
+   ========================================================================== */
+function initSmoothScrollAndMotion() {
+  try {
+    lenisInstance = new Lenis({
+      duration: 1.05,
+      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      smoothWheel: true
+    });
+
+    lenisInstance.on("scroll", ScrollTrigger.update);
+    gsap.ticker.add((time) => {
+      lenisInstance.raf(time * 1000);
+    });
+    gsap.ticker.lagSmoothing(0);
+
+    // Ancres internes fluides via Lenis
+    document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
+      anchor.addEventListener("click", (e) => {
+        const targetId = anchor.getAttribute("href");
+        if (!targetId || targetId === "#") return;
+        const targetEl = document.querySelector(targetId);
+        if (targetEl && lenisInstance) {
+          e.preventDefault();
+          lenisInstance.scrollTo(targetEl, { offset: -72 });
+        }
+      });
+    });
+  } catch (_) {
+    // Fallback natif si Lenis indisponible
+  }
+
+  // Entrée Hero séquentielle
+  gsap.from(".reveal-hero", {
+    y: 22,
+    opacity: 0,
+    duration: 0.85,
+    stagger: 0.1,
+    ease: "power3.out",
+    clearProps: "transform,opacity"
+  });
+
+  // Apparitions au scroll
+  gsap.utils.toArray(".reveal-up").forEach((el) => {
+    gsap.from(el, {
+      scrollTrigger: {
+        trigger: el,
+        start: "top 86%",
+        once: true
+      },
+      y: 26,
+      opacity: 0,
+      duration: 0.75,
+      ease: "power2.out",
+      clearProps: "transform,opacity"
+    });
+  });
+
+  // Compteurs chiffrés animés
+  document.querySelectorAll(".metric-number[data-count]").forEach((el) => {
+    const endVal = parseFloat(el.dataset.count);
+    const decimals = parseInt(el.dataset.decimals || "0", 10);
+    const prefix = el.dataset.prefix || "";
+    const suffix = el.dataset.suffix || "";
+    const state = { val: 0 };
+
+    ScrollTrigger.create({
+      trigger: el,
+      start: "top 88%",
+      once: true,
+      onEnter: () => {
+        gsap.to(state, {
+          val: endVal,
+          duration: 1.2,
+          ease: "power2.out",
+          onUpdate: () => {
+            const formatted = state.val.toFixed(decimals).replace(".", ",");
+            el.textContent = `${prefix}${formatted}${suffix}`;
+          }
+        });
+      }
+    });
+  });
+}
+
+function initMagneticButtons() {
+  document.querySelectorAll(".magnetic-btn").forEach((btn) => {
+    btn.addEventListener("mousemove", (e) => {
+      const rect = btn.getBoundingClientRect();
+      const dx = (e.clientX - (rect.left + rect.width / 2)) * 0.16;
+      const dy = (e.clientY - (rect.top + rect.height / 2)) * 0.22;
+      btn.style.transform = `translate(${dx}px, ${dy}px)`;
+    });
+    btn.addEventListener("mouseleave", () => {
+      btn.style.transform = "";
+    });
+  });
+}
 
 function initHeroMediaFallback() {
   const heroVideo = document.getElementById("hero-video");
@@ -395,72 +504,115 @@ function initJuryButton() {
   btn.addEventListener("click", () => {
     document.body.classList.toggle("jury-mode");
     btn.classList.toggle("active");
+    ScrollTrigger.refresh();
   });
 }
 
 /* ==========================================================================
-   MOTEUR 3D INTERACTIF & SIMULATION DE MONTAGE (THREE.JS + GLTF)
+   MOTEUR 3D INTERACTIF PBR STUDIO (THREE.JS + ROOMENVIRONMENT + GLTF)
    ========================================================================== */
+function createContactShadowTexture() {
+  const size = 256;
+  const c = document.createElement("canvas");
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext("2d");
+  const grad = ctx.createRadialGradient(size / 2, size / 2, 10, size / 2, size / 2, size / 2);
+  grad.addColorStop(0, "rgba(20, 20, 19, 0.24)");
+  grad.addColorStop(0.55, "rgba(20, 20, 19, 0.08)");
+  grad.addColorStop(1, "rgba(20, 20, 19, 0)");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+  return new THREE.CanvasTexture(c);
+}
+
 function initDrone3DViewer() {
   const canvas = document.getElementById("drone-3d-canvas");
   const wrap = document.getElementById("cad-canvas-wrap");
+  const tooltip = document.getElementById("cad-hover-tooltip");
   if (!canvas || !wrap) return;
 
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
 
-  const camera = new THREE.PerspectiveCamera(38, wrap.clientWidth / wrap.clientHeight, 0.1, 50);
-  const DEFAULT_CAM_POS = new THREE.Vector3(3.4, 2.35, 3.65);
+  // Éclairage studio HDRI procédural (reflets réalistes sur métal, carbone et optiques)
+  const pmremGenerator = new THREE.PMREMGenerator(renderer);
+  const envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environment = envTex;
+  scene.environmentIntensity = 0.72;
+
+  const camera = new THREE.PerspectiveCamera(36, wrap.clientWidth / wrap.clientHeight, 0.1, 50);
+  const DEFAULT_CAM_POS = new THREE.Vector3(3.35, 2.25, 3.55);
+  const DEFAULT_TARGET = new THREE.Vector3(0, 0.18, 0);
   camera.position.copy(DEFAULT_CAM_POS);
 
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
   controls.dampingFactor = 0.06;
-  controls.minDistance = 1.8;
+  controls.minDistance = 1.65;
   controls.maxDistance = 9.5;
-  controls.target.set(0, 0.2, 0);
+  controls.target.copy(DEFAULT_TARGET);
 
-  // Éclairage studio
-  const hemiLight = new THREE.HemisphereLight(0xffffff, 0xe8e4dc, 1.35);
-  scene.add(hemiLight);
+  let desiredCamPos = null;
+  let desiredTarget = null;
+  controls.addEventListener("start", () => {
+    desiredCamPos = null;
+    desiredTarget = null;
+  });
 
-  const dirLight = new THREE.DirectionalLight(0xffffff, 1.45);
-  dirLight.position.set(4.5, 7, 4);
-  dirLight.castShadow = true;
-  dirLight.shadow.mapSize.set(1024, 1024);
-  scene.add(dirLight);
+  // Lumières studio complémentaires
+  const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
+  keyLight.position.set(4.5, 7.5, 4.2);
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.set(1024, 1024);
+  keyLight.shadow.bias = -0.0005;
+  scene.add(keyLight);
 
-  const rimLight = new THREE.DirectionalLight(0xdbe7f8, 0.65);
-  rimLight.position.set(-4, 3, -4);
+  const rimLight = new THREE.DirectionalLight(0xdcebe1, 0.55);
+  rimLight.position.set(-4.5, 3.2, -4.0);
   scene.add(rimLight);
 
-  const grid = new THREE.GridHelper(6, 24, 0xd8d3c8, 0xe8e4dc);
+  // Ombre de contact douce + grille technique discrète
+  const shadowPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.6, 3.6),
+    new THREE.MeshBasicMaterial({ map: createContactShadowTexture(), transparent: true, depthWrite: false })
+  );
+  shadowPlane.rotation.x = -Math.PI / 2;
+  shadowPlane.position.y = -0.84;
+  scene.add(shadowPlane);
+
+  const grid = new THREE.GridHelper(6, 24, 0xcac6bc, 0xe2dfd7);
   grid.position.y = -0.85;
   scene.add(grid);
 
+  // Matériaux PBR calibrés
   const mats = {
-    carbon: new THREE.MeshStandardMaterial({ color: 0x222326, roughness: 0.42, metalness: 0.25 }),
-    alu: new THREE.MeshStandardMaterial({ color: 0x9aa2ae, roughness: 0.3, metalness: 0.8 }),
-    pcbDark: new THREE.MeshStandardMaterial({ color: 0x1b2838, roughness: 0.45, metalness: 0.15 }),
-    pcbGreen: new THREE.MeshStandardMaterial({ color: 0x1f5e3b, roughness: 0.48, metalness: 0.12 }),
-    copper: new THREE.MeshStandardMaterial({ color: 0xb86b35, roughness: 0.35, metalness: 0.85 }),
-    accentBlue: new THREE.MeshStandardMaterial({ color: 0x2b4c7e, roughness: 0.35, metalness: 0.3 }),
-    batteryCell: new THREE.MeshStandardMaterial({ color: 0x3a5a78, roughness: 0.4, metalness: 0.2 }),
-    lens: new THREE.MeshStandardMaterial({ color: 0x101318, roughness: 0.15, metalness: 0.9 }),
-    prop: new THREE.MeshStandardMaterial({ color: 0x3b3d42, roughness: 0.4, metalness: 0.1, transparent: true, opacity: 0.86 }),
-    fovCone: new THREE.MeshBasicMaterial({ color: 0x2b4c7e, transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false }),
-    guideLine: new THREE.LineDashedMaterial({ color: 0x2b4c7e, dashSize: 0.06, gapSize: 0.04, transparent: true, opacity: 0.55 })
+    carbon: new THREE.MeshStandardMaterial({ color: 0x1d1e21, roughness: 0.36, metalness: 0.32 }),
+    alu: new THREE.MeshStandardMaterial({ color: 0xb0b7c2, roughness: 0.24, metalness: 0.88 }),
+    pcbDark: new THREE.MeshStandardMaterial({ color: 0x161a1e, roughness: 0.42, metalness: 0.22 }),
+    pcbGreen: new THREE.MeshStandardMaterial({ color: 0x1b4d30, roughness: 0.44, metalness: 0.18 }),
+    copper: new THREE.MeshStandardMaterial({ color: 0xc27038, roughness: 0.28, metalness: 0.92 }),
+    accentForest: new THREE.MeshStandardMaterial({ color: 0x1e5631, roughness: 0.32, metalness: 0.35 }),
+    batteryCell: new THREE.MeshStandardMaterial({ color: 0x2c4c3b, roughness: 0.35, metalness: 0.3 }),
+    lens: new THREE.MeshPhysicalMaterial({ color: 0x0b0e12, roughness: 0.08, metalness: 0.85, clearcoat: 1.0, clearcoatRoughness: 0.05 }),
+    prop: new THREE.MeshStandardMaterial({ color: 0x2f3136, roughness: 0.35, metalness: 0.18, transparent: true, opacity: 0.88 }),
+    fovCone: new THREE.MeshBasicMaterial({ color: 0x1e5631, transparent: true, opacity: 0.09, side: THREE.DoubleSide, depthWrite: false }),
+    lidarSweep: new THREE.MeshBasicMaterial({ color: 0x1e5631, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }),
+    guideLine: new THREE.LineDashedMaterial({ color: 0x1e5631, dashSize: 0.06, gapSize: 0.04, transparent: true, opacity: 0.5 })
   };
 
   let cadSize = 7;
   let explodeFactor = 0;
   let targetExplode = 0;
   let selectedPartId = null;
+  let hoveredPartId = null;
   let assemblyAnimActive = false;
   let assemblyStepProgress = 8;
 
@@ -472,6 +624,8 @@ function initDrone3DViewer() {
   const guideLines = [];
   const selectableMeshes = [];
   const gltfLoader = new GLTFLoader();
+  let lidarBeamMesh = null;
+  let nadirConeMesh = null;
 
   function attachInteractiveMeshes(rootObj, partId) {
     rootObj.traverse((obj) => {
@@ -529,6 +683,54 @@ function initDrone3DViewer() {
     }
   }
 
+  function detecterPointsMoteurs(frameObj) {
+    frameObj.updateMatrixWorld(true);
+    const quads = [
+      { sx: 1, sz: 1, maxR: 0, pts: [] },
+      { sx: -1, sz: 1, maxR: 0, pts: [] },
+      { sx: 1, sz: -1, maxR: 0, pts: [] },
+      { sx: -1, sz: -1, maxR: 0, pts: [] }
+    ];
+    const v = new THREE.Vector3();
+
+    frameObj.traverse((child) => {
+      if (!child.isMesh || !child.geometry?.attributes?.position) return;
+      const pos = child.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(child.matrixWorld);
+        if (Math.abs(v.x) < 0.25 || Math.abs(v.z) < 0.25) continue;
+        const r = Math.hypot(v.x, v.z);
+        for (const q of quads) {
+          if (Math.sign(v.x) === q.sx && Math.sign(v.z) === q.sz) {
+            if (r > q.maxR) q.maxR = r;
+          }
+        }
+      }
+    });
+
+    frameObj.traverse((child) => {
+      if (!child.isMesh || !child.geometry?.attributes?.position) return;
+      const pos = child.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(child.matrixWorld);
+        const r = Math.hypot(v.x, v.z);
+        for (const q of quads) {
+          if (Math.sign(v.x) === q.sx && Math.sign(v.z) === q.sz && r >= q.maxR * 0.94) {
+            q.pts.push(v.clone());
+          }
+        }
+      }
+    });
+
+    return quads.map((q, idx) => {
+      if (q.pts.length === 0) return null;
+      const avg = new THREE.Vector3();
+      q.pts.forEach((p) => avg.add(p));
+      avg.divideScalar(q.pts.length);
+      return { x: avg.x, y: avg.y, z: avg.z, dir: idx === 0 || idx === 3 ? 1 : -1 };
+    });
+  }
+
   function buildDroneAssembly() {
     while (droneRoot.children.length) droneRoot.remove(droneRoot.children[0]);
     propellers.length = 0;
@@ -538,15 +740,14 @@ function initDrone3DViewer() {
     const scaleArm = cadSize === 10 ? 1.28 : 1.0;
     const propRadius = cadSize === 10 ? 0.58 : 0.43;
 
-    // Géométrie Deadcat Mark4 (bras avant légèrement plus écartés, bras arrière plus longs)
     const motorMounts = [
-      { x: 0.76 * scaleArm, z: 0.72 * scaleArm, dir: 1 },
-      { x: -0.76 * scaleArm, z: 0.72 * scaleArm, dir: -1 },
-      { x: 0.72 * scaleArm, z: -0.82 * scaleArm, dir: -1 },
-      { x: -0.72 * scaleArm, z: -0.82 * scaleArm, dir: 1 }
+      { x: 0.76 * scaleArm, y: 0.04, z: 0.72 * scaleArm, dir: 1 },
+      { x: -0.76 * scaleArm, y: 0.04, z: 0.72 * scaleArm, dir: -1 },
+      { x: 0.72 * scaleArm, y: 0.04, z: -0.82 * scaleArm, dir: -1 },
+      { x: -0.72 * scaleArm, y: 0.04, z: -0.82 * scaleArm, dir: 1 }
     ];
 
-    // 1. Châssis carbone (GEPRC Mark4 7" ou 10")
+    // 1. Châssis carbone
     const frameGroup = new THREE.Group();
     frameGroup.position.set(0, 0.1, 0);
     const bottomPlate = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.03, 1.15), mats.carbon);
@@ -572,13 +773,14 @@ function initDrone3DViewer() {
       frameGroup.add(standoff);
     });
 
+    registerPart(DRONE_PARTS[0], frameGroup, []);
+
     const frameGlbs =
       cadSize === 10
         ? ["assets/models/frame_10.glb", "assets/models/frame_7.glb", "assets/models/frame.glb"]
         : ["assets/models/frame_7.glb", "assets/models/frame.glb"];
-    registerPart(DRONE_PARTS[0], frameGroup, frameGlbs);
 
-    // 2. Propulsion : 4 moteurs individuels + 4 hélices tournantes horizontales
+    // 2. Propulsion
     const propGroup = new THREE.Group();
     const motorGlbs =
       cadSize === 10
@@ -589,12 +791,13 @@ function initDrone3DViewer() {
         ? ["assets/models/propeller_10.glb", "assets/models/propeller_7.glb", "assets/models/propeller.glb"]
         : ["assets/models/propeller_7.glb", "assets/models/propeller.glb"];
 
+    const motorUnits = [];
     const motorHolders = [];
     const rotorHolders = [];
 
     motorMounts.forEach((m, idx) => {
       const motorUnit = new THREE.Group();
-      motorUnit.position.set(m.x, 0.04, m.z);
+      motorUnit.position.set(m.x, m.y, m.z);
 
       const motorBodyHolder = new THREE.Group();
       const stator = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.06, 20), mats.copper);
@@ -619,11 +822,26 @@ function initDrone3DViewer() {
       }
       motorUnit.add(rotor);
       rotorHolders.push(rotor);
+      motorUnits.push(motorUnit);
       propellers.push({ mesh: rotor, dir: m.dir });
       propGroup.add(motorUnit);
     });
 
     registerPart(DRONE_PARTS[1], propGroup, []);
+
+    tryLoadGlbCandidates(frameGlbs, (frameModel) => {
+      while (frameGroup.children.length) frameGroup.remove(frameGroup.children[0]);
+      frameModel.rotation.y = Math.PI / 2;
+      attachInteractiveMeshes(frameModel, "frame");
+      frameGroup.add(frameModel);
+
+      const detected = detecterPointsMoteurs(frameGroup);
+      detected.forEach((pt, idx) => {
+        if (pt && motorUnits[idx]) {
+          motorUnits[idx].position.set(pt.x * 0.96, Math.max(0.03, pt.y + 0.01), pt.z * 0.96);
+        }
+      });
+    });
 
     tryLoadGlbCandidates(motorGlbs, (motorTemplate) => {
       motorHolders.forEach((holder) => {
@@ -645,45 +863,51 @@ function initDrone3DViewer() {
       });
     });
 
-    // 3. Stack Contrôleur de vol Mamba F405 + ESC 4-en-1
+    // 3. Stack Contrôleur de vol F405
     const stackGroup = new THREE.Group();
-    stackGroup.position.set(0, 0.09, 0.04);
+    stackGroup.position.set(0, 0.09, 0.0);
     const escBoard = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.02, 0.28), mats.pcbDark);
-    const fcBoard = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.02, 0.26), mats.accentBlue);
+    const fcBoard = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.02, 0.26), mats.accentForest);
     fcBoard.position.y = 0.055;
     stackGroup.add(escBoard, fcBoard);
     registerPart(DRONE_PARTS[2], stackGroup, ["assets/models/stack_f405.glb"]);
 
     // 4. Raspberry Pi 5 + Active Cooler
     const piGroup = new THREE.Group();
-    piGroup.position.set(0, 0.25, 0.14);
+    piGroup.position.set(0, 0.24, 0.02);
     const piBoard = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.018, 0.54), mats.pcbGreen);
     const cooler = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.055, 0.36), mats.alu);
     cooler.position.set(0, 0.036, -0.02);
     piGroup.add(piBoard, cooler);
     registerPart(DRONE_PARTS[3], piGroup, ["assets/models/raspberry_pi_5.glb"]);
 
-    // 5. LiDAR 360° Slamtec RPLiDAR C1
+    // 5. LiDAR 360° Slamtec RPLiDAR C1 + nappe laser rotative
     const lidarGroup = new THREE.Group();
-    lidarGroup.position.set(0, 0.42, 0.30);
+    lidarGroup.position.set(0, 0.26, 0.44);
     const lidarBase = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.24), mats.carbon);
-    const lidarTurret = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.085, 24), mats.accentBlue);
+    const lidarTurret = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.085, 24), mats.accentForest);
     lidarTurret.position.y = 0.065;
-    lidarGroup.add(lidarBase, lidarTurret);
+
+    const sweepGeom = new THREE.RingGeometry(0.14, 0.95, 24, 1, 0, Math.PI * 0.45);
+    sweepGeom.rotateX(-Math.PI / 2);
+    lidarBeamMesh = new THREE.Mesh(sweepGeom, mats.lidarSweep);
+    lidarBeamMesh.position.y = 0.075;
+
+    lidarGroup.add(lidarBase, lidarTurret, lidarBeamMesh);
     registerPart(DRONE_PARTS[4], lidarGroup, ["assets/models/rplidar_c1.glb"]);
 
-    // 6. Caméra Nadir (Sony IMX708) + cône de détection vers le sol
+    // 6. Caméra Nadir + cône de détection sol
     const nadirGroup = new THREE.Group();
-    nadirGroup.position.set(0, 0.01, 0.62);
+    nadirGroup.position.set(0, -0.01, 0.62);
     const nadirCamHolder = new THREE.Group();
     const camBoard = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.018, 0.15), mats.pcbDark);
     const lensBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.055, 18), mats.lens);
     lensBarrel.position.y = -0.032;
     nadirCamHolder.add(camBoard, lensBarrel);
 
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.72, 24, 1, true), mats.fovCone);
-    cone.position.y = -0.38;
-    nadirGroup.add(nadirCamHolder, cone);
+    nadirConeMesh = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.72, 24, 1, true), mats.fovCone);
+    nadirConeMesh.position.y = -0.38;
+    nadirGroup.add(nadirCamHolder, nadirConeMesh);
     registerPart(DRONE_PARTS[5], nadirGroup, []);
 
     tryLoadGlbCandidates(["assets/models/camera_nadir.glb"], (camModel) => {
@@ -692,9 +916,9 @@ function initDrone3DViewer() {
       nadirCamHolder.add(camModel);
     });
 
-    // 7. Caméra Arrière ArUco (inclinée vers l'arrière -Z) + Module GPS M10
+    // 7. Caméra Arrière ArUco + GPS M10
     const rearGroup = new THREE.Group();
-    rearGroup.position.set(0, 0.22, -0.68);
+    rearGroup.position.set(0, 0.18, -0.68);
 
     const rearCamHolder = new THREE.Group();
     const rearMount = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.06), mats.carbon);
@@ -705,9 +929,9 @@ function initDrone3DViewer() {
     rearCamHolder.add(rearMount, rearLens);
 
     const gpsHolder = new THREE.Group();
-    gpsHolder.position.set(0.18, 0.14, 0.04);
+    gpsHolder.position.set(0.16, 0.16, 0.04);
     const gpsMast = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.14, 10), mats.alu);
-    gpsMast.position.set(0.18, 0.07, 0.04);
+    gpsMast.position.set(0.16, 0.08, 0.04);
     const gpsPuck = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.03, 0.12), mats.carbon);
     gpsHolder.add(gpsPuck);
 
@@ -717,7 +941,6 @@ function initDrone3DViewer() {
     tryLoadGlbCandidates(["assets/models/camera_rear.glb", "assets/models/camera_nadir.glb"], (camModel) => {
       while (rearCamHolder.children.length) rearCamHolder.remove(rearCamHolder.children[0]);
       const clone = camModel.clone(true);
-      // Orienter l'objectif (+Y après --rx -90) vers l'arrière (-Z) et incliné de 24° vers le bas
       clone.rotation.x = -(Math.PI / 2 + 0.42);
       attachInteractiveMeshes(clone, "cam_rear");
       rearCamHolder.add(clone);
@@ -729,9 +952,9 @@ function initDrone3DViewer() {
       gpsHolder.add(gpsModel);
     });
 
-    // 8. Pack Batterie Li-ion (6S1P / 6S2P) + Module Heltec LoRa 868 MHz
+    // 8. Pack Batterie 6S & Liaison LoRa
     const batGroup = new THREE.Group();
-    batGroup.position.set(0, 0.28, -0.32);
+    batGroup.position.set(0, 0.25, -0.44);
 
     const packHolder = new THREE.Group();
     const cols = cadSize === 10 ? 6 : 3;
@@ -746,7 +969,7 @@ function initDrone3DViewer() {
     }
 
     const loraHolder = new THREE.Group();
-    loraHolder.position.set(-0.24, 0.08, -0.06);
+    loraHolder.position.set(-0.22, 0.06, -0.02);
     const loraBoard = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.025, 0.26), mats.pcbDark);
     const loraAntenna = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.014, 0.28, 10), mats.carbon);
     loraAntenna.position.set(0, 0.14, -0.1);
@@ -763,7 +986,7 @@ function initDrone3DViewer() {
     tryLoadGlbCandidates(batGlbs, (batModel) => {
       while (packHolder.children.length) packHolder.remove(packHolder.children[0]);
       const clone = batModel.clone(true);
-      clone.position.y = 0.05;
+      clone.position.y = 0.09;
       attachInteractiveMeshes(clone, "battery_lora");
       packHolder.add(clone);
     });
@@ -803,6 +1026,22 @@ function initDrone3DViewer() {
     if (valEl) valEl.textContent = `${pct} %`;
   }
 
+  function updateHighlights() {
+    Object.entries(partGroups).forEach(([id, grp]) => {
+      grp.traverse((obj) => {
+        if (obj.isMesh && obj.material && obj.material.emissive) {
+          if (id === selectedPartId) {
+            obj.material.emissive.setHex(0x164225);
+          } else if (id === hoveredPartId) {
+            obj.material.emissive.setHex(0x0d2817);
+          } else {
+            obj.material.emissive.setHex(0x000000);
+          }
+        }
+      });
+    });
+  }
+
   function selectPart(partId) {
     selectedPartId = partId;
     const part = DRONE_PARTS.find((p) => p.id === partId);
@@ -811,13 +1050,7 @@ function initDrone3DViewer() {
       btn.classList.toggle("active", btn.dataset.partId === partId);
     });
 
-    Object.entries(partGroups).forEach(([id, grp]) => {
-      grp.traverse((obj) => {
-        if (obj.isMesh && obj.material && obj.material.emissive) {
-          obj.material.emissive.setHex(id === partId ? 0x1b3358 : 0x000000);
-        }
-      });
-    });
+    updateHighlights();
 
     const titleEl = document.getElementById("cad-part-title");
     const specsEl = document.getElementById("cad-part-specs");
@@ -834,12 +1067,21 @@ function initDrone3DViewer() {
           : "Empattement 315 mm · Pack 6S1P · Autonomie ~20 min";
       descEl.textContent =
         "Cliquez sur un composant directement dans la vue 3D ou dans la liste ci-contre pour isoler son emplacement, son interface de communication et son rôle dans la boucle autonome.";
+      desiredTarget = DEFAULT_TARGET.clone();
       return;
     }
 
     titleEl.textContent = part.name;
     specsEl.textContent = cadSize === 10 ? part.specs10 : part.specs7;
     descEl.textContent = part.desc;
+
+    // Travelling doux vers le sous-ensemble sélectionné
+    const grp = partGroups[partId];
+    if (grp) {
+      desiredTarget = grp.position.clone();
+      const dir = camera.position.clone().sub(controls.target).normalize();
+      desiredCamPos = desiredTarget.clone().addScaledVector(dir, 2.85);
+    }
   }
 
   function renderPartsSidebar() {
@@ -890,8 +1132,8 @@ function initDrone3DViewer() {
   });
 
   document.getElementById("btn-3d-reset")?.addEventListener("click", () => {
-    camera.position.copy(DEFAULT_CAM_POS);
-    controls.target.set(0, 0.2, 0);
+    desiredCamPos = DEFAULT_CAM_POS.clone();
+    desiredTarget = DEFAULT_TARGET.clone();
     selectPart(null);
   });
 
@@ -907,6 +1149,45 @@ function initDrone3DViewer() {
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   let downPos = { x: 0, y: 0 };
+
+  canvas.addEventListener("pointermove", (e) => {
+    const rect = canvas.getBoundingClientRect();
+    pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    const hits = raycaster.intersectObjects(selectableMeshes, false);
+
+    if (hits.length > 0 && hits[0].object.userData.partId) {
+      const partId = hits[0].object.userData.partId;
+      if (hoveredPartId !== partId) {
+        hoveredPartId = partId;
+        updateHighlights();
+      }
+      wrap.style.cursor = "pointer";
+      if (tooltip) {
+        const part = DRONE_PARTS.find((p) => p.id === partId);
+        if (part) {
+          tooltip.textContent = part.name;
+          tooltip.style.left = `${e.clientX - rect.left}px`;
+          tooltip.style.top = `${e.clientY - rect.top}px`;
+          tooltip.classList.remove("hidden");
+        }
+      }
+    } else {
+      if (hoveredPartId !== null) {
+        hoveredPartId = null;
+        updateHighlights();
+      }
+      wrap.style.cursor = "";
+      tooltip?.classList.add("hidden");
+    }
+  });
+
+  canvas.addEventListener("pointerleave", () => {
+    hoveredPartId = null;
+    updateHighlights();
+    tooltip?.classList.add("hidden");
+  });
 
   canvas.addEventListener("pointerdown", (e) => {
     downPos = { x: e.clientX, y: e.clientY };
@@ -962,10 +1243,30 @@ function initDrone3DViewer() {
       applyExplodeState(explodeFactor);
     }
 
+    // Rotation hélices + balayage LiDAR 360° + respiration cône Nadir
     const spinSpeed = explodeFactor < 0.08 && !assemblyAnimActive ? 6.5 : 0.4;
     propellers.forEach((p) => {
       p.mesh.rotation.y += p.dir * spinSpeed * dt;
     });
+
+    if (lidarBeamMesh) {
+      lidarBeamMesh.rotation.y += 4.2 * dt;
+      lidarBeamMesh.visible = explodeFactor < 0.25;
+    }
+
+    if (nadirConeMesh) {
+      nadirConeMesh.material.opacity = 0.07 + 0.035 * Math.sin(now * 0.0035);
+    }
+
+    // Travelling caméra fluide vers la pièce sélectionnée
+    if (desiredTarget) {
+      controls.target.lerp(desiredTarget, Math.min(1, dt * 6));
+      if (controls.target.distanceTo(desiredTarget) < 0.01) desiredTarget = null;
+    }
+    if (desiredCamPos) {
+      camera.position.lerp(desiredCamPos, Math.min(1, dt * 5));
+      if (camera.position.distanceTo(desiredCamPos) < 0.02) desiredCamPos = null;
+    }
 
     controls.update();
     renderer.render(scene, camera);
