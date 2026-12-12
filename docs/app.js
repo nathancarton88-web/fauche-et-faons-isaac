@@ -511,6 +511,37 @@ function initJuryButton() {
 /* ==========================================================================
    MOTEUR 3D INTERACTIF PBR STUDIO (THREE.JS + ROOMENVIRONMENT + GLTF)
    ========================================================================== */
+
+/* Implantation mesurée sur les .glb de assets/models (axes Three.js : +Y = haut,
+   +Z = avant du drone). À revoir si les modèles sont régénérés. */
+const FRAME_Y = 0.1;
+const DRONE_GEOMETRY = {
+  7: {
+    motorX: 0.896, motorZ: 0.784,  // axes des perçages moteurs en bout de bras
+    armTop: 0.045,                 // face supérieure des bras
+    deckTop: 0.226,                // face supérieure de la platine haute
+    bellyY: -0.016,                // face inférieure du châssis
+    motorHalf: 0.07,               // demi-hauteur du moteur (base → bout d'arbre)
+    motorAxis: 0.044,              // décalage de l'axe (les câbles faussent le centrage)
+    bellTop: 0.088,                // dessus de la cloche, depuis la base moteur
+    propHalf: 0.027,
+    propHub: [-0.1009, 0.018],     // centre du moyeu (x, z) dans le modèle
+    propSpin: 1                    // sens de rotation correspondant au pas du modèle
+  },
+  10: {
+    motorX: 1.202, motorZ: 1.157,
+    armTop: 0.043,
+    deckTop: 0.23,
+    bellyY: -0.019,
+    motorHalf: 0.083,
+    motorAxis: 0.0525,
+    bellTop: 0.107,
+    propHalf: 0.037,
+    propHub: [0.1525, -0.0113],
+    propSpin: -1
+  }
+};
+
 function createContactShadowTexture() {
   const size = 256;
   const c = document.createElement("canvas");
@@ -624,6 +655,7 @@ function initDrone3DViewer() {
   const guideLines = [];
   const selectableMeshes = [];
   const gltfLoader = new GLTFLoader();
+  let buildId = 0;
   let lidarBeamMesh = null;
   let nadirConeMesh = null;
 
@@ -651,7 +683,7 @@ function initDrone3DViewer() {
     );
   }
 
-  function registerPart(partDef, group, glbCandidates = []) {
+  function registerPart(partDef, group) {
     group.userData.partId = partDef.id;
     group.userData.basePos = group.position.clone();
     group.userData.explodeOffset = new THREE.Vector3(...partDef.explodeOffset);
@@ -673,62 +705,32 @@ function initDrone3DViewer() {
       droneRoot.add(line);
       guideLines.push(line);
     }
-
-    if (glbCandidates.length > 0) {
-      tryLoadGlbCandidates(glbCandidates, (model) => {
-        while (group.children.length) group.remove(group.children[0]);
-        attachInteractiveMeshes(model, partDef.id);
-        group.add(model);
-      });
-    }
   }
 
-  function detecterPointsMoteurs(frameObj) {
-    frameObj.updateMatrixWorld(true);
-    const quads = [
-      { sx: 1, sz: 1, maxR: 0, pts: [] },
-      { sx: -1, sz: 1, maxR: 0, pts: [] },
-      { sx: 1, sz: -1, maxR: 0, pts: [] },
-      { sx: -1, sz: -1, maxR: 0, pts: [] }
-    ];
-    const v = new THREE.Vector3();
-
-    frameObj.traverse((child) => {
-      if (!child.isMesh || !child.geometry?.attributes?.position) return;
-      const pos = child.geometry.attributes.position;
-      for (let i = 0; i < pos.count; i++) {
-        v.fromBufferAttribute(pos, i).applyMatrix4(child.matrixWorld);
-        if (Math.abs(v.x) < 0.25 || Math.abs(v.z) < 0.25) continue;
-        const r = Math.hypot(v.x, v.z);
-        for (const q of quads) {
-          if (Math.sign(v.x) === q.sx && Math.sign(v.z) === q.sz) {
-            if (r > q.maxR) q.maxR = r;
-          }
-        }
-      }
+  // Remplace la forme provisoire d'un support par le modèle chargé
+  function replaceContent(holder, object, partId) {
+    holder.traverse((obj) => {
+      const i = selectableMeshes.indexOf(obj);
+      if (i !== -1) selectableMeshes.splice(i, 1);
     });
+    holder.clear();
+    attachInteractiveMeshes(object, partId);
+    holder.add(object);
+    updateHighlights();
+  }
 
-    frameObj.traverse((child) => {
-      if (!child.isMesh || !child.geometry?.attributes?.position) return;
-      const pos = child.geometry.attributes.position;
-      for (let i = 0; i < pos.count; i++) {
-        v.fromBufferAttribute(pos, i).applyMatrix4(child.matrixWorld);
-        const r = Math.hypot(v.x, v.z);
-        for (const q of quads) {
-          if (Math.sign(v.x) === q.sx && Math.sign(v.z) === q.sz && r >= q.maxR * 0.94) {
-            q.pts.push(v.clone());
-          }
-        }
-      }
-    });
+  // Redresse et recentre un modèle : rotation d'abord, puis position
+  function orient(model, [rx, ry, rz], [x, y, z] = [0, 0, 0]) {
+    model.rotation.set(rx, ry, rz);
+    model.position.set(x, y, z);
+    return model;
+  }
 
-    return quads.map((q, idx) => {
-      if (q.pts.length === 0) return null;
-      const avg = new THREE.Vector3();
-      q.pts.forEach((p) => avg.add(p));
-      avg.divideScalar(q.pts.length);
-      return { x: avg.x, y: avg.y, z: avg.z, dir: idx === 0 || idx === 3 ? 1 : -1 };
-    });
+  function pivot(object, ry = 0) {
+    const group = new THREE.Group();
+    group.rotation.y = ry;
+    group.add(object);
+    return group;
   }
 
   function buildDroneAssembly() {
@@ -737,264 +739,246 @@ function initDrone3DViewer() {
     guideLines.length = 0;
     selectableMeshes.length = 0;
 
-    const scaleArm = cadSize === 10 ? 1.28 : 1.0;
-    const propRadius = cadSize === 10 ? 0.58 : 0.43;
+    // Ignore les chargements encore en cours d'un châssis précédent
+    const build = ++buildId;
+    const load = (urls, onLoaded) =>
+      tryLoadGlbCandidates(urls, (model) => {
+        if (build === buildId) onLoaded(model);
+      });
+
+    const geo = DRONE_GEOMETRY[cadSize];
+    const propRadius = cadSize === 10 ? 0.67 : 0.49;
+    const models = (name) =>
+      cadSize === 10
+        ? [`assets/models/${name}_10.glb`, `assets/models/${name}_7.glb`]
+        : [`assets/models/${name}_7.glb`];
 
     const motorMounts = [
-      { x: 0.76 * scaleArm, y: 0.04, z: 0.72 * scaleArm, dir: 1 },
-      { x: -0.76 * scaleArm, y: 0.04, z: 0.72 * scaleArm, dir: -1 },
-      { x: 0.72 * scaleArm, y: 0.04, z: -0.82 * scaleArm, dir: -1 },
-      { x: -0.72 * scaleArm, y: 0.04, z: -0.82 * scaleArm, dir: 1 }
-    ];
+      { sx: 1, sz: 1, dir: 1 },
+      { sx: -1, sz: 1, dir: -1 },
+      { sx: 1, sz: -1, dir: -1 },
+      { sx: -1, sz: -1, dir: 1 }
+    ].map((m) => ({ ...m, x: m.sx * geo.motorX, z: m.sz * geo.motorZ }));
 
     // 1. Châssis carbone
     const frameGroup = new THREE.Group();
-    frameGroup.position.set(0, 0.1, 0);
-    const bottomPlate = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.03, 1.15), mats.carbon);
+    frameGroup.position.set(0, FRAME_Y, 0);
+    const bottomPlate = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.03, 1.4), mats.carbon);
     bottomPlate.position.y = -0.1;
-    const topPlate = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.025, 1.02), mats.carbon);
-    topPlate.position.y = 0.14;
+    const topPlate = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.025, 1.4), mats.carbon);
+    topPlate.position.y = 0.113;
     frameGroup.add(bottomPlate, topPlate);
 
     motorMounts.forEach((m) => {
-      const armLen = Math.hypot(m.x, m.z) * 1.08;
-      const ang = Math.atan2(m.x, m.z);
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.035, armLen), mats.carbon);
-      arm.position.set(m.x * 0.48, -0.08, m.z * 0.48);
-      arm.rotation.y = ang;
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.04, Math.hypot(m.x, m.z)), mats.carbon);
+      arm.position.set(m.x / 2, -0.075, m.z / 2);
+      arm.rotation.y = Math.atan2(m.x, m.z);
       frameGroup.add(arm);
     });
-    [
-      [-0.22, -0.4], [0.22, -0.4], [-0.22, 0.4], [0.22, 0.4],
-      [-0.22, 0], [0.22, 0]
-    ].forEach(([sx, sz]) => {
-      const standoff = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.22, 12), mats.alu);
-      standoff.position.set(sx, 0.02, sz);
-      frameGroup.add(standoff);
+    [-0.6, -0.2, 0.2, 0.55].forEach((sz) => {
+      [-0.1, 0.1].forEach((sx) => {
+        const standoff = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.2, 12), mats.alu);
+        standoff.position.set(sx, 0.01, sz);
+        frameGroup.add(standoff);
+      });
     });
+    registerPart(DRONE_PARTS[0], frameGroup);
 
-    registerPart(DRONE_PARTS[0], frameGroup, []);
-
-    const frameGlbs =
-      cadSize === 10
-        ? ["assets/models/frame_10.glb", "assets/models/frame_7.glb", "assets/models/frame.glb"]
-        : ["assets/models/frame_7.glb", "assets/models/frame.glb"];
+    // Le modèle est exporté à l'envers, nez vers +X : retournement puis cap vers +Z
+    load([...models("frame"), "assets/models/frame.glb"], (model) => {
+      replaceContent(frameGroup, pivot(orient(model, [Math.PI, 0, 0]), -Math.PI / 2), "frame");
+    });
 
     // 2. Propulsion
     const propGroup = new THREE.Group();
-    const motorGlbs =
-      cadSize === 10
-        ? ["assets/models/motor_10.glb", "assets/models/motor_7.glb", "assets/models/motor.glb"]
-        : ["assets/models/motor_7.glb", "assets/models/motor.glb"];
-    const propGlbs =
-      cadSize === 10
-        ? ["assets/models/propeller_10.glb", "assets/models/propeller_7.glb", "assets/models/propeller.glb"]
-        : ["assets/models/propeller_7.glb", "assets/models/propeller.glb"];
-
-    const motorUnits = [];
     const motorHolders = [];
     const rotorHolders = [];
 
     motorMounts.forEach((m, idx) => {
       const motorUnit = new THREE.Group();
-      motorUnit.position.set(m.x, m.y, m.z);
+      motorUnit.position.set(m.x, geo.armTop, m.z);
 
       const motorBodyHolder = new THREE.Group();
-      const stator = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.06, 20), mats.copper);
-      stator.position.y = 0.03;
-      const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.075, 20), mats.alu);
-      bell.position.y = 0.085;
-      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.07, 12), mats.alu);
-      shaft.position.y = 0.14;
+      const stator = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.03, 20), mats.copper);
+      stator.position.y = 0.015;
+      const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, geo.bellTop - 0.03, 20), mats.alu);
+      bell.position.y = 0.03 + (geo.bellTop - 0.03) / 2;
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.05, 12), mats.alu);
+      shaft.position.y = geo.bellTop + 0.025;
       motorBodyHolder.add(stator, bell, shaft);
       motorUnit.add(motorBodyHolder);
       motorHolders.push(motorBodyHolder);
 
       const rotor = new THREE.Group();
-      rotor.position.y = 0.15;
+      rotor.position.y = geo.bellTop + geo.propHalf;
       for (let b = 0; b < 3; b++) {
         const blade = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.008, propRadius), mats.prop);
         const bAng = (b * 2 * Math.PI) / 3;
-        blade.position.set(Math.sin(bAng) * (propRadius * 0.48), 0, Math.cos(bAng) * (propRadius * 0.48));
+        blade.position.set(Math.sin(bAng) * (propRadius * 0.5), 0, Math.cos(bAng) * (propRadius * 0.5));
         blade.rotation.y = bAng;
         blade.rotation.z = idx % 2 === 0 ? 0.14 : -0.14;
         rotor.add(blade);
       }
       motorUnit.add(rotor);
       rotorHolders.push(rotor);
-      motorUnits.push(motorUnit);
       propellers.push({ mesh: rotor, dir: m.dir });
       propGroup.add(motorUnit);
     });
+    registerPart(DRONE_PARTS[1], propGroup);
 
-    registerPart(DRONE_PARTS[1], propGroup, []);
-
-    tryLoadGlbCandidates(frameGlbs, (frameModel) => {
-      while (frameGroup.children.length) frameGroup.remove(frameGroup.children[0]);
-      frameModel.rotation.y = Math.PI / 2;
-      attachInteractiveMeshes(frameModel, "frame");
-      frameGroup.add(frameModel);
-
-      const detected = detecterPointsMoteurs(frameGroup);
-      detected.forEach((pt, idx) => {
-        if (pt && motorUnits[idx]) {
-          motorUnits[idx].position.set(pt.x * 0.96, Math.max(0.03, pt.y + 0.01), pt.z * 0.96);
-        }
+    // Moteur exporté couché (arbre vers +X) : redressé, câbles orientés vers le centre
+    load([...models("motor"), "assets/models/motor.glb"], (template) => {
+      motorHolders.forEach((holder, i) => {
+        const m = motorMounts[i];
+        const armHeading = Math.atan2(m.x - m.sx * 0.145, m.z - m.sz * 0.21);
+        const motor = orient(template.clone(true), [0, 0, Math.PI / 2], [0, geo.motorHalf, -geo.motorAxis]);
+        replaceContent(holder, pivot(motor, armHeading), "propulsion");
       });
     });
 
-    tryLoadGlbCandidates(motorGlbs, (motorTemplate) => {
-      motorHolders.forEach((holder) => {
-        while (holder.children.length) holder.remove(holder.children[0]);
-        const clone = motorTemplate.clone(true);
-        clone.position.y = 0.08;
-        attachInteractiveMeshes(clone, "propulsion");
-        holder.add(clone);
+    // Hélice recentrée sur son moyeu, en miroir pour les moteurs contrarotatifs
+    load([...models("propeller"), "assets/models/propeller.glb"], (template) => {
+      rotorHolders.forEach((rotor, i) => {
+        const [hx, hz] = geo.propHub;
+        const blade = pivot(orient(template.clone(true), [0, 0, 0], [-hx, 0, -hz]));
+        blade.scale.x = motorMounts[i].dir === geo.propSpin ? 1 : -1;
+        replaceContent(rotor, blade, "propulsion");
       });
     });
 
-    tryLoadGlbCandidates(propGlbs, (propTemplate) => {
-      rotorHolders.forEach((rotor, idx) => {
-        while (rotor.children.length) rotor.remove(rotor.children[0]);
-        const clone = propTemplate.clone(true);
-        if (idx % 2 === 1) clone.scale.x *= -1;
-        attachInteractiveMeshes(clone, "propulsion");
-        rotor.add(clone);
-      });
-    });
-
-    // 3. Stack Contrôleur de vol F405
+    // 3. Stack Contrôleur de vol F405, entre les deux platines
     const stackGroup = new THREE.Group();
-    stackGroup.position.set(0, 0.09, 0.0);
-    const escBoard = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.02, 0.28), mats.pcbDark);
-    const fcBoard = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.02, 0.26), mats.accentForest);
-    fcBoard.position.y = 0.055;
+    stackGroup.position.set(0, geo.armTop + 0.062, 0);
+    const escBoard = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.02, 0.22), mats.pcbDark);
+    const fcBoard = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.02, 0.2), mats.accentForest);
+    fcBoard.position.y = 0.045;
     stackGroup.add(escBoard, fcBoard);
-    registerPart(DRONE_PARTS[2], stackGroup, ["assets/models/stack_f405.glb"]);
+    registerPart(DRONE_PARTS[2], stackGroup);
+    load(["assets/models/stack_f405.glb"], (model) => {
+      replaceContent(stackGroup, orient(model, [0, 0, 0], [0, 0, -0.011]), "stack");
+    });
 
-    // 4. Raspberry Pi 5 + Active Cooler
+    // 4. Raspberry Pi 5 + Active Cooler, au centre de la platine haute
     const piGroup = new THREE.Group();
-    piGroup.position.set(0, 0.24, 0.02);
-    const piBoard = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.018, 0.54), mats.pcbGreen);
-    const cooler = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.055, 0.36), mats.alu);
+    piGroup.position.set(0, geo.deckTop + 0.068, 0);
+    const piBoard = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.018, 0.56), mats.pcbGreen);
+    const cooler = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.055, 0.36), mats.alu);
     cooler.position.set(0, 0.036, -0.02);
     piGroup.add(piBoard, cooler);
-    registerPart(DRONE_PARTS[3], piGroup, ["assets/models/raspberry_pi_5.glb"]);
+    registerPart(DRONE_PARTS[3], piGroup);
+    // Grand côté dans l'axe du drone, ports USB vers l'arrière
+    load(["assets/models/raspberry_pi_5.glb"], (model) => {
+      replaceContent(piGroup, orient(model, [0, Math.PI / 2, 0]), "pi5");
+    });
 
     // 5. LiDAR 360° Slamtec RPLiDAR C1 + nappe laser rotative
     const lidarGroup = new THREE.Group();
-    lidarGroup.position.set(0, 0.26, 0.44);
-    const lidarBase = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.24), mats.carbon);
+    lidarGroup.position.set(0, geo.deckTop + 0.089, 0.46);
+    const lidarHolder = new THREE.Group();
+    const lidarBase = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.24), mats.carbon);
+    lidarBase.position.y = -0.049;
     const lidarTurret = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.085, 24), mats.accentForest);
-    lidarTurret.position.y = 0.065;
+    lidarTurret.position.y = 0.035;
+    lidarHolder.add(lidarBase, lidarTurret);
 
     const sweepGeom = new THREE.RingGeometry(0.14, 0.95, 24, 1, 0, Math.PI * 0.45);
     sweepGeom.rotateX(-Math.PI / 2);
     lidarBeamMesh = new THREE.Mesh(sweepGeom, mats.lidarSweep);
-    lidarBeamMesh.position.y = 0.075;
+    lidarBeamMesh.position.y = 0.045;
 
-    lidarGroup.add(lidarBase, lidarTurret, lidarBeamMesh);
-    registerPart(DRONE_PARTS[4], lidarGroup, ["assets/models/rplidar_c1.glb"]);
+    lidarGroup.add(lidarHolder);
+    registerPart(DRONE_PARTS[4], lidarGroup);
+    lidarGroup.add(lidarBeamMesh); // ajoutée après : décorative, non cliquable
+    load(["assets/models/rplidar_c1.glb"], (model) => {
+      replaceContent(lidarHolder, model, "lidar");
+    });
 
-    // 6. Caméra Nadir + cône de détection sol
+    // 6. Caméra Nadir sous le nez + cône de détection sol
     const nadirGroup = new THREE.Group();
-    nadirGroup.position.set(0, -0.01, 0.62);
+    nadirGroup.position.set(0, geo.bellyY - 0.037, 0.42);
     const nadirCamHolder = new THREE.Group();
-    const camBoard = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.018, 0.15), mats.pcbDark);
-    const lensBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.055, 18), mats.lens);
-    lensBarrel.position.y = -0.032;
+    const camBoard = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.018, 0.17), mats.pcbDark);
+    const lensBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.03, 18), mats.lens);
+    lensBarrel.position.y = -0.022;
     nadirCamHolder.add(camBoard, lensBarrel);
 
     nadirConeMesh = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.72, 24, 1, true), mats.fovCone);
-    nadirConeMesh.position.y = -0.38;
+    nadirConeMesh.position.y = -0.397; // sommet du cône sur l'objectif
     nadirGroup.add(nadirCamHolder, nadirConeMesh);
-    registerPart(DRONE_PARTS[5], nadirGroup, []);
-
-    tryLoadGlbCandidates(["assets/models/camera_nadir.glb"], (camModel) => {
-      while (nadirCamHolder.children.length) nadirCamHolder.remove(nadirCamHolder.children[0]);
-      attachInteractiveMeshes(camModel, "cam_nadir");
-      nadirCamHolder.add(camModel);
+    registerPart(DRONE_PARTS[5], nadirGroup);
+    load(["assets/models/camera_nadir.glb"], (model) => {
+      replaceContent(nadirCamHolder, model, "cam_nadir");
     });
 
-    // 7. Caméra Arrière ArUco + GPS M10
+    // 7. Caméra Arrière ArUco + GPS M10 sur mât
     const rearGroup = new THREE.Group();
-    rearGroup.position.set(0, 0.18, -0.68);
+    rearGroup.position.set(0, FRAME_Y, -0.8);
 
     const rearCamHolder = new THREE.Group();
-    const rearMount = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.06), mats.carbon);
-    rearMount.rotation.x = 0.42;
+    const rearMount = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.04), mats.carbon);
+    rearMount.rotation.x = -0.42;
     const rearLens = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.042, 0.05, 16), mats.lens);
-    rearLens.rotation.x = Math.PI / 2 + 0.42;
-    rearLens.position.set(0, -0.01, -0.035);
+    rearLens.rotation.x = Math.PI / 2 - 0.42;
+    rearLens.position.set(0, -0.015, -0.035);
     rearCamHolder.add(rearMount, rearLens);
 
+    const mastBase = geo.deckTop - FRAME_Y;
+    const gpsMast = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.28, 10), mats.alu);
+    gpsMast.position.set(0, mastBase + 0.14, 0.07);
     const gpsHolder = new THREE.Group();
-    gpsHolder.position.set(0.16, 0.16, 0.04);
-    const gpsMast = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.14, 10), mats.alu);
-    gpsMast.position.set(0.16, 0.08, 0.04);
-    const gpsPuck = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.03, 0.12), mats.carbon);
-    gpsHolder.add(gpsPuck);
+    gpsHolder.position.set(0, mastBase + 0.31, 0.07);
+    gpsHolder.add(new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.05, 0.14), mats.carbon));
 
     rearGroup.add(rearCamHolder, gpsMast, gpsHolder);
-    registerPart(DRONE_PARTS[6], rearGroup, []);
-
-    tryLoadGlbCandidates(["assets/models/camera_rear.glb", "assets/models/camera_nadir.glb"], (camModel) => {
-      while (rearCamHolder.children.length) rearCamHolder.remove(rearCamHolder.children[0]);
-      const clone = camModel.clone(true);
-      clone.rotation.x = -(Math.PI / 2 + 0.42);
-      attachInteractiveMeshes(clone, "cam_rear");
-      rearCamHolder.add(clone);
+    registerPart(DRONE_PARTS[6], rearGroup);
+    // Objectif vers l'arrière, incliné vers le sol (marqueurs du tracteur)
+    load(["assets/models/camera_nadir.glb"], (model) => {
+      replaceContent(rearCamHolder, orient(model, [Math.PI / 2 - 0.42, 0, 0]), "cam_rear");
     });
-
-    tryLoadGlbCandidates(["assets/models/gps_m10.glb"], (gpsModel) => {
-      while (gpsHolder.children.length) gpsHolder.remove(gpsHolder.children[0]);
-      attachInteractiveMeshes(gpsModel, "cam_rear");
-      gpsHolder.add(gpsModel);
+    // Antenne céramique vers le ciel
+    load(["assets/models/gps_m10.glb"], (model) => {
+      replaceContent(gpsHolder, orient(model, [Math.PI / 2, 0, 0]), "cam_rear");
     });
 
     // 8. Pack Batterie 6S & Liaison LoRa
     const batGroup = new THREE.Group();
-    batGroup.position.set(0, 0.25, -0.44);
+    batGroup.position.set(0, geo.deckTop, -0.5);
 
     const packHolder = new THREE.Group();
-    const cols = cadSize === 10 ? 6 : 3;
-    const rows = 2;
+    packHolder.position.y = 0.062;
+    const cols = 6;
+    const rows = cadSize === 10 ? 2 : 1;
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
-        const cell = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.26, 14), mats.batteryCell);
+        const cell = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.031, 0.2, 14), mats.batteryCell);
         cell.rotation.z = Math.PI / 2;
-        cell.position.set(0, r * 0.078, (c - (cols - 1) / 2) * 0.078);
+        cell.position.set(0, -0.031 + r * 0.062, (c - (cols - 1) / 2) * 0.062);
         packHolder.add(cell);
       }
     }
 
+    // Nœud LoRa fixé sur le flanc gauche, antenne vers le haut
     const loraHolder = new THREE.Group();
-    loraHolder.position.set(-0.22, 0.06, -0.02);
-    const loraBoard = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.025, 0.26), mats.pcbDark);
-    const loraAntenna = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.014, 0.28, 10), mats.carbon);
-    loraAntenna.position.set(0, 0.14, -0.1);
+    loraHolder.position.set(-0.17, FRAME_Y + 0.07 - geo.deckTop, 0.05);
+    const loraBoard = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.12, 0.07), mats.pcbDark);
+    const loraAntenna = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.1, 10), mats.carbon);
+    loraAntenna.position.y = 0.11;
     loraHolder.add(loraBoard, loraAntenna);
 
     batGroup.add(packHolder, loraHolder);
-    registerPart(DRONE_PARTS[7], batGroup, []);
+    registerPart(DRONE_PARTS[7], batGroup);
 
     const batGlbs =
       cadSize === 10
         ? ["assets/models/battery_6s2p.glb", "assets/models/battery_6s1p.glb", "assets/models/battery_lora.glb"]
         : ["assets/models/battery_6s1p.glb", "assets/models/battery_6s2p.glb", "assets/models/battery_lora.glb"];
 
-    tryLoadGlbCandidates(batGlbs, (batModel) => {
-      while (packHolder.children.length) packHolder.remove(packHolder.children[0]);
-      const clone = batModel.clone(true);
-      clone.position.y = 0.09;
-      attachInteractiveMeshes(clone, "battery_lora");
-      packHolder.add(clone);
+    // Recentrage sur le corps du pack (les câbles décalent la boîte englobante)
+    load(batGlbs, (model) => {
+      replaceContent(packHolder, orient(model, [0, 0, 0], [0.083, 0.064, -0.097]), "battery_lora");
     });
-
-    tryLoadGlbCandidates(["assets/models/lora_heltec.glb"], (loraModel) => {
-      while (loraHolder.children.length) loraHolder.remove(loraHolder.children[0]);
-      attachInteractiveMeshes(loraModel, "battery_lora");
-      loraHolder.add(loraModel);
+    load(["assets/models/lora_heltec.glb"], (model) => {
+      replaceContent(loraHolder, orient(model, [0, 0, 0], [0, -0.06, 0.062]), "battery_lora");
     });
 
     applyExplodeState(explodeFactor);
