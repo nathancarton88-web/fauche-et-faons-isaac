@@ -9,37 +9,50 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
 const YOUTUBE_VIDEO_ID = "";
 
-const PRINCIPLE_DEFAULT_IMG = "assets/chap_02_cine.jpg";
-const PRINCIPLE_DEFAULT_ALT = "Vue d'ensemble du drone en vol devant le tracteur dans la simulation";
-
 const HOTSPOT_DETAILS = [
   {
     title: "Repérage visuel à basse altitude",
-    image: "assets/chap_04_nadir.jpg",
-    sensorView: true,
-    alt: "Vue de la caméra verticale détectant un faon caché dans l'herbe haute",
-    body: "À 6,5 mètres au-dessus de l'herbe, la caméra verticale distingue le pelage tacheté des faons entre les tiges. Le programme embarqué analyse environ 8 images par seconde et confirme chaque détection sur plusieurs images consécutives pour éviter les fausses alertes."
+    zoneId: "svg-zone-nadir",
+    html: `<p>À 6,5 mètres au-dessus de l'herbe, la caméra verticale distingue le pelage tacheté des faons entre les tiges. Le programme embarqué analyse environ 8 images par seconde et confirme chaque détection sur 3 images consécutives pour éviter les fausses alertes.</p>`
   },
   {
     title: "Positionnement automatique devant le tracteur",
-    image: "assets/chap_02_rear.jpg",
-    sensorView: true,
-    alt: "Vue de la caméra arrière suivant le repère visuel fixé sur le tracteur",
-    body: "Une seconde caméra orientée vers l'arrière suit un repère visuel (marqueur ArUco) fixé à l'avant du tracteur. Le drone maintient ainsi une distance constante de 9,5 mètres devant la barre de fauche sans avoir besoin d'un GPS centimétrique coûteux."
+    zoneId: "svg-zone-tracking",
+    html: `<p>Une caméra orientée vers l'arrière suit un repère visuel (marqueur ArUco) fixé à l'avant du tracteur. Le drone maintient ainsi une distance constante de 9,5 mètres devant la barre de fauche sans avoir besoin d'un GPS centimétrique coûteux.</p>`
   },
   {
     title: "Détection des arbres et lisières à 360°",
-    image: "assets/chap_03_cine.jpg",
-    sensorView: false,
-    alt: "Contournement des arbres en bordure de parcelle dans la simulation",
-    body: "Un télémètre laser rotatif placé au sommet du drone surveille l'environnement sur 360° autour de l'appareil. Lors des demi-tours en bout de champ, il détecte les branches et les arbres pour contourner les obstacles automatiquement."
+    zoneId: "svg-zone-lidar",
+    html: `<p>Un télémètre laser rotatif placé au sommet du drone surveille l'environnement sur 360° jusqu'à 12 mètres. Lors des demi-tours en bout de champ, il détecte les branches et les arbres pour contourner les obstacles automatiquement.</p>`
   },
   {
-    title: "Arrêt du tracteur et mise à l'abri sans odeur",
-    image: "assets/chap_05_cine.jpg",
-    sensorView: false,
-    alt: "Tracteur arrêté pendant que le drone reste au-dessus du faon pour guider sa mise à l'abri",
-    body: "Dès qu'un faon est confirmé, une liaison radio longue portée (868 MHz) déclenche une alarme sonore et visuelle en cabine pour stopper le tracteur. Le drone reste en vol stationnaire au-dessus de l'animal afin que l'agriculteur le déplace dans une caisse aérée sans laisser d'odeur humaine."
+    title: "Distances d'arrêt à 12 km/h et mise à l'abri",
+    zoneId: "svg-zone-braking",
+    html: `
+      <p>À 12 km/h (3,33 m/s), l'alerte radio déclenche le freinage du tracteur bien avant le drone, puis celui-ci reste en stationnaire pour guider la mise en caisse aérée sans contact humain :</p>
+      <div class="distance-grid">
+        <div class="distance-cell">
+          <span class="distance-label">Détection et alerte radio</span>
+          <strong class="distance-value">1,4 m</strong>
+          <span class="distance-time">~0,43 s (3 images + radio)</span>
+        </div>
+        <div class="distance-cell">
+          <span class="distance-label">Réaction conducteur</span>
+          <strong class="distance-value">3,3 m</strong>
+          <span class="distance-time">~1,0 s</span>
+        </div>
+        <div class="distance-cell">
+          <span class="distance-label">Freinage sur herbe</span>
+          <strong class="distance-value">1,7 m</strong>
+          <span class="distance-time">~0,5 s (arrêt à 6,5 m)</span>
+        </div>
+        <div class="distance-cell is-margin">
+          <span class="distance-label">Marge avant le faon</span>
+          <strong class="distance-value">+3,0 m</strong>
+          <span class="distance-time">Drone à 9,5 m devant</span>
+        </div>
+      </div>
+    `
   }
 ];
 
@@ -47,7 +60,7 @@ const SEQUENCES = [
   {
     title: "Décollage et balayage de départ",
     metrics: "Hauteur 6,5 m · Tracteur à l'arrêt",
-    desc: "Avant que le tracteur n'avance, le drone décolle depuis le toit de la cabine et inspecte les premiers mètres devant la barre de coupe pour éviter tout angle mort au démarrage.",
+    desc: "Avant que le tracteur n'avance, le drone décolle depuis le toit de la cabine et inspecte les premiers mètres devant la barre de coupe.",
     clip: "assets/chap_01.mp4",
     poster: "assets/chap_01_cine.jpg",
     nadirClip: "assets/chap_01_nadir.mp4",
@@ -57,8 +70,8 @@ const SEQUENCES = [
   },
   {
     title: "Suivi automatique du tracteur",
-    metrics: "Hauteur 6,5 m · Avancement 8 km/h · Distance 9,5 m",
-    desc: "Le tracteur avance avec sa barre de fauche de 8 m de large. Le drone maintient un écart constant devant la coupe en suivant le repère visuel fixé à l'avant.",
+    metrics: "Hauteur 6,5 m · Avancement 12 km/h · Distance 9,5 m",
+    desc: "Le tracteur progresse avec sa barre de fauche de 8 m de large pendant que le drone maintient 9,5 m d'avance grâce au repère visuel avant.",
     clip: "assets/chap_02.mp4",
     poster: "assets/chap_02_cine.jpg",
     nadirClip: "assets/chap_02_nadir.mp4",
@@ -69,7 +82,7 @@ const SEQUENCES = [
   {
     title: "Évitement des arbres en bordure",
     metrics: "Télémètre laser 360° · Demi-tour en bout de parcelle",
-    desc: "À l'approche de la lisière boisée, le capteur laser 360° repère les arbres environnants et adapte la trajectoire du drone pendant les manœuvres de demi-tour.",
+    desc: "À l'approche de la lisière boisée, le capteur laser 360° repère les arbres environnants et adapte la trajectoire du drone lors du demi-tour.",
     clip: "assets/chap_03.mp4",
     poster: "assets/chap_03_cine.jpg",
     nadirClip: "assets/chap_03_nadir.mp4",
@@ -79,8 +92,8 @@ const SEQUENCES = [
   },
   {
     title: "Repérage d'un faon et alerte cabine",
-    metrics: "Analyse ~8 images/s · Alerte radio 868 MHz",
-    desc: "La caméra orientée vers le sol détecte un faon tapi dans les herbes hautes. Après confirmation sur plusieurs images, l'alerte radio déclenche l'arrêt du tracteur avant la zone critique.",
+    metrics: "Analyse ~8 images/s · Alerte radio 868 MHz · Arrêt en ~6,5 m",
+    desc: "La caméra orientée vers le sol repère un faon dans l'herbe et envoie une alerte radio instantanée pour stopper le tracteur avant la zone critique.",
     clip: "assets/chap_04.mp4",
     poster: "assets/chap_04_cine.jpg",
     nadirClip: "assets/chap_04_nadir.mp4",
@@ -91,7 +104,7 @@ const SEQUENCES = [
   {
     title: "Mise à l'abri sans contact humain",
     metrics: "Stationnaire balise à 4,6 m · Transport en caisse aérée",
-    desc: "Le drone reste en vol stationnaire au-dessus du faon pour guider l'agriculteur. L'animal est déplacé dans une caisse ventilée jusqu'à la lisière, sans contact manuel.",
+    desc: "Le drone reste en vol stationnaire au-dessus du faon pour guider l'agriculteur qui le déplace dans une caisse ventilée jusqu'à la lisière.",
     clip: "assets/chap_05.mp4",
     poster: "assets/chap_05_cine.jpg",
     nadirClip: "assets/chap_05_nadir.mp4",
@@ -102,7 +115,7 @@ const SEQUENCES = [
   {
     title: "Retour sur le toit pour changer la batterie",
     metrics: "Plateforme toit 72 cm · Relais batterie rapide",
-    desc: "Lorsque le niveau de batterie devient faible, le drone se pose automatiquement sur le toit du tracteur grâce à un repère visuel, permettant un remplacement rapide du pack batterie.",
+    desc: "Sous le seuil critique de batterie, le drone se pose sur le toit du tracteur grâce à un repère visuel pour remplacer le pack batterie.",
     clip: "assets/chap_06.mp4",
     poster: "assets/chap_06_cine.jpg",
     nadirClip: "assets/chap_06_nadir.mp4",
@@ -117,7 +130,7 @@ const BOM_CONFIGS = {
     autonomy: "~20 min",
     price: "634,60 €",
     summaryNote:
-      "Batterie 6S1P (4 200 mAh) · Hors calculateur Raspberry Pi 5 (150 à 200 € selon mémoire 4 Go ou 8 Go, déjà disponible à l'école).",
+      "Batterie 6S1P (4 200 mAh) · Hors Raspberry Pi 5 (150 à 200 €, déjà disponible à l'école).",
     footnote:
       "Cette version d'essai 7 pouces permet de valider l'ensemble des algorithmes en vol tout en restant réutilisable par les étudiants de Polytech Grenoble. Avec le calculateur Raspberry Pi 5 inclus (4 Go ou 8 Go), le coût total s'établit entre 785 € et 835 € TTC.",
     rows: [
@@ -139,7 +152,7 @@ const BOM_CONFIGS = {
     autonomy: "~32 min",
     price: "764,38 €",
     summaryNote:
-      "Batterie haute capacité 6S2P (8 400 mAh) · Hors calculateur Raspberry Pi 5 (150 à 200 € selon mémoire 4 Go ou 8 Go, déjà disponible à l'école).",
+      "Batterie haute capacité 6S2P (8 400 mAh) · Hors Raspberry Pi 5 (150 à 200 €, déjà disponible à l'école).",
     footnote:
       "Cette version 10 pouces Mark4 double la capacité énergétique (pack 6S2P) pour atteindre environ 32 minutes de vol continu et évoluer vers un produit fini sur le terrain. Avec le calculateur Raspberry Pi 5 inclus (4 Go ou 8 Go), le coût total s'établit entre 914 € et 964 € TTC.",
     rows: [
@@ -164,16 +177,14 @@ const DRONE_PARTS = [
   {
     id: "frame",
     name: "Châssis carbone",
-    short: "Structure centrale et bras",
     specs7: "Mark4 7\" · Bras carbone 5 mm",
     specs10: "Mark4 10\" (473 mm) · Bras carbone 6 mm",
-    desc: "Structure centrale en fibre de carbone relie les quatre bras moteurs et protège les cartes électroniques. Son architecture ouverte facilite le démontage et la réutilisation par les étudiants.",
+    desc: "Structure centrale en fibre de carbone reliant les quatre bras moteurs et protégeant les cartes électroniques. Son architecture ouverte facilite le démontage et la réutilisation par les étudiants.",
     explodeOffset: [0, 0, 0]
   },
   {
     id: "propulsion",
     name: "Moteurs et hélices (×4)",
-    short: "Sustentation et stabilité",
     specs7: "4× Moteurs 2806.5 · Hélices 7\"",
     specs10: "4× Moteurs 3115 · Hélices 10\"",
     desc: "Quatre moteurs brushless montés en bout de bras assurent le vol stationnaire et la tenue face au vent latéral au-dessus des prairies. Les hélices tournent en sens opposé deux à deux.",
@@ -182,7 +193,6 @@ const DRONE_PARTS = [
   {
     id: "stack",
     name: "Contrôleur de vol",
-    short: "Stabilisation et pilotage moteurs",
     specs7: "Carte F405 + Variateur 4-en-1 60A",
     specs10: "Carte F405 + Variateur 4-en-1 60A",
     desc: "Double carte électronique placée au centre du châssis : elle maintient l'équilibre du drone en temps réel et exécute les trajectoires envoyées par le calculateur embarqué.",
@@ -191,7 +201,6 @@ const DRONE_PARTS = [
   {
     id: "pi5",
     name: "Calculateur embarqué (Raspberry Pi 5)",
-    short: "Analyse d'image en temps réel",
     specs7: "Processeur 4 cœurs · Dissipateur ventilé · ~8 images/s",
     specs10: "Processeur 4 cœurs · Dissipateur ventilé · ~8 images/s",
     desc: "Mini-ordinateur fixé au-dessus du contrôleur de vol avec un refroidissement actif. Il traite les flux des deux caméras à environ 8 images par seconde pour détecter les faons et lire les repères du tracteur.",
@@ -200,7 +209,6 @@ const DRONE_PARTS = [
   {
     id: "lidar",
     name: "Télémètre laser 360°",
-    short: "Détection des arbres et bordures",
     specs7: "Slamtec RPLiDAR C1 · Portée 12 m",
     specs10: "Slamtec RPLiDAR C1 · Portée 12 m",
     desc: "Placé au sommet pour dégager son champ de vision horizontal sur 360°, ce capteur laser mesure la distance aux arbres environnants afin d'éviter toute collision en bout de parcelle.",
@@ -209,7 +217,6 @@ const DRONE_PARTS = [
   {
     id: "cam_nadir",
     name: "Caméra orientée vers le sol",
-    short: "Repérage des faons dans l'herbe",
     specs7: "Capteur Sony IMX708 · 12 mégapixels",
     specs10: "Capteur Sony IMX708 · 12 mégapixels",
     desc: "Fixée sous l'avant du drone avec visée verticale vers la prairie, elle filme la bande de 8 m devant la faucheuse pour repérer le pelage tacheté des faons.",
@@ -218,7 +225,6 @@ const DRONE_PARTS = [
   {
     id: "cam_rear",
     name: "Caméra arrière et antenne GPS",
-    short: "Suivi du tracteur et positionnement",
     specs7: "Caméra inclinée + Module GPS M10",
     specs10: "Caméra inclinée + Module GPS M10",
     desc: "La caméra arrière verrouille visuellement le repère fixé sur le tracteur pour conserver 9,5 m d'avance, tandis que le module GPS assure le positionnement global et le retour de sécurité.",
@@ -227,7 +233,6 @@ const DRONE_PARTS = [
   {
     id: "battery_lora",
     name: "Batterie et émetteur radio cabine",
-    short: "Énergie et alerte sans fil 868 MHz",
     specs7: "Pack 6S1P (~20 min) + Radio LoRa 868 MHz",
     specs10: "Pack 6S2P (~32 min) + Radio LoRa 868 MHz",
     desc: "Le pack batterie amovible alimente l'ensemble du système et se remplace rapidement sur le toit du tracteur. À ses côtés, l'émetteur radio LoRa transmet l'alerte d'arrêt jusqu'à la cabine.",
@@ -253,24 +258,17 @@ document.addEventListener("DOMContentLoaded", () => {
   initGlobalEscapeAndPanelCoordination();
 });
 
-/* ==========================================================================
-   COHÉRENCE DES PANNEAUX OUVERTS (1 SEUL PANNEAU À LA FOIS + TOUCHE ÉCHAP)
-   ========================================================================== */
 function closeAllDetailPanels(except = "") {
   if (except !== "diagram") {
     const panel = document.getElementById("diagram-detail-panel");
+    const stage = document.querySelector(".diagram-stage");
     if (panel) panel.classList.add("hidden");
+    if (stage) stage.classList.remove("has-selection");
+    document.querySelectorAll(".svg-zone").forEach((z) => z.classList.remove("is-active"));
     document.querySelectorAll(".principle-step-btn").forEach((btn) => {
       btn.classList.remove("active");
       btn.setAttribute("aria-expanded", "false");
     });
-    const frame = document.querySelector(".principle-visual-frame");
-    const img = document.getElementById("principle-visual-img");
-    if (frame) frame.classList.remove("sensor-view");
-    if (img) {
-      img.src = PRINCIPLE_DEFAULT_IMG;
-      img.alt = PRINCIPLE_DEFAULT_ALT;
-    }
   }
 
   if (except !== "3d" && typeof close3DDetailCallback === "function") {
@@ -306,9 +304,6 @@ function initGlobalEscapeAndPanelCoordination() {
   });
 }
 
-/* ==========================================================================
-   MENU MOBILE
-   ========================================================================== */
 function closeMobileNav() {
   const btn = document.getElementById("btn-mobile-menu");
   const panel = document.getElementById("mobile-nav-panel");
@@ -339,16 +334,12 @@ function initMobileNav() {
   });
 }
 
-/* ==========================================================================
-   SCHÉMA INTERACTIF (4 POINTS CLIQUABLES)
-   ========================================================================== */
 function initDiagramHotspots() {
   const buttons = document.querySelectorAll(".principle-step-btn");
   const panel = document.getElementById("diagram-detail-panel");
   const titleEl = document.getElementById("diagram-detail-title");
   const bodyEl = document.getElementById("diagram-detail-body");
-  const frame = document.querySelector(".principle-visual-frame");
-  const img = document.getElementById("principle-visual-img");
+  const stage = document.querySelector(".diagram-stage");
   if (!buttons.length || !panel) return;
 
   buttons.forEach((btn) => {
@@ -369,14 +360,11 @@ function initDiagramHotspots() {
 
       const info = HOTSPOT_DETAILS[idx];
       titleEl.textContent = info.title;
-      bodyEl.textContent = info.body;
-      if (img) {
-        img.src = info.image;
-        img.alt = info.alt;
-      }
-      if (frame) {
-        frame.classList.toggle("sensor-view", Boolean(info.sensorView));
-      }
+      bodyEl.innerHTML = info.html;
+      if (stage) stage.classList.add("has-selection");
+      document.querySelectorAll(".svg-zone").forEach((z) => {
+        z.classList.toggle("is-active", z.id === info.zoneId);
+      });
       panel.classList.remove("hidden");
     });
   });
@@ -386,9 +374,6 @@ function initDiagramHotspots() {
   });
 }
 
-/* ==========================================================================
-   ACCORDÉON ARCHITECTURE (1 SEUL BLOC OUVERT À LA FOIS)
-   ========================================================================== */
 function initArchitectureAccordion() {
   const triggers = document.querySelectorAll(".accordion-trigger");
   triggers.forEach((btn) => {
@@ -415,9 +400,6 @@ function initArchitectureAccordion() {
   });
 }
 
-/* ==========================================================================
-   VIDÉOS DE SIMULATION & FALLBACKS SANS MESSAGE TECHNIQUE
-   ========================================================================== */
 function initHeroMediaFallback() {
   const heroVideo = document.getElementById("hero-video");
   const heroSource = heroVideo ? heroVideo.querySelector("source") : null;
@@ -545,9 +527,6 @@ function updateShowcase() {
   }
 }
 
-/* ==========================================================================
-   MATÉRIEL & BUDGET (TABLEAU REPLIÉ PAR DÉFAUT)
-   ========================================================================== */
 function initBomSwitcher() {
   const tabs = document.querySelectorAll(".bom-tab");
   tabs.forEach((tab) => {
@@ -1149,8 +1128,7 @@ function initDrone3DViewer() {
         cadSize === 10
           ? "Autonomie ~32 min · Batterie 6S2P"
           : "Autonomie ~20 min · Batterie 6S1P";
-      descEl.textContent =
-        "Cliquez sur un élément directement sur le modèle 3D ou dans la liste ci-contre pour afficher sa fonction et ses caractéristiques.";
+      descEl.textContent = "";
       closeDetailBtn?.classList.add("hidden");
       desiredTarget = DEFAULT_TARGET.clone();
       return;
@@ -1188,7 +1166,6 @@ function initDrone3DViewer() {
         <span class="chapter-dot" aria-hidden="true"></span>
         <div class="chapter-meta">
           <strong>${p.name}</strong>
-          <span>${p.short}</span>
         </div>
       </button>`
     ).join("");

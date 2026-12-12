@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=11" />
+  <link rel="stylesheet" href="style.css?v=12" />
   <script type="importmap">
   {
     "imports": {
@@ -79,15 +79,13 @@
     <!-- 1. ACCUEIL -->
     <section class="hero-section">
       <div class="container">
-        <p class="hero-context">Projet étudiant · Polytech Grenoble</p>
-
         <h1 class="hero-title">
           Repérer les faons dans l'herbe avant le passage de la <span>faucheuse.</span>
         </h1>
 
         <div class="hero-subrow">
           <p class="hero-lead">
-            Un drone autonome vole à 9,5 mètres devant le tracteur, détecte les animaux cachés grâce à une caméra orientée vers le sol et prévient immédiatement le conducteur par radio. Le fonctionnement complet a été validé en simulation physique et l'assemblage du prototype est en cours.
+            Un drone autonome vole 9,5 mètres devant le tracteur à 12 km/h, repère les faons cachés grâce à une caméra orientée vers le sol et prévient immédiatement la cabine par radio. Le fonctionnement complet a été validé en simulation physique et l'assemblage du prototype est en cours à Polytech Grenoble.
           </p>
           <div class="hero-buttons">
             <a href="#simulation" class="btn btn-dark">Voir la simulation</a>
@@ -95,7 +93,7 @@
           </div>
         </div>
 
-        <figure class="hero-media-frame">
+        <div class="hero-media-frame">
           <div class="media-wrapper" id="hero-media-wrapper">
             <video
               id="hero-video"
@@ -114,13 +112,10 @@
               class="hidden"
             />
             <div class="media-placeholder hidden" id="hero-placeholder">
-              <p>Aperçu de la simulation : le drone vole 9,5 mètres devant la barre de fauche de 8 mètres.</p>
+              <p>Simulation physique : le drone vole 9,5 mètres devant la barre de fauche de 8 mètres.</p>
             </div>
           </div>
-          <figcaption class="media-caption">
-            Simulation physique complète : barre de fauche de 8 m de large et drone éclaireur à 6,5 m de hauteur.
-          </figcaption>
-        </figure>
+        </div>
 
         <!-- Repères clés -->
         <dl class="metrics-strip">
@@ -129,8 +124,8 @@
             <dd>8,0 m</dd>
           </div>
           <div class="metric-item">
-            <dt>Distance d'anticipation</dt>
-            <dd>9,5 m</dd>
+            <dt>Vitesse d'avancement</dt>
+            <dd>12 km/h</dd>
           </div>
           <div class="metric-item">
             <dt>Autonomie par batterie</dt>
@@ -144,27 +139,92 @@
       </div>
     </section>
 
-    <!-- 2. LE PROBLÈME ET LE PRINCIPE -->
+    <!-- 2. LE PROBLÈME ET LE PRINCIPE (OPTION B : COUPE AU TRAIT FIN + SOUS-MENU DISTANCES) -->
     <section class="section border-top" id="principe">
       <div class="container">
         <div class="section-head">
           <h2>Pourquoi les caméras thermiques ne suffisent pas en journée</h2>
           <p>
-            Au printemps, les faons restent immobiles dans les herbes hautes à l'approche des machines. Lorsque le soleil réchauffe la prairie en journée, leur chaleur se confond avec le sol : notre drone utilise une caméra couleur haute définition à basse altitude pour les repérer à temps.
+            Au printemps, le soleil réchauffe la prairie et masque la chaleur des faons immobiles : notre drone les détecte par caméra couleur à 9,5 mètres devant la faucheuse.
           </p>
         </div>
 
-        <!-- Visuel réel de la simulation + 4 points d'attention cliquables -->
-        <div class="principle-showcase">
-          <div class="principle-visual-frame">
-            <img
-              id="principle-visual-img"
-              src="assets/chap_02_cine.jpg"
-              alt="Vue d'ensemble du drone en vol devant le tracteur dans la simulation"
-            />
+        <div class="diagram-card">
+          <div class="diagram-stage">
+            <svg viewBox="0 0 900 325" class="principle-svg" role="img" aria-label="Coupe latérale du tracteur à 12 km/h précédé par le drone à 9,5 mètres">
+              <!-- Sol -->
+              <line x1="30" y1="248" x2="870" y2="248" stroke="#141413" stroke-width="1.6" />
+              <path d="M55 248 L59 236 M72 248 L69 235 M89 248 L92 237 M540 248 L544 233 M562 248 L559 231 M584 248 L587 233 M606 248 L603 234 M628 248 L631 232" stroke="#1e5631" stroke-opacity="0.6" stroke-width="1.4" stroke-linecap="round" />
+
+              <!-- Tracteur au trait fin -->
+              <rect x="86" y="168" width="128" height="52" rx="6" fill="#ffffff" stroke="#141413" stroke-width="1.8" />
+              <path d="M116 168 L124 128 L178 128 L184 168" fill="#ffffff" stroke="#141413" stroke-width="1.8" stroke-linejoin="round" />
+              <circle cx="118" cy="224" r="22" fill="#ffffff" stroke="#141413" stroke-width="2" />
+              <circle cx="118" cy="224" r="8" fill="none" stroke="#141413" stroke-width="1.4" />
+              <circle cx="186" cy="218" r="28" fill="#ffffff" stroke="#141413" stroke-width="2" />
+              <circle cx="186" cy="218" r="10" fill="none" stroke="#141413" stroke-width="1.4" />
+              <!-- Barre de fauche -->
+              <rect x="218" y="232" width="44" height="14" rx="3" fill="#1e5631" fill-opacity="0.18" stroke="#1e5631" stroke-width="1.8" />
+              <!-- Repère visuel avant -->
+              <rect x="214" y="176" width="14" height="14" rx="2" fill="#ffffff" stroke="#141413" stroke-width="1.8" />
+              <text x="150" y="114" text-anchor="middle" fill="#141413" font-family="Inter, sans-serif" font-size="12" font-weight="600">Tracteur · 12 km/h</text>
+
+              <!-- Zone 4 : Alerte radio + point d'arrêt -->
+              <g id="svg-zone-braking" class="svg-zone">
+                <path d="M200 132 A 18 18 0 0 1 214 146" fill="none" stroke="#1e5631" stroke-width="1.6" />
+                <path d="M206 124 A 26 26 0 0 1 224 144" fill="none" stroke="#1e5631" stroke-width="1.6" />
+                <text x="234" y="132" fill="#57544e" font-family="Inter, sans-serif" font-size="11">Alerte radio 868 MHz</text>
+
+                <line x1="510" y1="210" x2="510" y2="248" stroke="#141413" stroke-width="1.6" stroke-dasharray="4 3" />
+                <text x="510" y="201" text-anchor="middle" fill="#57544e" font-family="Inter, sans-serif" font-size="11" font-weight="600">Arrêt complet (~6,5 m)</text>
+              </g>
+
+              <!-- Drone au trait fin -->
+              <rect x="576" y="64" width="48" height="12" rx="4" fill="#ffffff" stroke="#141413" stroke-width="1.8" />
+              <line x1="560" y1="58" x2="584" y2="58" stroke="#1e5631" stroke-width="2.2" stroke-linecap="round" />
+              <line x1="616" y1="58" x2="640" y2="58" stroke="#1e5631" stroke-width="2.2" stroke-linecap="round" />
+              <circle cx="600" cy="58" r="6" fill="#ffffff" stroke="#1e5631" stroke-width="1.6" />
+              <text x="600" y="42" text-anchor="middle" fill="#141413" font-family="Inter, sans-serif" font-size="12" font-weight="700">Drone · Hauteur 6,5 m</text>
+
+              <!-- Zone 1 : Cône caméra verticale vers le sol + faon -->
+              <g id="svg-zone-nadir" class="svg-zone">
+                <polygon points="600,76 544,248 656,248" fill="#1e5631" fill-opacity="0.10" />
+                <line x1="600" y1="76" x2="544" y2="248" stroke="#1e5631" stroke-width="1.5" stroke-dasharray="4 3" />
+                <line x1="600" y1="76" x2="656" y2="248" stroke="#1e5631" stroke-width="1.5" stroke-dasharray="4 3" />
+                <ellipse cx="606" cy="239" rx="13" ry="7" fill="#1e5631" />
+                <rect x="586" y="222" width="40" height="24" rx="4" fill="none" stroke="#1e5631" stroke-width="1.8" />
+                <text x="606" y="266" text-anchor="middle" fill="#1e5631" font-family="Inter, sans-serif" font-size="11.5" font-weight="700">Faon repéré</text>
+              </g>
+
+              <!-- Zone 2 : Visée caméra arrière vers repère tracteur -->
+              <g id="svg-zone-tracking" class="svg-zone">
+                <line x1="576" y1="70" x2="228" y2="183" stroke="#141413" stroke-opacity="0.45" stroke-width="1.5" stroke-dasharray="5 4" />
+                <text x="365" y="114" fill="#57544e" font-family="Inter, sans-serif" font-size="11">Suivi visuel du repère avant</text>
+              </g>
+
+              <!-- Zone 3 : Faisceau laser 360° vers arbre -->
+              <g id="svg-zone-lidar" class="svg-zone">
+                <line x1="626" y1="68" x2="778" y2="148" stroke="#1e5631" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="4 3" />
+                <text x="708" y="96" fill="#57544e" font-family="Inter, sans-serif" font-size="11">Laser 360° (12 m)</text>
+                <line x1="804" y1="248" x2="804" y2="174" stroke="#141413" stroke-width="2" />
+                <circle cx="804" cy="148" r="30" fill="#ffffff" stroke="#141413" stroke-width="1.6" />
+                <text x="804" y="266" text-anchor="middle" fill="#57544e" font-family="Inter, sans-serif" font-size="11">Lisière</text>
+              </g>
+
+              <!-- Cote hauteur 6,5 m -->
+              <line x1="684" y1="70" x2="684" y2="248" stroke="#141413" stroke-opacity="0.35" stroke-width="1.1" />
+              <text x="692" y="164" fill="#57544e" font-family="Inter, sans-serif" font-size="11">6,5 m</text>
+
+              <!-- Cote distance 9,5 m -->
+              <line x1="262" y1="290" x2="600" y2="290" stroke="#141413" stroke-width="1.3" />
+              <line x1="262" y1="284" x2="262" y2="296" stroke="#141413" stroke-width="1.3" />
+              <line x1="600" y1="284" x2="600" y2="296" stroke="#141413" stroke-width="1.3" />
+              <text x="431" y="308" text-anchor="middle" fill="#141413" font-family="Inter, sans-serif" font-size="12" font-weight="600">Anticipation : 9,5 m (marge d'arrêt ~3,0 m)</text>
+            </svg>
           </div>
 
-          <div class="principle-steps-bar" role="group" aria-label="Points clés du fonctionnement">
+          <!-- Sous-menu des 4 étapes / distances -->
+          <div class="principle-steps-bar" role="group" aria-label="Détails du fonctionnement">
             <button
               type="button"
               class="principle-step-btn"
@@ -206,7 +266,7 @@
               aria-controls="diagram-detail-panel"
             >
               <span class="step-index">4</span>
-              <span class="step-name">Alerte &amp; mise à l'abri</span>
+              <span class="step-name">Distances et freinage (12 km/h)</span>
             </button>
           </div>
 
@@ -216,7 +276,7 @@
               <h3 id="diagram-detail-title"></h3>
               <button type="button" class="close-btn" data-close-panel aria-label="Fermer ce détail">×</button>
             </div>
-            <p id="diagram-detail-body"></p>
+            <div id="diagram-detail-body"></div>
           </div>
         </div>
       </div>
@@ -226,13 +286,12 @@
     <section class="section section-stone" id="simulation">
       <div class="container">
         <div class="section-head">
-          <h2>La mission testée en environnement virtuel</h2>
+          <h2>La mission testée en simulation</h2>
           <p>
-            Avant l'assemblage matériel, chaque étape du vol a été validée dans un simulateur physique reproduisant une prairie avec des herbes hautes, des arbres et un tracteur en mouvement.
+            Chaque étape du vol a été validée dans un simulateur physique reproduisant une prairie avec des herbes hautes et des arbres.
           </p>
         </div>
 
-        <!-- Onglets de caméra -->
         <div class="viewer-toolbar">
           <div class="view-tabs" role="tablist" aria-label="Angle de vue de la simulation">
             <button type="button" class="view-tab active" data-source="clip">Vue extérieure</button>
@@ -264,18 +323,17 @@
                 <span class="spec-pill" id="chap-metrics">Hauteur 6,5 m · Tracteur à l'arrêt</span>
               </div>
               <p id="chap-desc">
-                Avant que le tracteur n'avance, le drone décolle depuis le toit de la cabine et inspecte les premiers mètres devant la barre de coupe pour éviter tout angle mort au démarrage.
+                Avant que le tracteur n'avance, le drone décolle depuis le toit de la cabine et inspecte les premiers mètres devant la barre de coupe.
               </p>
             </div>
           </div>
 
-          <!-- Liste des 6 étapes en langage simple -->
+          <!-- Liste épurée des 6 étapes (sans sous-texte) -->
           <div class="chapter-nav" id="chapter-nav" role="group" aria-label="Étapes de la mission">
             <button type="button" class="chapter-btn active" data-idx="0">
               <span class="chapter-dot" aria-hidden="true"></span>
               <div class="chapter-meta">
                 <strong>Décollage et balayage de départ</strong>
-                <span>Vérification de la zone avant le démarrage</span>
               </div>
             </button>
 
@@ -283,7 +341,6 @@
               <span class="chapter-dot" aria-hidden="true"></span>
               <div class="chapter-meta">
                 <strong>Suivi automatique du tracteur</strong>
-                <span>Maintien à 9,5 m devant la barre de fauche</span>
               </div>
             </button>
 
@@ -291,7 +348,6 @@
               <span class="chapter-dot" aria-hidden="true"></span>
               <div class="chapter-meta">
                 <strong>Évitement des arbres en bordure</strong>
-                <span>Contournement des obstacles lors des demi-tours</span>
               </div>
             </button>
 
@@ -299,7 +355,6 @@
               <span class="chapter-dot" aria-hidden="true"></span>
               <div class="chapter-meta">
                 <strong>Repérage d'un faon et alerte cabine</strong>
-                <span>Signal radio instantané pour arrêter le tracteur</span>
               </div>
             </button>
 
@@ -307,7 +362,6 @@
               <span class="chapter-dot" aria-hidden="true"></span>
               <div class="chapter-meta">
                 <strong>Mise à l'abri sans contact humain</strong>
-                <span>Le drone indique la position précise du faon</span>
               </div>
             </button>
 
@@ -315,7 +369,6 @@
               <span class="chapter-dot" aria-hidden="true"></span>
               <div class="chapter-meta">
                 <strong>Retour sur le toit pour changer la batterie</strong>
-                <span>Atterrissage guidé pour poursuivre le chantier</span>
               </div>
             </button>
           </div>
@@ -329,7 +382,7 @@
         <div class="section-head">
           <h2>Le drone et ses composants</h2>
           <p>
-            Conçu autour d'un châssis ouvert et modulaire, l'appareil peut être assemblé, démonté et réutilisé par les étudiants de Polytech Grenoble. Faites tourner le modèle 3D ou cliquez sur une pièce pour voir son rôle.
+            Conçu autour d'un châssis ouvert et modulaire, l'appareil peut être démonté et réutilisé par les étudiants de Polytech Grenoble.
           </p>
         </div>
 
@@ -353,7 +406,6 @@
               <div class="cad-hover-tooltip hidden" id="cad-hover-tooltip"></div>
               <div class="cad-overlay-top">
                 <span class="cad-badge" id="cad-step-badge">Assemblage complet · 8 composants</span>
-                <span class="cad-hint">Glisser : tourner · Molette : zoomer · Clic : détail</span>
               </div>
             </div>
 
@@ -371,9 +423,7 @@
                   <button type="button" class="close-btn hidden" id="btn-3d-close-detail" aria-label="Fermer le détail du composant">×</button>
                 </div>
               </div>
-              <p id="cad-part-desc">
-                Cliquez sur un élément directement sur le modèle 3D ou dans la liste ci-contre pour afficher sa fonction et ses caractéristiques.
-              </p>
+              <p id="cad-part-desc"></p>
             </div>
           </div>
 
@@ -382,13 +432,13 @@
       </div>
     </section>
 
-    <!-- 5. COMMENT LE SYSTÈME FONCTIONNE (ACCORDÉON FERMÉ PAR DÉFAUT) -->
+    <!-- 5. COMMENT LE SYSTÈME FONCTIONNE -->
     <section class="section section-stone" id="fonctionnement">
       <div class="container">
         <div class="section-head">
           <h2>Comment le système fonctionne</h2>
           <p>
-            Quatre briques matérielles et logicielles travaillent ensemble, de la préparation des données jusqu'à l'alerte en cabine. Ouvrez un volet pour consulter les détails techniques.
+            Quatre briques matérielles et logicielles assurent la détection et l'alerte sans connexion Internet.
           </p>
         </div>
 
@@ -412,7 +462,7 @@
             </button>
             <div class="accordion-panel hidden" id="acc-panel-1" role="region">
               <p>
-                Un mini-ordinateur Raspberry Pi 5 relié à deux caméras (Sony IMX708 12 mégapixels) analyse les images directement sur le drone, sans connexion Internet. Le modèle de détection YOLO26n optimisé tourne à environ 8 images par seconde et confirme chaque détection sur plusieurs images successives pour éviter les fausses alertes.
+                Un mini-ordinateur Raspberry Pi 5 relié à deux caméras (Sony IMX708 12 mégapixels) analyse les images directement sur le drone. Le modèle de détection YOLO26n optimisé tourne à environ 8 images par seconde et confirme chaque détection sur 3 images consécutives pour éviter les fausses alertes.
               </p>
             </div>
           </div>
@@ -436,7 +486,7 @@
             </button>
             <div class="accordion-panel hidden" id="acc-panel-3" role="region">
               <p>
-                Deux petits émetteurs radio longue portée (cartes Heltec LoRa sur la fréquence libre 868 MHz) relient le drone à la cabine du tracteur, même en zone blanche sans réseau mobile. Dès qu'un faon est confirmé, un écran et un avertisseur sonore de 95 dB alertent immédiatement le conducteur.
+                Deux émetteurs radio longue portée (cartes Heltec LoRa sur la fréquence libre 868 MHz) relient le drone à la cabine du tracteur, même en zone blanche sans réseau mobile. Dès qu'un faon est confirmé, un écran et un avertisseur sonore de 95 dB alertent immédiatement le conducteur.
               </p>
             </div>
           </div>
@@ -444,13 +494,13 @@
       </div>
     </section>
 
-    <!-- 6. MATÉRIEL ET BUDGET (TABLEAU REPLIÉ PAR DÉFAUT) -->
+    <!-- 6. MATÉRIEL ET BUDGET -->
     <section class="section" id="budget">
       <div class="container">
         <div class="section-head">
           <h2>Matériel et budget</h2>
           <p>
-            Les deux configurations utilisent des composants standards réutilisables pour d'autres projets étudiants à Polytech Grenoble. La version d'essai 7" permet de valider le vol à moindre coût, tandis que la version 10" offre la portance et l'autonomie nécessaires pour un usage réel sur le terrain.
+            Deux configurations modulaires réutilisables à Polytech Grenoble : une base d'essai 7 pouces et une version complète 10 pouces.
           </p>
         </div>
 
@@ -478,7 +528,7 @@
           </div>
 
           <p class="budget-note" id="bom-summary-note">
-            Batterie 6S1P (4 200 mAh) · Hors calculateur Raspberry Pi 5 (150 à 200 € selon mémoire 4 Go ou 8 Go, déjà disponible à l'école).
+            Batterie 6S1P (4 200 mAh) · Hors Raspberry Pi 5 (150 à 200 €, déjà disponible à l'école).
           </p>
 
           <button
@@ -518,7 +568,7 @@
         <div class="section-head">
           <h2>L'équipe</h2>
           <p>
-            Trois étudiants en 4<sup>e</sup> année d'école d'ingénieurs à Polytech Grenoble (filière Informatique et Électronique des Systèmes Embarqués).
+            Trois étudiants en 4<sup>e</sup> année à Polytech Grenoble (filière Informatique et Électronique des Systèmes Embarqués).
           </p>
         </div>
 
@@ -529,7 +579,7 @@
               <span class="team-role">Chef de projet · Architecture du drone et électronique</span>
             </div>
             <p>
-              Coordination de l'équipe, dimensionnement des moteurs et des batteries, intégration du contrôleur de vol, du télémètre laser 360° et conception des supports imprimés en 3D.
+              Coordination du projet, dimensionnement propulsion et batteries, intégration du contrôleur de vol, du télémètre laser 360° et conception des supports imprimés 3D.
             </p>
           </article>
 
@@ -571,6 +621,6 @@
     </div>
   </footer>
 
-  <script type="module" src="app.js?v=11"></script>
+  <script type="module" src="app.js?v=12"></script>
 </body>
 </html>
