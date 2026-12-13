@@ -367,9 +367,9 @@ def tracer(resume, lignes, exig, chemin, note=""):
         etiquette(ax1, rmin * 100, f"minimum si les ratés sont dus au hasard ({ex.pc(rmin, 0)})", encre2)
     ax1.axhline(ex.OBJECTIFS["faons_signales_a_temps"] * 100, color=encre, linewidth=1, linestyle=(0, (1, 2)))
     etiquette(ax1, ex.OBJECTIFS["faons_signales_a_temps"] * 100,
-              f"minimum pour un faon caché ({ex.pc(ex.OBJECTIFS['faons_signales_a_temps'], 0)})", encre, dessous=True)
+              f"minimum pour un faon caché ({ex.pc(ex.OBJECTIFS['faons_signales_a_temps'], 0)})", encre, gauche=True)
     bas = min([m["rappel_mission_bas"] * 100 for m in resume] + [(rmin or 1) * 100]) - 3
-    ax1.set_ylim(max(0, bas), 101)
+    ax1.set_ylim(max(0, bas), 101.5)
     ax1.set_title(f"Faons avec un cadre posé dessus, au seuil {ex.nb(CONFIANCE, 2)} (%)", loc="left",
                   fontsize=11, color=encre)
 
@@ -383,15 +383,24 @@ def tracer(resume, lignes, exig, chemin, note=""):
     ax2.axhline(qf * 100, color=encre2, linewidth=1, linestyle=(0, (4, 3)))
     etiquette(ax2, qf * 100, f"maximum si les erreurs sont dues au hasard ({ex.pc(qf, 1)})", encre2)
     ax2.axhline(qd * 100, color=encre, linewidth=1, linestyle=(0, (1, 2)))
-    etiquette(ax2, qd * 100, f"maximum pour un objet trompeur ({ex.pc(qd, 2)})", encre, gauche=True)
-    ax2.set_ylim(0, max([m["q_haut"] * 100 for m in resume] + [qf * 100 * 4]) * 1.15)
+    haut2 = max([m["q_haut"] * 100 for m in resume] + [qf * 100 * 4]) * 1.15
+    ax2.set_ylim(0, haut2)
+    # la ligne est collée à zéro : son nom est posé au-dessus des résultats, relié par un trait vertical
+    plus_haut = max(m["q_haut"] * 100 for m in resume)
+    y_texte = max(plus_haut + (haut2 - plus_haut) * 0.35, qf * 100 * 1.8)
+    ax2.annotate(f"maximum pour un objet trompeur ({ex.pc(qd, 2)})", xy=(0.03, qd * 100),
+                 xycoords=("axes fraction", "data"), xytext=(0.03, y_texte),
+                 textcoords=("axes fraction", "data"), ha="left", va="bottom", fontsize=8, color=encre,
+                 arrowprops=dict(arrowstyle="-", color=encre, linewidth=0.8, shrinkA=0, shrinkB=0,
+                                 relpos=(0, 0)),
+                 bbox=dict(boxstyle="square,pad=0.15", facecolor="white", edgecolor="none"), zorder=3.5)
     ax2.set_title("Images sans faon avec une fausse détection (%)", loc="left", fontsize=11, color=encre)
 
     n_val = int(resume[-1]["faons"]) if resume else 0
     fig.text(0.01, 0.01, f"Bande claire : intervalle de confiance à 95 % ({n_val} faons de validation). "
-             f"Règle du Raspberry Pi : 3 images d'affilée. Objectifs : exigences_detection.py. {note}",
-             fontsize=8, color=encre2)
-    fig.tight_layout(rect=(0, 0.04, 1, 1))
+             f"Règle du Raspberry Pi : 3 images d'affilée. Objectifs : exigences_detection.py.\n{note}",
+             fontsize=8, color=encre2, linespacing=1.5)
+    fig.tight_layout(rect=(0, 0.08, 1, 1))
     fig.savefig(chemin, facecolor="white")
     plt.close(fig)
 
