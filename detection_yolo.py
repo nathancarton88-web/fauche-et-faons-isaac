@@ -62,7 +62,9 @@ class DetecteurYolo:
                                          headers={"Content-Type": "image/jpeg"})
             with urllib.request.urlopen(req, timeout=5.0) as r:
                 return [(d["boite"], d["conf"]) for d in json.loads(r.read())["detections"]]
-        res = self.modele.predict(bgr, imgsz=640, conf=self.conf, verbose=False)[0]
+        # rect=False : image complétée en carré 640x640 comme le modèle NCNN, même avec le .pt
+        # (sur l'image brute 640x480, le .pt dessine des cadres 19 % trop grands : diagnostic_detection.py)
+        res = self.modele.predict(bgr, imgsz=640, conf=self.conf, verbose=False, rect=False)[0]
         return [(b.xyxy[0].tolist(), float(b.conf[0])) for b in res.boxes]
 
     def analyser(self, bgr: np.ndarray, t: float):

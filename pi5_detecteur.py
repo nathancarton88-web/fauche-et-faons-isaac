@@ -45,7 +45,8 @@ class Detecteur:
 
     def __call__(self, bgr):
         t0 = time.perf_counter()
-        res = self.modele.predict(bgr, imgsz=640, conf=self.conf, verbose=False)[0]
+        # rect=False : image complétée en carré 640x640, comme le modèle NCNN (utile si on charge un .pt)
+        res = self.modele.predict(bgr, imgsz=640, conf=self.conf, verbose=False, rect=False)[0]
         ms = 1000.0 * (time.perf_counter() - t0)
         return [{"boite": b.xyxy[0].tolist(), "conf": float(b.conf[0])} for b in res.boxes], ms
 

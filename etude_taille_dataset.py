@@ -7,6 +7,7 @@ confiance réellement utilisé en mission (0,45), puis comparé aux exigences de
 
     .\\venv_yolo\\Scripts\\python.exe etude_taille_dataset.py
     .\\venv_yolo\\Scripts\\python.exe etude_taille_dataset.py --tailles 500 1000 3000 --graines 0 1
+    .\\venv_yolo\\Scripts\\python.exe etude_taille_dataset.py --reevaluer   (remesure sans réentraîner)
 
 Ferme Isaac Sim avant. Compter 3 à 4 h sur la RTX 3080 pour les 5 tailles. Le script peut être
 arrêté (Ctrl+C) et relancé : il reprend aux modèles qui manquent.
@@ -17,12 +18,21 @@ Résultats dans entrainements/etude_dataset/ :
   courbes.png    rappel et fausses détections selon le nombre d'images
   resume.txt     le bilan affiché à la fin
 
+Préparation des images (--preparation) : par défaut « pi », l'image est complétée en carré 640x640 comme
+le fait le modèle NCNN sur le Raspberry Pi. Sur l'image brute 640x480 (« brute »), un fichier .pt dessine
+des cadres trop grands : diagnostic_detection.py le montre.
+
+Deux rappels sont donnés : « rappel_seuil » (cadre bien placé, recouvrement >= 50 %) et « rappel_mission »
+(au moins un cadre posé sur le faon, recouvrement >= 10 %). C'est le second qui déclenche l'alerte en
+mission ; c'est lui qui est comparé aux exigences.
+
 Les petits jeux voient chaque image plus souvent : le nombre d'époques est augmenté pour garder
 à peu près le même nombre d'étapes d'entraînement que la référence (80 époques sur tout le jeu),
 avec au plus --epoques-max époques et l'arrêt anticipé habituel (patience 25).
 """
 import argparse
 import csv
+import json
 import math
 import os
 import random
@@ -39,14 +49,21 @@ EXTENSIONS = (".jpg", ".jpeg", ".png")
 CLASSES_TAILLE = (("petits", 0, 36), ("moyens", 36, 50), ("grands", 50, 10_000))
 SEUIL_BAS = 0.05                          # prédictions gardées pour balayer les seuils
 SEUILS = (0.25, 0.35, 0.45, 0.55, 0.65)   # seuils de confiance comparés dans seuils.csv
-ENTIERS = {"taille", "graine", "epoques_prevues", "epoques_faites", "faons", "faons_trouves",
+ENTIERS = {"taille", "graine", "epoques_prevues", "epoques_faites", "faons", "faons_trouves", "faons_vus",
            "images_sans_faon", "images_sans_faon_avec_erreur"}
+PREPARATIONS = {
+    "pi": "image complétée en carré 640x640, comme le modèle NCNN du Raspberry Pi",
+    "brute": "image brute 640x480, comme predict() avec un fichier .pt",
+    "validation": "image bordée de 16 px de gris, comme la validation Ultralytics",
+}
 COLONNES_SEUILS = ["taille", "graine", "seuil", "faons", "faons_trouves", "rappel_seuil", "rappel_bas",
+                   "faons_vus", "rappel_mission", "rappel_mission_bas",
                    "images_sans_faon", "images_sans_faon_avec_erreur", "q", "q_haut", "fausses_par_image"]
 COLONNES = [
     "taille", "graine", "epoques_prevues", "epoques_faites", "duree_min",
     "map50", "map50_95", "precision", "rappel",
     "faons", "faons_trouves", "rappel_seuil", "rappel_bas", "rappel_haut",
+    "faons_vus", "rappel_mission", "rappel_mission_bas", "rappel_mission_haut",
     "rappel_petits", "rappel_moyens", "rappel_grands",
     "images_sans_faon", "images_sans_faon_avec_erreur", "q", "q_bas", "q_haut", "fausses_par_image",
     "p_signale_pi", "p_signale_simulation", "alarmes_h_favorable", "alarmes_h_defavorable",
@@ -108,6 +125,16 @@ def ecrire_yaml(nom, images_train, dossier_val):
     return yaml
 
 
+def yaml_validation(dossier_val):
+    """Fichier de données qui ne sert qu'à la validation (même dossier pour train et val)."""
+    dossier = os.path.join(SORTIE, "listes")
+    os.makedirs(dossier, exist_ok=True)
+    yaml = os.path.join(dossier, "validation.yaml")
+    with open(yaml, "w", encoding="utf-8") as f:
+        f.write(f"train: {os.path.abspath(dossier_val)}\nval: {os.path.abspath(dossier_val)}\nnames:\n  0: faon\n")
+    return yaml
+
+
 # ---------------------------------------------------------------------------------------------
 # Entraînement et évaluation
 # ---------------------------------------------------------------------------------------------
@@ -137,45 +164,65 @@ def iou(a, b):
     return inter / union if union > 0 else 0.0
 
 
+def predire(modele, chemins, a, conf):
+    """Pour chaque image : (chemin, (hauteur, largeur), cadres xyxy, confiances), dans les coordonnées
+    de l'image d'origine, avec la préparation choisie (--preparation)."""
+    if a.preparation == "validation":
+        import cv2
+        for chemin in chemins:
+            img = cv2.imread(chemin)
+            bord = cv2.copyMakeBorder(img, 16, 16, 16, 16, cv2.BORDER_CONSTANT, value=(114, 114, 114))
+            res = modele.predict(bord, imgsz=a.imgsz + 32, conf=conf, device=a.device, verbose=False)[0]
+            cadres = [[x1 - 16, y1 - 16, x2 - 16, y2 - 16] for x1, y1, x2, y2 in res.boxes.xyxy.tolist()]
+            yield chemin, img.shape[:2], cadres, res.boxes.conf.tolist()
+        return
+    for k in range(0, len(chemins), 32):
+        lot = chemins[k:k + 32]
+        resultats = modele.predict(lot, imgsz=a.imgsz, conf=conf, device=a.device, verbose=False,
+                                   rect=a.preparation == "brute")
+        for chemin, res in zip(lot, resultats):
+            yield chemin, res.orig_shape, res.boxes.xyxy.tolist(), res.boxes.conf.tolist()
+
+
 def apparier(images_val, modele, a):
     """Prédit une seule fois avec un seuil très bas, puis apparie chaque prédiction à un faon annoté
     (de la plus confiante à la moins confiante, recouvrement >= a.iou). Ce classement ne dépend
     pas du seuil : un seuil plus haut retire seulement les prédictions de queue.
 
     Renvoie une liste par image : (confiances des faons annotés trouvés ou None, classes de taille,
-    confiances des fausses détections)."""
+    confiances des fausses détections, meilleure confiance d'un cadre posé sur chaque faon ou None)."""
     images = []
-    for k in range(0, len(images_val), 32):
-        lot = images_val[k:k + 32]
-        for chemin, res in zip(lot, modele.predict(lot, imgsz=a.imgsz, conf=SEUIL_BAS, device=a.device, verbose=False)):
-            h, l = res.orig_shape
-            verites = [((cx - w / 2) * l, (cy - hh / 2) * h, (cx + w / 2) * l, (cy + hh / 2) * h)
-                       for cx, cy, w, hh in lire_labels(chemin)]
-            trouve = [None] * len(verites)
-            fausses = []
-            for boite, conf in sorted(zip(res.boxes.xyxy.tolist(), res.boxes.conf.tolist()), key=lambda p: -p[1]):
-                meilleur, idx = 0.0, None
-                for j, v in enumerate(verites):
-                    if trouve[j] is None:
-                        r = iou(boite, v)
-                        if r > meilleur:
-                            meilleur, idx = r, j
-                if idx is not None and meilleur >= a.iou:
-                    trouve[idx] = conf
-                else:
-                    fausses.append(conf)
-            tailles = []
-            for v in verites:
-                cote = max(v[2] - v[0], v[3] - v[1])
-                tailles.append(next(nom for nom, mini, maxi in CLASSES_TAILLE if mini <= cote < maxi))
-            images.append((trouve, tailles, fausses))
+    for chemin, (h, l), cadres, confs in predire(modele, images_val, a, SEUIL_BAS):
+        verites = [((cx - w / 2) * l, (cy - hh / 2) * h, (cx + w / 2) * l, (cy + hh / 2) * h)
+                   for cx, cy, w, hh in lire_labels(chemin)]
+        trouve = [None] * len(verites)
+        vus = [None] * len(verites)
+        fausses = []
+        for boite, conf in sorted(zip(cadres, confs), key=lambda p: -p[1]):
+            meilleur, idx = 0.0, None
+            for j, v in enumerate(verites):
+                r = iou(boite, v)
+                if r >= 0.1 and vus[j] is None:
+                    vus[j] = conf          # premier cadre (le plus confiant) posé sur ce faon
+                if trouve[j] is None and r > meilleur:
+                    meilleur, idx = r, j
+            if idx is not None and meilleur >= a.iou:
+                trouve[idx] = conf
+            else:
+                fausses.append(conf)
+        tailles = []
+        for v in verites:
+            cote = max(v[2] - v[0], v[3] - v[1])
+            tailles.append(next(nom for nom, mini, maxi in CLASSES_TAILLE if mini <= cote < maxi))
+        images.append((trouve, tailles, fausses, vus))
     return images
 
 
 def scores_au_seuil(images, seuil):
-    faons = trouves = sans = sans_erreur = fausses = 0
+    faons = trouves = vus = sans = sans_erreur = fausses = 0
     par_taille = {nom: [0, 0] for nom, _, _ in CLASSES_TAILLE}
-    for trouve, tailles, fp in images:
+    for trouve, tailles, fp, vu in images:
+        vus += sum(c is not None and c >= seuil for c in vu)
         for conf, cl in zip(trouve, tailles):
             ok = conf is not None and conf >= seuil
             faons += 1
@@ -193,6 +240,9 @@ def scores_au_seuil(images, seuil):
          "q": sans_erreur / sans if sans else float("nan"),
          "fausses_par_image": fausses / len(images) if images else float("nan")}
     r["rappel_bas"], r["rappel_haut"] = ex.wilson(trouves, faons)
+    r["faons_vus"] = vus
+    r["rappel_mission"] = vus / faons if faons else float("nan")
+    r["rappel_mission_bas"], r["rappel_mission_haut"] = ex.wilson(vus, faons)
     r["q_bas"], r["q_haut"] = ex.wilson(sans_erreur, sans)
     for nom, (total, ok) in par_taille.items():
         r[f"rappel_{nom}"] = ok / total if total else float("nan")
@@ -200,7 +250,8 @@ def scores_au_seuil(images, seuil):
 
 
 def evaluer(poids, yaml, images_val, a):
-    """Scores Ultralytics habituels + scores au seuil de la mission et à d'autres seuils."""
+    """Scores Ultralytics habituels + scores au seuil de la mission et à d'autres seuils.
+    yaml : fichier de données dont le « val » pointe sur les images de validation."""
     from ultralytics import YOLO
 
     modele = YOLO(poids)
@@ -216,7 +267,7 @@ def evaluer(poids, yaml, images_val, a):
 def consequences(r, geo):
     """Ce que les scores par image donnent sur une mission (voir exigences_detection.py)."""
     for cle, regle in ex.REGLES.items():
-        r[f"p_signale_{cle}"] = ex.p_signale(r["rappel_bas"], geo["images"], regle["n"], regle["trou_max"])
+        r[f"p_signale_{cle}"] = ex.p_signale(r["rappel_mission_bas"], geo["images"], regle["n"], regle["trou_max"])
     r["alarmes_h_favorable"], r["alarmes_h_defavorable"] = ex.fausses_alarmes_par_heure(
         r["q_haut"], ex.REGLES["pi"]["n"], geo)
     return r
@@ -244,8 +295,9 @@ def ecrire_csv(chemin, lignes, colonnes=COLONNES):
         w = csv.writer(f, delimiter=";")
         w.writerow(colonnes)
         for ligne in sorted(lignes, key=lambda l: (l["taille"], l["graine"], l.get("seuil", 0))):
-            w.writerow([ligne[c] if c in ENTIERS and not (isinstance(ligne[c], float) and math.isnan(ligne[c]))
-                        else f"{ligne[c]:.5f}".replace(".", ",") for c in colonnes])
+            valeurs = [ligne.get(c, float("nan")) for c in colonnes]
+            w.writerow([v if c in ENTIERS and not (isinstance(v, float) and math.isnan(v))
+                        else f"{v:.5f}".replace(".", ",") for c, v in zip(colonnes, valeurs)])
 
 
 def moyennes(lignes):
@@ -257,18 +309,21 @@ def moyennes(lignes):
         groupe = par_taille[n]
         m = {"taille": n, "modeles": len(groupe)}
         for c in COLONNES[2:]:
-            vals = [g[c] for g in groupe if not math.isnan(g[c])]
+            vals = [g.get(c, float("nan")) for g in groupe]
+            vals = [v for v in vals if not math.isnan(v)]
             m[c] = sum(vals) / len(vals) if vals else float("nan")
         # pour les intervalles, on cumule les comptes de toutes les graines
         m["rappel_bas"], m["rappel_haut"] = ex.wilson(sum(g["faons_trouves"] for g in groupe),
                                                        sum(g["faons"] for g in groupe))
+        m["rappel_mission_bas"], m["rappel_mission_haut"] = ex.wilson(sum(g["faons_vus"] for g in groupe),
+                                                                       sum(g["faons"] for g in groupe))
         m["q_bas"], m["q_haut"] = ex.wilson(sum(g["images_sans_faon_avec_erreur"] for g in groupe),
                                              sum(g["images_sans_faon"] for g in groupe))
         resume.append(m)
     return resume
 
 
-def tracer(resume, lignes, exig, chemin):
+def tracer(resume, lignes, exig, chemin, note=""):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -298,13 +353,13 @@ def tracer(resume, lignes, exig, chemin):
         ax.tick_params(colors=encre2, labelsize=9)
         ax.set_xlabel("Images d'entraînement", color=encre2, fontsize=9)
 
-    # Rappel au seuil de la mission
-    ax1.fill_between(tailles, [m["rappel_bas"] * 100 for m in resume], [m["rappel_haut"] * 100 for m in resume],
-                     color=bande, linewidth=0)
+    # Faons avec au moins un cadre posé dessus, au seuil de la mission
+    ax1.fill_between(tailles, [m["rappel_mission_bas"] * 100 for m in resume],
+                     [m["rappel_mission_haut"] * 100 for m in resume], color=bande, linewidth=0)
     if len({l["graine"] for l in lignes}) > 1:
-        ax1.scatter([l["taille"] for l in lignes], [l["rappel_seuil"] * 100 for l in lignes], s=10, color=serie,
-                    alpha=0.45, linewidths=0, zorder=3)
-    ax1.plot(tailles, [m["rappel_seuil"] * 100 for m in resume], color=serie, linewidth=2, marker="o",
+        ax1.scatter([l["taille"] for l in lignes], [l.get("rappel_mission", float("nan")) * 100 for l in lignes],
+                    s=10, color=serie, alpha=0.45, linewidths=0, zorder=3)
+    ax1.plot(tailles, [m["rappel_mission"] * 100 for m in resume], color=serie, linewidth=2, marker="o",
              markersize=6, markeredgecolor="white", markeredgewidth=1.5, zorder=4)
     rmin = exig["regles"]["pi"]["rappel_min"]
     if rmin:
@@ -313,9 +368,10 @@ def tracer(resume, lignes, exig, chemin):
     ax1.axhline(ex.OBJECTIFS["faons_signales_a_temps"] * 100, color=encre, linewidth=1, linestyle=(0, (1, 2)))
     etiquette(ax1, ex.OBJECTIFS["faons_signales_a_temps"] * 100,
               f"minimum pour un faon caché ({ex.pc(ex.OBJECTIFS['faons_signales_a_temps'], 0)})", encre, dessous=True)
-    bas = min([m["rappel_bas"] * 100 for m in resume] + [(rmin or 1) * 100]) - 3
+    bas = min([m["rappel_mission_bas"] * 100 for m in resume] + [(rmin or 1) * 100]) - 3
     ax1.set_ylim(max(0, bas), 101)
-    ax1.set_title("Faons trouvés par image, au seuil 0,45 (%)", loc="left", fontsize=11, color=encre)
+    ax1.set_title(f"Faons avec un cadre posé dessus, au seuil {ex.nb(CONFIANCE, 2)} (%)", loc="left",
+                  fontsize=11, color=encre)
 
     # Images sans faon avec au moins une fausse détection
     ax2.fill_between(tailles, [m["q_bas"] * 100 for m in resume], [m["q_haut"] * 100 for m in resume],
@@ -333,7 +389,7 @@ def tracer(resume, lignes, exig, chemin):
 
     n_val = int(resume[-1]["faons"]) if resume else 0
     fig.text(0.01, 0.01, f"Bande claire : intervalle de confiance à 95 % ({n_val} faons de validation). "
-             "Règle du Raspberry Pi : 3 images d'affilée. Objectifs : exigences_detection.py.",
+             f"Règle du Raspberry Pi : 3 images d'affilée. Objectifs : exigences_detection.py. {note}",
              fontsize=8, color=encre2)
     fig.tight_layout(rect=(0, 0.04, 1, 1))
     fig.savefig(chemin, facecolor="white")
@@ -344,7 +400,7 @@ def palier(resume):
     """Plus petite taille à partir de laquelle les tailles suivantes gagnent moins d'un point."""
     for i, m in enumerate(resume):
         suite = resume[i:]
-        if (max(x["rappel_seuil"] for x in suite) - m["rappel_seuil"] < 0.01
+        if (max(x["rappel_mission"] for x in suite) - m["rappel_mission"] < 0.01
                 and max(x["map50"] for x in suite) - m["map50"] < 0.01):
             return m
     return resume[-1]
@@ -355,7 +411,7 @@ def seuil_conseille(lignes_seuils, n, rmin):
     choix = None
     for s in sorted({l["seuil"] for l in lignes_seuils if l["taille"] == n}):
         groupe = [l for l in lignes_seuils if l["taille"] == n and l["seuil"] == s]
-        bas, _ = ex.wilson(sum(l["faons_trouves"] for l in groupe), sum(l["faons"] for l in groupe))
+        bas, _ = ex.wilson(sum(l.get("faons_vus", l["faons_trouves"]) for l in groupe), sum(l["faons"] for l in groupe))
         sans = sum(l["images_sans_faon"] for l in groupe)
         q = sum(l["images_sans_faon_avec_erreur"] for l in groupe) / sans if sans else float("nan")
         if rmin is not None and bas >= rmin:
@@ -363,17 +419,20 @@ def seuil_conseille(lignes_seuils, n, rmin):
     return choix
 
 
-def bilan(resume, exig, geo, lignes_seuils):
+def bilan(resume, exig, geo, lignes_seuils, preparation):
     obj = ex.OBJECTIFS["faons_signales_a_temps"]
     rmin = exig["regles"]["pi"]["rappel_min"]
     qf = exig["regles"]["pi"]["q_max_favorable"]
     qd = exig["regles"]["pi"]["q_max_defavorable"]
-    t = ["RÉSULTATS PAR TAILLE (seuil de confiance %s, mêmes images de validation)" % ex.nb(CONFIANCE, 2), ""]
-    t.append(f"{'images':>7} {'modèles':>7} {'mAP50':>6} {'rappel':>16} {'petits':>7} {'erreurs/img sans faon':>22}")
+    t = ["RÉSULTATS PAR TAILLE (seuil de confiance %s, mêmes images de validation)" % ex.nb(CONFIANCE, 2),
+         f"Préparation des images : {PREPARATIONS[preparation]}",
+         "Cadre juste : recouvrement >= 50 %. En mission : au moins un cadre posé sur le faon (>= 10 %).", ""]
+    t.append(f"{'images':>7} {'modèles':>7} {'mAP50':>6} {'cadre juste':>12} {'en mission':>19} "
+             f"{'erreurs/img sans faon':>22}")
     for m in resume:
-        t.append(f"{m['taille']:>7} {m['modeles']:>7} {ex.nb(m['map50'], 3):>6} "
-                 f"{ex.pc(m['rappel_seuil']):>7} [{ex.pc(m['rappel_bas'], 0)}-{ex.pc(m['rappel_haut'], 0)}]"
-                 f" {ex.pc(m['rappel_petits'], 0):>7} {ex.pc(m['q']):>9} [{ex.pc(m['q_bas'], 1)}-{ex.pc(m['q_haut'], 1)}]")
+        t.append(f"{m['taille']:>7} {m['modeles']:>7} {ex.nb(m['map50'], 3):>6} {ex.pc(m['rappel_seuil']):>12} "
+                 f"{ex.pc(m['rappel_mission']):>7} [{ex.pc(m['rappel_mission_bas'], 0)}-"
+                 f"{ex.pc(m['rappel_mission_haut'], 0)}] {ex.pc(m['q']):>9} [{ex.pc(m['q_bas'], 1)}-{ex.pc(m['q_haut'], 1)}]")
     t += ["", "LECTURE"]
     pal = palier(resume)
     if pal is resume[-1] and len(resume) > 1:
@@ -381,10 +440,10 @@ def bilan(resume, exig, geo, lignes_seuils):
                  "plus d'images aideraient probablement.")
     else:
         t.append(f"  À partir de {pal['taille']} images, en ajouter fait gagner moins d'un point "
-                 "(rappel au seuil et mAP50).")
+                 "(rappel en mission et mAP50).")
     for m in resume:
-        ok_hasard = rmin is not None and m["rappel_bas"] >= rmin
-        ok_cache = m["rappel_bas"] >= obj
+        ok_hasard = rmin is not None and m["rappel_mission_bas"] >= rmin
+        ok_cache = m["rappel_mission_bas"] >= obj
         if ok_cache:
             m["verdict_rappel"] = "atteint même pour des faons cachés"
         elif ok_hasard:
@@ -439,6 +498,10 @@ def main():
     p.add_argument("--reference", help="réutilise ce modèle (ex. modeles/faon_yolo26n.pt) pour « toutes les images »,"
                                        " s'il a été entraîné sur ce même jeu")
     p.add_argument("--refaire", action="store_true", help="réentraîne même les tailles déjà faites")
+    p.add_argument("--reevaluer", action="store_true",
+                   help="remesure tous les modèles déjà entraînés, sans les réentraîner")
+    p.add_argument("--preparation", choices=sorted(PREPARATIONS), default="pi",
+                   help="façon de préparer l'image avant le modèle (défaut : comme le Pi)")
     a = p.parse_args()
 
     dossier_train = os.path.join(a.data, "images", "train")
@@ -458,34 +521,71 @@ def main():
 
     chemin_csv = os.path.join(SORTIE, "resultats.csv")
     chemin_seuils = os.path.join(SORTIE, "seuils.csv")
+    chemin_etat = os.path.join(SORTIE, "etude.json")
     lignes = [] if a.refaire else lire_csv(chemin_csv)
     lignes_seuils = [] if a.refaire else lire_csv(chemin_seuils)
-    faits = {(l["taille"], l["graine"]) for l in lignes}
-    for graine in a.graines:
-        lots = sous_ensembles(images_train, tailles, graine)
-        for n in tailles:
-            if (n, graine) in faits:
-                print(f"[ÉTUDE] {n} images, graine {graine} : déjà fait")
+    etat = {}
+    if os.path.isfile(chemin_etat) and not a.refaire:
+        with open(chemin_etat, encoding="utf-8") as f:
+            etat = json.load(f)
+    elif lignes:
+        etat = {"preparation": "brute"}   # études lancées avant l'option --preparation
+    etat.setdefault("poids", {})
+    if lignes and etat.get("preparation") != a.preparation and not a.reevaluer:
+        raise SystemExit(
+            f"Les résultats existants ont été mesurés sur l'{PREPARATIONS[etat.get('preparation', 'brute')]}.\n"
+            "Pour ne pas mélanger deux façons de mesurer, relancez avec --reevaluer : tous les modèles déjà "
+            "entraînés seront remesurés, sans être réentraînés.")
+
+    def sauver_etat():
+        etat["preparation"] = a.preparation
+        with open(chemin_etat, "w", encoding="utf-8") as f:
+            json.dump(etat, f, ensure_ascii=False, indent=1)
+
+    yaml_val = yaml_validation(dossier_val)
+    a_faire = [(n, g) for g in a.graines for n in tailles]
+    if a.reevaluer:
+        a_faire += sorted({(l["taille"], l["graine"]) for l in lignes} - set(a_faire))
+    lots = {}
+    for n, graine in sorted(a_faire, key=lambda x: (x[1], x[0])):
+        nom = f"n{n:05d}_g{graine}"
+        ancienne = next((l for l in lignes if (l["taille"], l["graine"]) == (n, graine)), None)
+        if ancienne and not a.reevaluer:
+            print(f"[ÉTUDE] {n} images, graine {graine} : déjà fait")
+            continue
+        poids_etude = os.path.join(SORTIE, nom, "weights", "best.pt")
+        if a.reference and n == total and graine == a.graines[0]:
+            print(f"[ÉTUDE] {n} images : modèle de référence {a.reference}")
+            poids, epoques, faites, duree = a.reference, a.epoques_ref, float("nan"), float("nan")
+        elif ancienne:
+            poids = etat["poids"].get(nom) or poids_etude
+            if not os.path.isfile(poids):
+                print(f"[ÉTUDE] {n} images, graine {graine} : modèle introuvable ({poids}), ligne retirée. "
+                      "Si c'était le modèle de référence, relancez avec --reference modeles\\faon_yolo26n.pt")
+                lignes = [l for l in lignes if (l["taille"], l["graine"]) != (n, graine)]
+                lignes_seuils = [l for l in lignes_seuils if (l["taille"], l["graine"]) != (n, graine)]
                 continue
-            nom = f"n{n:05d}_g{graine}"
-            yaml = ecrire_yaml(nom, lots[n], dossier_val)
+            print(f"[ÉTUDE] {n} images, graine {graine} : nouvelle mesure de {poids}")
+            epoques, faites, duree = ancienne["epoques_prevues"], ancienne["epoques_faites"], ancienne["duree_min"]
+        else:
+            if graine not in lots:
+                lots[graine] = sous_ensembles(images_train, tailles + [n], graine)
+            lot = lots[graine].get(n) or sous_ensembles(images_train, [n], graine)[n]
+            yaml = ecrire_yaml(nom, lot, dossier_val)
             epoques = min(a.epoques_max, math.ceil(a.epoques_ref * total / n))
-            if a.reference and n == total and graine == a.graines[0]:
-                print(f"[ÉTUDE] {n} images : modèle de référence {a.reference}")
-                poids, faites, duree = a.reference, float("nan"), float("nan")
-                epoques = a.epoques_ref
-            else:
-                print(f"\n[ÉTUDE] {n} images, graine {graine} : {epoques} époques au plus")
-                poids, faites, duree = entrainer(yaml, nom, epoques, graine, a)
-            r, seuils = evaluer(poids, yaml, images_val, a)
-            r.update(taille=n, graine=graine, epoques_prevues=epoques, epoques_faites=faites, duree_min=duree)
-            lignes = [l for l in lignes if (l["taille"], l["graine"]) != (n, graine)] + [consequences(r, geo)]
-            lignes_seuils = [l for l in lignes_seuils if (l["taille"], l["graine"]) != (n, graine)]
-            lignes_seuils += [dict(v, taille=n, graine=graine, seuil=s) for s, v in seuils.items()]
-            ecrire_csv(chemin_csv, lignes)
-            ecrire_csv(chemin_seuils, lignes_seuils, COLONNES_SEUILS)
-            print(f"[ÉTUDE] {n} images : rappel {ex.pc(r['rappel_seuil'])}, mAP50 {ex.nb(r['map50'], 3)}, "
-                  f"images sans faon avec erreur {ex.pc(r['q'])}")
+            print(f"\n[ÉTUDE] {n} images, graine {graine} : {epoques} époques au plus")
+            poids, faites, duree = entrainer(yaml, nom, epoques, graine, a)
+        r, seuils = evaluer(poids, yaml_val, images_val, a)
+        r.update(taille=n, graine=graine, epoques_prevues=epoques, epoques_faites=faites, duree_min=duree)
+        lignes = [l for l in lignes if (l["taille"], l["graine"]) != (n, graine)] + [consequences(r, geo)]
+        lignes_seuils = [l for l in lignes_seuils if (l["taille"], l["graine"]) != (n, graine)]
+        lignes_seuils += [dict(v, taille=n, graine=graine, seuil=s) for s, v in seuils.items()]
+        etat["poids"][nom] = os.path.abspath(poids)
+        ecrire_csv(chemin_csv, lignes)
+        ecrire_csv(chemin_seuils, lignes_seuils, COLONNES_SEUILS)
+        sauver_etat()
+        print(f"[ÉTUDE] {n} images : en mission {ex.pc(r['rappel_mission'])}, cadre juste {ex.pc(r['rappel_seuil'])}, "
+              f"mAP50 {ex.nb(r['map50'], 3)}, images sans faon avec erreur {ex.pc(r['q'])}")
 
     if lignes:
         ecrire_csv(chemin_csv, lignes)
@@ -493,8 +593,9 @@ def main():
     resume = moyennes([l for l in lignes if l["taille"] in tailles and l["graine"] in a.graines])
     if not resume:
         return
-    texte = bilan(resume, exig, geo, [l for l in lignes_seuils if l["graine"] in a.graines])
-    tracer(resume, lignes, exig, os.path.join(SORTIE, "courbes.png"))
+    texte = bilan(resume, exig, geo, [l for l in lignes_seuils if l["graine"] in a.graines], a.preparation)
+    tracer(resume, [l for l in lignes if l["taille"] in tailles and l["graine"] in a.graines], exig,
+           os.path.join(SORTIE, "courbes.png"), f"Images : {PREPARATIONS[a.preparation]}.")
     with open(os.path.join(SORTIE, "resume.txt"), "w", encoding="utf-8") as f:
         f.write(texte_exig + "\n\n" + texte + "\n")
     print("\n" + texte)

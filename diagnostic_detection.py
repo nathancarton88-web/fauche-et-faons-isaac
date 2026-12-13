@@ -132,6 +132,8 @@ def main():
     p.add_argument("--iou", type=float, default=0.5)
     p.add_argument("--imgsz", type=int, default=640)
     p.add_argument("--device", default="0")
+    p.add_argument("--preparation", choices=sorted(etude.PREPARATIONS), default="pi",
+                   help="préparation de l'image pour la ligne « Étude » et les images en erreur (défaut : comme le Pi)")
     p.add_argument("--max-images", type=int, default=40)
     a = p.parse_args()
 
@@ -142,7 +144,7 @@ def main():
     dossier_val = os.path.join(a.data, "images", "val")
     images_val = etude.lister(dossier_val)
     modele = YOLO(poids)
-    reglages = SimpleNamespace(imgsz=a.imgsz, device=a.device, iou=a.iou)
+    reglages = SimpleNamespace(imgsz=a.imgsz, device=a.device, iou=a.iou, preparation=a.preparation)
 
     # 1. Les deux calculs au même seuil
     dossier_json = os.path.join(etude.SORTIE, "validation")
@@ -155,18 +157,18 @@ def main():
     seuil_u = float(np.linspace(0, 1, 1000)[smooth(f1, 0.1).argmax()])
     instances = int(score.nt_per_class.sum()) if getattr(score, "nt_per_class", None) is not None else -1
     resultats = etude.apparier(images_val, modele, reglages)
-    faons = sum(len(t) for t, _, _ in resultats)
+    faons = sum(len(t) for t, *_ in resultats)
 
     def compte(seuil):
-        tp = sum(c is not None and c >= seuil for t, _, _ in resultats for c in t)
-        fp = sum(c >= seuil for _, _, f in resultats for c in f)
+        tp = sum(c is not None and c >= seuil for t, *_ in resultats for c in t)
+        fp = sum(c >= seuil for _, _, f, _ in resultats for c in f)
         return tp, fp
 
     tp, fp = compte(seuil_u)
     print(f"\n[DIAGNOSTIC] {nom}")
-    print(f"  Ultralytics : {instances} faons annotés, précision {score.box.mp:.3f}, rappel {score.box.mr:.3f}"
+    print(f"  Ultralytics   : {instances} faons annotés, précision {score.box.mp:.3f}, rappel {score.box.mr:.3f}"
           f" au seuil {seuil_u:.2f}, mAP50 {score.box.map50:.3f}")
-    print(f"  Étude       : {faons} faons annotés, précision {tp / max(tp + fp, 1):.3f}, rappel {tp / max(faons, 1):.3f}"
+    print(f"  Étude ({a.preparation:>5}) : {faons} faons annotés, précision {tp / max(tp + fp, 1):.3f}, rappel {tp / max(faons, 1):.3f}"
           f" au même seuil ({tp} trouvés, {fp} cadres faux)")
     if instances >= 0 and instances != faons:
         print("  !! Les deux ne comptent pas le même nombre de faons : des étiquettes sont lues différemment.")
@@ -183,11 +185,10 @@ def main():
     vus_mission = 0   # faons avec au moins un cadre posé dessus (recouvrement >= 10 %)
     vignettes = []
     for chemin in images_val:
-        res = modele.predict(chemin, imgsz=a.imgsz, conf=a.conf, device=a.device, verbose=False)[0]
-        h, l = res.orig_shape
+        _, (h, l), cadres, confs = next(etude.predire(modele, [chemin], reglages, a.conf))
         verites = [((cx - w / 2) * l, (cy - hh / 2) * h, (cx + w / 2) * l, (cy + hh / 2) * h)
                    for cx, cy, w, hh in etude.lire_labels(chemin)]
-        preds = sorted(zip(res.boxes.xyxy.tolist(), res.boxes.conf.tolist()), key=lambda q: -q[1])
+        preds = sorted(zip(cadres, confs), key=lambda q: -q[1])
         trouve = [False] * len(verites)
         etats = []
         for boite, conf in preds:
