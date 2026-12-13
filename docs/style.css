@@ -58,10 +58,11 @@ dialog { border: 0; padding: 0; color: inherit; }
 .hero { height: 200vh; z-index: 1; }
 .statement { height: 200vh; z-index: 2; }
 .mission { height: 480vh; z-index: 3; }
-.braking { height: 300vh; z-index: 4; }
-.drone { height: 290vh; z-index: 5; }
-.budget { z-index: 6; }
-.team { z-index: 7; }
+.detector { z-index: 4; }
+.braking { height: 300vh; z-index: 5; }
+.drone { height: 290vh; z-index: 6; }
+.budget { z-index: 7; }
+.team { z-index: 8; }
 
 /* Arête entre deux parties */
 .blade { position: absolute; z-index: 35; left: 0; right: 0; top: 0; height: 1px; background: rgba(20,20,19,0.12); box-shadow: 0 -12px 28px rgba(0,0,0,0.14); }
@@ -108,6 +109,18 @@ dialog { border: 0; padding: 0; color: inherit; }
 .rail i::after { content: ""; display: block; height: 100%; width: calc(var(--fill, 0) * 100%); background: var(--vert-clair); }
 .rail button:not([aria-current="step"]) span { opacity: 0.65; }
 .rail button[aria-current="step"] span { font-weight: 700; }
+
+/* Le détecteur */
+.detector { padding: 7rem 0 6rem; background: var(--papier); }
+.detector .wrap { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(2rem, 5vw, 4.5rem); align-items: start; }
+.detector-copy > p { margin-top: 0.9rem; max-width: 54ch; }
+.scores { display: grid; grid-template-columns: max-content 1fr; gap: 0.75rem 1.2rem; margin: 1.8rem 0 0; padding-top: 1.2rem; border-top: 1px solid var(--encre); }
+.scores dt { font-weight: 700; font-size: 1.55rem; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.scores dd { margin: 0; align-self: center; font-size: 0.95rem; line-height: 1.35; color: var(--gris); }
+.detector-copy .caveat { margin-top: 1.6rem; padding-left: 14px; border-left: 2px solid var(--vert); font-size: 0.95rem; }
+.detector figure { margin: 0.4rem 0 0; }
+.detector img { display: block; width: 100%; height: auto; border-radius: 2px; }
+.detector figcaption { margin-top: 0.7rem; max-width: 64ch; font-size: 0.88rem; line-height: 1.45; color: var(--gris); }
 
 /* L'arrêt du tracteur */
 .braking .pin { display: grid; align-items: center; background: var(--pierre); }
@@ -218,8 +231,19 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1r
   .parts button { flex-shrink: 0; }
   .part-card { bottom: 66px; max-height: 34svh; }
 
+  .detector { padding: 5.5rem 0 4rem; }
+  .detector .wrap { grid-template-columns: 1fr; }
   .offers { grid-template-columns: 1fr; }
   table { min-width: 620px; }
+}
+
+@media (max-width: 380px) {
+  .view-switch { gap: 3px; }
+  .view-switch button { padding: 0 0.4rem; font-size: 0.72rem; }
+  .view-switch .pause { margin-left: auto; }
+}
+@media (max-width: 340px) {
+  .view-switch { flex-wrap: wrap; }
 }
 
 @media (max-height: 620px) {

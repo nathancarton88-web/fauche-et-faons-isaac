@@ -419,16 +419,16 @@ function initPresentation() {
     const dir = ["ArrowRight", "PageDown", " "].includes(e.key) ? 1 : ["ArrowLeft", "PageUp"].includes(e.key) ? -1 : 0;
     if (!dir) return;
     e.preventDefault();
-    const [hero, statement, mission, braking, drone, budget, team] = document.querySelectorAll(".scene");
     const stops = [
-      stopAt(hero, 0),
-      stopAt(statement, 0.9),
-      ...STEPS.map((_, k) => stopAt(mission, (k + 0.15) / STEPS.length)),
-      stopAt(braking, 0.92),
-      stopAt(drone, 0),
-      stopAt(drone, 0.85),
-      stopAt(budget, 0),
-      stopAt(team, 0)
+      stopAt($("accueil"), 0),
+      stopAt(document.querySelector(".statement"), 0),
+      ...STEPS.map((_, k) => stopAt($("mission"), (k + 0.15) / STEPS.length)),
+      stopAt($("detecteur"), 0),
+      stopAt($("arret"), 0.92),
+      stopAt($("drone"), 0),
+      stopAt($("drone"), 0.85),
+      stopAt($("materiel"), 0),
+      stopAt($("equipe"), 0)
     ];
     const y = window.scrollY;
     const target = dir > 0 ? stops.find((s) => s > y + 4) : [...stops].reverse().find((s) => s < y - 4);

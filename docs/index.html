@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=21" />
+  <link rel="stylesheet" href="style.css?v=22" />
   <script type="importmap">
   {
     "imports": {
@@ -33,6 +33,7 @@
       <nav class="drawer-nav">
         <a href="#accueil">Accueil</a>
         <a href="#mission">La mission</a>
+        <a href="#detecteur">Le détecteur</a>
         <a href="#arret">L'arrêt du tracteur</a>
         <a href="#drone">Le drone</a>
         <a href="#materiel">Matériel</a>
@@ -94,6 +95,27 @@
         </div>
 
         <ol class="rail" id="rail"></ol>
+      </div>
+    </section>
+
+    <section class="scene detector flow" id="detecteur">
+      <div class="blade" aria-hidden="true"></div>
+      <div class="wrap">
+        <div class="detector-copy">
+          <h2>Le détecteur de faons</h2>
+          <p>Les images de la caméra tournée vers le sol passent dans YOLO26n, un petit modèle de détection d'objets qui tourne sur le Raspberry Pi 5. Nous l'avons entraîné sur 3 500 images générées dans la simulation : des faons couchés dans l'herbe, mais aussi des vues de forêt et de lisière sans faon.</p>
+          <dl class="scores">
+            <dt>96 %</dt><dd>des faons présents dans les images de test sont trouvés (rappel)</dd>
+            <dt>99 %</dt><dd>des détections sont bien des faons (précision)</dd>
+            <dt>0,98</dt><dd>mAP50, la note globale de détection</dd>
+            <dt>0,73</dt><dd>mAP50-95, la même note quand on exige un cadre très bien placé</dd>
+          </dl>
+          <p class="caveat">Scores mesurés sur 500 images de validation que le modèle n'a pas vues pendant l'entraînement. Toutes ces images viennent de la simulation : il reste à vérifier le modèle sur de vraies photos de prairie.</p>
+        </div>
+        <figure>
+          <img src="assets/detection_validation.jpg" width="1280" height="976" loading="lazy" alt="Seize vues de prairie prises d'en haut dans la simulation. Sur onze d'entre elles, un ou deux faons sont entourés d'un cadre bleu avec un score d'environ 0,8 ; les vues de forêt et du toit du tracteur n'ont aucun cadre." />
+          <figcaption>Un lot de validation tel que le sort l'entraînement. En bleu, les faons détectés et la confiance du modèle. Sur ce lot, chaque faon annoté est trouvé, et les images sans faon restent vides. Entraînement : 80 époques, images de 640 px, environ 47 min sur une RTX 3080.</figcaption>
+        </figure>
       </div>
     </section>
 
@@ -227,6 +249,6 @@
     <div id="yt-container"></div>
   </dialog>
 
-  <script type="module" src="app.js?v=20"></script>
+  <script type="module" src="app.js?v=21"></script>
 </body>
 </html>
