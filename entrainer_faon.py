@@ -10,12 +10,16 @@ import shutil
 from detection_yolo import MODELE_BASE, NOM_MODELE
 
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
+EPOQUES = 80
+PATIENCE = 25
+# vue du dessus : le faon peut avoir n'importe quelle orientation
+AUGMENTATIONS = dict(degrees=180.0, flipud=0.5, fliplr=0.5, scale=0.4, hsv_v=0.5, hsv_s=0.6)
 
 
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--data", default=os.path.join(DOSSIER, "dataset_faons", "data.yaml"))
-    p.add_argument("--epochs", type=int, default=80)
+    p.add_argument("--epochs", type=int, default=EPOQUES)
     p.add_argument("--batch", type=int, default=16)
     p.add_argument("--device", default="0", help="0 = carte graphique, cpu sinon")
     a = p.parse_args()
@@ -28,8 +32,7 @@ def main():
     modele.train(
         data=a.data, epochs=a.epochs, imgsz=640, batch=a.batch, device=a.device, workers=0,
         project=os.path.join(DOSSIER, "entrainements"), name="faon", exist_ok=True,
-        # vue du dessus : le faon peut avoir n'importe quelle orientation
-        degrees=180.0, flipud=0.5, fliplr=0.5, scale=0.4, hsv_v=0.5, hsv_s=0.6, patience=25,
+        patience=PATIENCE, **AUGMENTATIONS,
     )
     meilleur = str(modele.trainer.best)
     sortie = os.path.join(DOSSIER, "modeles")

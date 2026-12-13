@@ -33,6 +33,8 @@ Thumbs.db
 venv_yolo/
 
 runs/
+entrainements/etude_dataset/listes/
+entrainements/etude_dataset/validation/
 
 !docs/assets/*.mp4
 
