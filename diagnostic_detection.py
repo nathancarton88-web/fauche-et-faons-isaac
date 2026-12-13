@@ -68,8 +68,8 @@ def comparer_cadres(modele, images_val, json_val, seuil, a):
         if d["score"] >= seuil:
             x, y, w, h = d["bbox"]
             par_image.setdefault(str(d["image_id"]), []).append([x, y, x + w, y + h])
-    ecarts = {"pred": ([], [], []), "bord": ([], [], [])}
-    trouves = {"val": 0, "pred": 0, "bord": 0}
+    ecarts = {"pred": ([], [], []), "carre": ([], [], []), "bord": ([], [], [])}
+    trouves = {"val": 0, "pred": 0, "carre": 0, "bord": 0}
     faons = 0
     for chemin in images_val:
         stem = os.path.splitext(os.path.basename(chemin))[0]
@@ -83,17 +83,20 @@ def comparer_cadres(modele, images_val, json_val, seuil, a):
         bord = cv2.copyMakeBorder(img, 16, 16, 16, 16, cv2.BORDER_CONSTANT, value=(114, 114, 114))
         rb = modele.predict(bord, imgsz=a.imgsz + 32, conf=seuil, device=a.device, verbose=False)[0]
         boites_bord = [[x1 - 16, y1 - 16, x2 - 16, y2 - 16] for x1, y1, x2, y2 in rb.boxes.xyxy.tolist()]
+        # complétée en carré 640x640 (bandes grises en haut et en bas), comme le fait le modèle NCNN du Pi
+        rc = modele.predict(chemin, imgsz=a.imgsz, conf=seuil, device=a.device, verbose=False, rect=False)[0]
+        boites_carre = rc.boxes.xyxy.tolist()
         verites = [((cx - w / 2) * l, (cy - hh / 2) * h, (cx + w / 2) * l, (cy + hh / 2) * h)
                    for cx, cy, w, hh in etude.lire_labels(chemin)]
         faons += len(verites)
-        for cle, boites in (("val", boites_val), ("pred", boites_pred), ("bord", boites_bord)):
+        for cle, boites in (("val", boites_val), ("pred", boites_pred), ("carre", boites_carre), ("bord", boites_bord)):
             libres = list(range(len(boites)))
             for v in verites:
                 meilleur = max(libres, key=lambda j: etude.iou(boites[j], v), default=None)
                 if meilleur is not None and etude.iou(boites[meilleur], v) >= a.iou:
                     libres.remove(meilleur)
                     trouves[cle] += 1
-        for cle, boites in (("pred", boites_pred), ("bord", boites_bord)):
+        for cle, boites in (("pred", boites_pred), ("carre", boites_carre), ("bord", boites_bord)):
             libres = list(range(len(boites_val)))
             for bp in boites:
                 j = max(libres, key=lambda k: etude.iou(boites_val[k], bp), default=None)
@@ -105,14 +108,16 @@ def comparer_cadres(modele, images_val, json_val, seuil, a):
                 ecarts[cle][1].append((bp[3] - bp[1]) / max(bv[3] - bv[1], 1e-6))
                 ecarts[cle][2].append(etude.iou(bp, bv))
     print(f"\n  Mêmes images, même modèle, seuil {seuil:.2f} : cadres comparés à ceux de la validation Ultralytics")
-    noms = {"pred": "predict() sur l'image brute (mission, Pi)", "bord": "predict() sur l'image bordée de gris"}
-    for cle in ("pred", "bord"):
+    noms = {"pred": "image brute 640x480 (fichier .pt)",
+            "carre": "image complétée en carré 640x640 (modèle NCNN du Pi)",
+            "bord": "image bordée de gris (comme la validation)"}
+    for cle in ("pred", "carre", "bord"):
         l_, h_, r_ = ecarts[cle]
         if l_:
             print(f"    {noms[cle]} : largeur ×{np.median(l_):.2f}, hauteur ×{np.median(h_):.2f}, "
                   f"recouvrement médian {np.median(r_):.0%} ({len(l_)} paires)")
-    print(f"    faons trouvés (règle des 50 %) : validation {trouves['val']}/{faons}, "
-          f"image brute {trouves['pred']}/{faons}, image bordée {trouves['bord']}/{faons}")
+    print(f"    faons trouvés (règle des 50 %) : validation {trouves['val']}/{faons}, image brute {trouves['pred']}, "
+          f"carré {trouves['carre']}, bordée {trouves['bord']}")
     l_, h_, _ = ecarts["pred"]
     if l_ and (abs(np.median(l_) - 1) > 0.08 or abs(np.median(h_) - 1) > 0.08):
         print("    => Sur l'image brute, le modèle ne dessine pas les mêmes cadres que pendant la validation :"
