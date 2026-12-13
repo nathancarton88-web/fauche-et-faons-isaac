@@ -56,7 +56,7 @@
           <h1>Un faon ne fuit pas devant une faucheuse.</h1>
           <p>Il se plaque dans l'herbe et attend. Notre drone le trouve avant que la lame n'arrive.</p>
           <div class="actions">
-            <a href="#mission" class="btn btn-yellow">Voir comment</a>
+            <a href="#mission" class="btn btn-main">Voir comment</a>
             <button type="button" class="btn btn-ghost hidden" id="btn-pitch">Regarder la vidéo</button>
           </div>
           <p class="status">Projet étudiant à Polytech Grenoble. Validé en simulation, prototype en cours d'assemblage.</p>
@@ -67,7 +67,7 @@
     <section class="scene statement" aria-label="Le problème">
       <div class="blade" aria-hidden="true"></div>
       <div class="pin">
-        <p class="statement-text" id="statement-text">En plein jour, le soleil chauffe la prairie et les caméras thermiques ne distinguent plus le faon. Nous le cherchons avec une caméra couleur, depuis un drone qui ouvre la route au tracteur.</p>
+        <div class="wrap"><p class="statement-text">En plein jour, le soleil chauffe la prairie et les caméras thermiques ne distinguent plus le faon. Nous le cherchons avec une caméra couleur, depuis un drone qui ouvre la route au tracteur.</p></div>
       </div>
     </section>
 
@@ -77,7 +77,6 @@
         <div class="mission-stage" id="mission-stage">
           <video class="layer is-on" muted loop playsinline preload="metadata"></video>
           <video class="layer" muted loop playsinline preload="none"></video>
-          <div class="sweep" aria-hidden="true"></div>
         </div>
 
         <div class="mission-copy">
@@ -165,7 +164,7 @@
       </div>
     </section>
 
-    <section class="scene budget" id="materiel">
+    <section class="scene budget flow" id="materiel">
       <div class="blade" aria-hidden="true"></div>
       <div class="wrap">
         <h2>Ce que coûte le drone</h2>

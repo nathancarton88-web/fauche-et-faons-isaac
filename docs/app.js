@@ -220,7 +220,6 @@ function initMission() {
   const stage = $("mission-stage");
   const pin = stage.parentElement;
   const layers = [...stage.querySelectorAll("video")];
-  const sweep = stage.querySelector(".sweep");
   const rail = $("rail");
   const moreBtn = $("step-more-btn");
   const views = [...document.querySelectorAll(".view-switch [data-source]")];
@@ -259,9 +258,6 @@ function initMission() {
       void next.offsetWidth;
       next.classList.add("is-on", "wipe");
       front = 1 - front;
-      sweep.classList.remove("run");
-      void sweep.offsetWidth;
-      sweep.classList.add("run");
     }
     sync();
   };
@@ -360,32 +356,18 @@ function initScroll(mission) {
   const scenes = [...document.querySelectorAll(".scene")];
   const braking = initBraking();
 
-  const statement = $("statement-text");
-  statement.innerHTML = statement.textContent.trim().split(" ").map((w) => `<span>${w}</span>`).join(" ");
-  const words = [...statement.children];
-
   let queued = false;
   const update = () => {
     queued = false;
-    const vh = window.innerHeight;
     const rects = scenes.map((s) => s.getBoundingClientRect());
 
     scenes.forEach((scene, i) => {
       const rect = rects[i];
       const pin = scene.querySelector(".pin");
-      const next = rects[i + 1];
-      scene.querySelector(".blade")?.style.setProperty("--spin", `${Math.round(-rect.top * 0.5)}px`);
       if (!pin) return;
-
-      // Part de la scène recouverte par la suivante
-      pin.style.setProperty("--cover", next ? clamp((vh - next.top) / vh).toFixed(3) : "0");
 
       // Avancement dans la scène, avant qu'elle soit recouverte
       const p = clamp(-rect.top / Math.max(1, rect.height - 2 * pin.offsetHeight));
-      if (scene.classList.contains("statement")) {
-        const lit = Math.round(clamp(p / 0.8) * words.length);
-        words.forEach((w, k) => w.classList.toggle("lit", k < lit));
-      }
       if (scene.classList.contains("mission")) mission.progress(Math.min(0.999, p));
       if (scene.classList.contains("braking")) braking(p);
       if (scene.classList.contains("drone")) document.dispatchEvent(new CustomEvent("drone:progress", { detail: p }));
