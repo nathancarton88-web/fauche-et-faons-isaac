@@ -35,6 +35,7 @@ venv_yolo/
 runs/
 entrainements/etude_dataset/listes/
 entrainements/etude_dataset/validation/
+entrainements/etude_dataset/diagnostic_val.yaml
 
 !docs/assets/*.mp4
 
