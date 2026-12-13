@@ -3,624 +3,231 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Fauche &amp; Faons — Détection de faons par drone autonome</title>
-  <meta name="description" content="Projet étudiant de Polytech Grenoble : un drone autonome vole devant le tracteur pour repérer les faons cachés dans l'herbe avant la fauche." />
+  <title>Fauche &amp; Faons, le drone qui cherche les faons avant la fauche</title>
+  <meta name="description" content="Projet étudiant de Polytech Grenoble : un drone vole devant le tracteur pour repérer les faons cachés dans l'herbe." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=12" />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=20" />
   <script type="importmap">
   {
     "imports": {
       "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/",
-      "three/addons/environments/RoomEnvironment.js": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/environments/RoomEnvironment.js"
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
     }
   }
   </script>
 </head>
 <body>
 
-  <!-- En-tête -->
-  <header class="site-header">
-    <div class="container header-inner">
-      <a href="#top" class="site-logo">Fauche &amp; Faons</a>
-
-      <nav class="site-nav" aria-label="Navigation principale">
-        <a href="#principe">Principe</a>
-        <a href="#simulation">Simulation</a>
-        <a href="#drone-3d">Drone 3D</a>
-        <a href="#fonctionnement">Fonctionnement</a>
-        <a href="#budget">Matériel</a>
-        <a href="#equipe">Équipe</a>
-      </nav>
-
-      <div class="header-actions">
-        <button type="button" class="btn-text desktop-only" id="btn-jury" aria-pressed="false">
-          Mode présentation
-        </button>
-        <a href="https://github.com/nathancarton88-web/fauche-et-faons-isaac" target="_blank" rel="noopener" class="btn btn-outline desktop-only">
-          Code source
-        </a>
-        <button
-          type="button"
-          class="btn btn-outline mobile-menu-btn"
-          id="btn-mobile-menu"
-          aria-expanded="false"
-          aria-controls="mobile-nav-panel"
-        >
-          Menu
-        </button>
-      </div>
-    </div>
-
-    <!-- Menu mobile -->
-    <div class="mobile-nav-panel hidden" id="mobile-nav-panel" role="dialog" aria-label="Menu de navigation">
-      <div class="container mobile-nav-inner">
-        <a href="#principe" class="mobile-nav-link">Principe</a>
-        <a href="#simulation" class="mobile-nav-link">Simulation</a>
-        <a href="#drone-3d" class="mobile-nav-link">Drone 3D</a>
-        <a href="#fonctionnement" class="mobile-nav-link">Fonctionnement</a>
-        <a href="#budget" class="mobile-nav-link">Matériel</a>
-        <a href="#equipe" class="mobile-nav-link">Équipe</a>
-        <hr class="mobile-nav-sep" />
-        <button type="button" class="mobile-nav-action" id="btn-jury-mobile">
-          Mode présentation
-        </button>
-        <a href="https://github.com/nathancarton88-web/fauche-et-faons-isaac" target="_blank" rel="noopener" class="mobile-nav-link">
-          Code source sur GitHub
-        </a>
-      </div>
-    </div>
+  <header class="topbar">
+    <button type="button" class="burger" id="btn-menu" aria-label="Ouvrir le menu" aria-haspopup="dialog">
+      <span></span><span></span><span></span>
+    </button>
+    <a href="#accueil" class="logo">Fauche &amp; Faons</a>
   </header>
 
-  <main id="top">
-
-    <!-- 1. ACCUEIL -->
-    <section class="hero-section">
-      <div class="container">
-        <h1 class="hero-title">
-          Repérer les faons dans l'herbe avant le passage de la <span>faucheuse.</span>
-        </h1>
-
-        <div class="hero-subrow">
-          <p class="hero-lead">
-            Un drone autonome vole 9,5 mètres devant le tracteur à 12 km/h, repère les faons cachés grâce à une caméra orientée vers le sol et prévient immédiatement la cabine par radio. Le fonctionnement complet a été validé en simulation physique et l'assemblage du prototype est en cours à Polytech Grenoble.
-          </p>
-          <div class="hero-buttons">
-            <a href="#simulation" class="btn btn-dark">Voir la simulation</a>
-            <a href="#drone-3d" class="btn btn-outline">Explorer le drone 3D</a>
-          </div>
-        </div>
-
-        <div class="hero-media-frame">
-          <div class="media-wrapper" id="hero-media-wrapper">
-            <video
-              id="hero-video"
-              autoplay
-              muted
-              loop
-              playsinline
-              poster="assets/hero_poster.jpg"
-            >
-              <source src="assets/hero_loop.mp4" type="video/mp4" />
-            </video>
-            <img
-              id="hero-fallback-img"
-              src="assets/hero_poster.jpg"
-              alt="Simulation du tracteur agricole précédé par le drone de détection"
-              class="hidden"
-            />
-            <div class="media-placeholder hidden" id="hero-placeholder">
-              <p>Simulation physique : le drone vole 9,5 mètres devant la barre de fauche de 8 mètres.</p>
-            </div>
-          </div>
-        </div>
-
-        <!-- Repères clés -->
-        <dl class="metrics-strip">
-          <div class="metric-item">
-            <dt>Largeur protégée</dt>
-            <dd>8,0 m</dd>
-          </div>
-          <div class="metric-item">
-            <dt>Vitesse d'avancement</dt>
-            <dd>12 km/h</dd>
-          </div>
-          <div class="metric-item">
-            <dt>Autonomie par batterie</dt>
-            <dd>20 à 32 min</dd>
-          </div>
-          <div class="metric-item">
-            <dt>Budget matériel (base 7")</dt>
-            <dd>634,60 €</dd>
-          </div>
-        </dl>
+  <dialog class="drawer" id="drawer" aria-label="Menu">
+    <div class="drawer-inner">
+      <button type="button" class="drawer-close" id="btn-menu-close" aria-label="Fermer le menu">×</button>
+      <nav class="drawer-nav">
+        <a href="#accueil">Accueil</a>
+        <a href="#mission">La mission</a>
+        <a href="#arret">L'arrêt du tracteur</a>
+        <a href="#drone">Le drone</a>
+        <a href="#materiel">Matériel</a>
+        <a href="#equipe">L'équipe</a>
+      </nav>
+      <div class="drawer-foot">
+        <button type="button" id="btn-present" aria-pressed="false">Mode présentation</button>
+        <a href="https://github.com/nathancarton88-web/fauche-et-faons-isaac" target="_blank" rel="noopener">Code sur GitHub</a>
       </div>
-    </section>
+    </div>
+  </dialog>
 
-    <!-- 2. LE PROBLÈME ET LE PRINCIPE (OPTION B : COUPE AU TRAIT FIN + SOUS-MENU DISTANCES) -->
-    <section class="section border-top" id="principe">
-      <div class="container">
-        <div class="section-head">
-          <h2>Pourquoi les caméras thermiques ne suffisent pas en journée</h2>
-          <p>
-            Au printemps, le soleil réchauffe la prairie et masque la chaleur des faons immobiles : notre drone les détecte par caméra couleur à 9,5 mètres devant la faucheuse.
-          </p>
-        </div>
+  <main>
 
-        <div class="diagram-card">
-          <div class="diagram-stage">
-            <svg viewBox="0 0 900 325" class="principle-svg" role="img" aria-label="Coupe latérale du tracteur à 12 km/h précédé par le drone à 9,5 mètres">
-              <!-- Sol -->
-              <line x1="30" y1="248" x2="870" y2="248" stroke="#141413" stroke-width="1.6" />
-              <path d="M55 248 L59 236 M72 248 L69 235 M89 248 L92 237 M540 248 L544 233 M562 248 L559 231 M584 248 L587 233 M606 248 L603 234 M628 248 L631 232" stroke="#1e5631" stroke-opacity="0.6" stroke-width="1.4" stroke-linecap="round" />
-
-              <!-- Tracteur au trait fin -->
-              <rect x="86" y="168" width="128" height="52" rx="6" fill="#ffffff" stroke="#141413" stroke-width="1.8" />
-              <path d="M116 168 L124 128 L178 128 L184 168" fill="#ffffff" stroke="#141413" stroke-width="1.8" stroke-linejoin="round" />
-              <circle cx="118" cy="224" r="22" fill="#ffffff" stroke="#141413" stroke-width="2" />
-              <circle cx="118" cy="224" r="8" fill="none" stroke="#141413" stroke-width="1.4" />
-              <circle cx="186" cy="218" r="28" fill="#ffffff" stroke="#141413" stroke-width="2" />
-              <circle cx="186" cy="218" r="10" fill="none" stroke="#141413" stroke-width="1.4" />
-              <!-- Barre de fauche -->
-              <rect x="218" y="232" width="44" height="14" rx="3" fill="#1e5631" fill-opacity="0.18" stroke="#1e5631" stroke-width="1.8" />
-              <!-- Repère visuel avant -->
-              <rect x="214" y="176" width="14" height="14" rx="2" fill="#ffffff" stroke="#141413" stroke-width="1.8" />
-              <text x="150" y="114" text-anchor="middle" fill="#141413" font-family="Inter, sans-serif" font-size="12" font-weight="600">Tracteur · 12 km/h</text>
-
-              <!-- Zone 4 : Alerte radio + point d'arrêt -->
-              <g id="svg-zone-braking" class="svg-zone">
-                <path d="M200 132 A 18 18 0 0 1 214 146" fill="none" stroke="#1e5631" stroke-width="1.6" />
-                <path d="M206 124 A 26 26 0 0 1 224 144" fill="none" stroke="#1e5631" stroke-width="1.6" />
-                <text x="234" y="132" fill="#57544e" font-family="Inter, sans-serif" font-size="11">Alerte radio 868 MHz</text>
-
-                <line x1="510" y1="210" x2="510" y2="248" stroke="#141413" stroke-width="1.6" stroke-dasharray="4 3" />
-                <text x="510" y="201" text-anchor="middle" fill="#57544e" font-family="Inter, sans-serif" font-size="11" font-weight="600">Arrêt complet (~6,5 m)</text>
-              </g>
-
-              <!-- Drone au trait fin -->
-              <rect x="576" y="64" width="48" height="12" rx="4" fill="#ffffff" stroke="#141413" stroke-width="1.8" />
-              <line x1="560" y1="58" x2="584" y2="58" stroke="#1e5631" stroke-width="2.2" stroke-linecap="round" />
-              <line x1="616" y1="58" x2="640" y2="58" stroke="#1e5631" stroke-width="2.2" stroke-linecap="round" />
-              <circle cx="600" cy="58" r="6" fill="#ffffff" stroke="#1e5631" stroke-width="1.6" />
-              <text x="600" y="42" text-anchor="middle" fill="#141413" font-family="Inter, sans-serif" font-size="12" font-weight="700">Drone · Hauteur 6,5 m</text>
-
-              <!-- Zone 1 : Cône caméra verticale vers le sol + faon -->
-              <g id="svg-zone-nadir" class="svg-zone">
-                <polygon points="600,76 544,248 656,248" fill="#1e5631" fill-opacity="0.10" />
-                <line x1="600" y1="76" x2="544" y2="248" stroke="#1e5631" stroke-width="1.5" stroke-dasharray="4 3" />
-                <line x1="600" y1="76" x2="656" y2="248" stroke="#1e5631" stroke-width="1.5" stroke-dasharray="4 3" />
-                <ellipse cx="606" cy="239" rx="13" ry="7" fill="#1e5631" />
-                <rect x="586" y="222" width="40" height="24" rx="4" fill="none" stroke="#1e5631" stroke-width="1.8" />
-                <text x="606" y="266" text-anchor="middle" fill="#1e5631" font-family="Inter, sans-serif" font-size="11.5" font-weight="700">Faon repéré</text>
-              </g>
-
-              <!-- Zone 2 : Visée caméra arrière vers repère tracteur -->
-              <g id="svg-zone-tracking" class="svg-zone">
-                <line x1="576" y1="70" x2="228" y2="183" stroke="#141413" stroke-opacity="0.45" stroke-width="1.5" stroke-dasharray="5 4" />
-                <text x="365" y="114" fill="#57544e" font-family="Inter, sans-serif" font-size="11">Suivi visuel du repère avant</text>
-              </g>
-
-              <!-- Zone 3 : Faisceau laser 360° vers arbre -->
-              <g id="svg-zone-lidar" class="svg-zone">
-                <line x1="626" y1="68" x2="778" y2="148" stroke="#1e5631" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="4 3" />
-                <text x="708" y="96" fill="#57544e" font-family="Inter, sans-serif" font-size="11">Laser 360° (12 m)</text>
-                <line x1="804" y1="248" x2="804" y2="174" stroke="#141413" stroke-width="2" />
-                <circle cx="804" cy="148" r="30" fill="#ffffff" stroke="#141413" stroke-width="1.6" />
-                <text x="804" y="266" text-anchor="middle" fill="#57544e" font-family="Inter, sans-serif" font-size="11">Lisière</text>
-              </g>
-
-              <!-- Cote hauteur 6,5 m -->
-              <line x1="684" y1="70" x2="684" y2="248" stroke="#141413" stroke-opacity="0.35" stroke-width="1.1" />
-              <text x="692" y="164" fill="#57544e" font-family="Inter, sans-serif" font-size="11">6,5 m</text>
-
-              <!-- Cote distance 9,5 m -->
-              <line x1="262" y1="290" x2="600" y2="290" stroke="#141413" stroke-width="1.3" />
-              <line x1="262" y1="284" x2="262" y2="296" stroke="#141413" stroke-width="1.3" />
-              <line x1="600" y1="284" x2="600" y2="296" stroke="#141413" stroke-width="1.3" />
-              <text x="431" y="308" text-anchor="middle" fill="#141413" font-family="Inter, sans-serif" font-size="12" font-weight="600">Anticipation : 9,5 m (marge d'arrêt ~3,0 m)</text>
-            </svg>
+    <section class="scene hero" id="accueil">
+      <div class="pin">
+        <video class="hero-video" id="hero-video" autoplay muted loop playsinline poster="assets/hero_poster.jpg">
+          <source src="assets/hero_loop.mp4" type="video/mp4" />
+        </video>
+        <div class="hero-copy">
+          <h1>Un faon ne fuit pas devant une faucheuse.</h1>
+          <p>Il se plaque dans l'herbe et attend. Notre drone le trouve avant que la lame n'arrive.</p>
+          <div class="actions">
+            <a href="#mission" class="btn btn-yellow">Voir comment</a>
+            <button type="button" class="btn btn-ghost hidden" id="btn-pitch">Regarder la vidéo</button>
           </div>
-
-          <!-- Sous-menu des 4 étapes / distances -->
-          <div class="principle-steps-bar" role="group" aria-label="Détails du fonctionnement">
-            <button
-              type="button"
-              class="principle-step-btn"
-              data-hotspot="0"
-              aria-expanded="false"
-              aria-controls="diagram-detail-panel"
-            >
-              <span class="step-index">1</span>
-              <span class="step-name">Repérage au sol</span>
-            </button>
-
-            <button
-              type="button"
-              class="principle-step-btn"
-              data-hotspot="1"
-              aria-expanded="false"
-              aria-controls="diagram-detail-panel"
-            >
-              <span class="step-index">2</span>
-              <span class="step-name">Suivi du tracteur</span>
-            </button>
-
-            <button
-              type="button"
-              class="principle-step-btn"
-              data-hotspot="2"
-              aria-expanded="false"
-              aria-controls="diagram-detail-panel"
-            >
-              <span class="step-index">3</span>
-              <span class="step-name">Évitement des arbres</span>
-            </button>
-
-            <button
-              type="button"
-              class="principle-step-btn"
-              data-hotspot="3"
-              aria-expanded="false"
-              aria-controls="diagram-detail-panel"
-            >
-              <span class="step-index">4</span>
-              <span class="step-name">Distances et freinage (12 km/h)</span>
-            </button>
-          </div>
-
-          <!-- Panneau de détail unique (ouvert au clic) -->
-          <div class="detail-drawer hidden" id="diagram-detail-panel" role="region" aria-live="polite">
-            <div class="detail-drawer-head">
-              <h3 id="diagram-detail-title"></h3>
-              <button type="button" class="close-btn" data-close-panel aria-label="Fermer ce détail">×</button>
-            </div>
-            <div id="diagram-detail-body"></div>
-          </div>
+          <p class="status">Projet étudiant à Polytech Grenoble. Validé en simulation, prototype en cours d'assemblage.</p>
         </div>
       </div>
     </section>
 
-    <!-- 3. LA SIMULATION EN IMAGES -->
-    <section class="section section-stone" id="simulation">
-      <div class="container">
-        <div class="section-head">
-          <h2>La mission testée en simulation</h2>
-          <p>
-            Chaque étape du vol a été validée dans un simulateur physique reproduisant une prairie avec des herbes hautes et des arbres.
-          </p>
+    <section class="scene statement" aria-label="Le problème">
+      <div class="blade" aria-hidden="true"></div>
+      <div class="pin">
+        <p class="statement-text" id="statement-text">En plein jour, le soleil chauffe la prairie et les caméras thermiques ne distinguent plus le faon. Nous le cherchons avec une caméra couleur, depuis un drone qui ouvre la route au tracteur.</p>
+      </div>
+    </section>
+
+    <section class="scene mission" id="mission" aria-label="La mission en six étapes">
+      <div class="blade" aria-hidden="true"></div>
+      <div class="pin">
+        <div class="mission-stage" id="mission-stage">
+          <video class="layer is-on" muted loop playsinline preload="metadata"></video>
+          <video class="layer" muted loop playsinline preload="none"></video>
+          <div class="sweep" aria-hidden="true"></div>
         </div>
 
-        <div class="viewer-toolbar">
-          <div class="view-tabs" role="tablist" aria-label="Angle de vue de la simulation">
-            <button type="button" class="view-tab active" data-source="clip">Vue extérieure</button>
-            <button type="button" class="view-tab" data-source="nadir">Caméra vers le sol</button>
-            <button type="button" class="view-tab" data-source="rear">Caméra vers le tracteur</button>
-            <button type="button" class="view-tab hidden" id="tab-pitch-video" data-source="youtube">Vidéo de présentation</button>
-          </div>
+        <div class="mission-copy">
+          <h2 id="step-title"></h2>
+          <p id="step-text"></p>
+          <button type="button" class="more-btn" id="step-more-btn" aria-expanded="false" aria-controls="step-more">En savoir plus</button>
+          <p class="step-more hidden" id="step-more"></p>
         </div>
 
-        <div class="showcase-layout">
-          <div class="showcase-media">
-            <div id="sim-video-box" class="stage-box">
-              <video id="chapter-video" controls muted loop playsinline poster="assets/chap_01_cine.jpg">
-                <source id="chapter-video-src" src="assets/chap_01.mp4" type="video/mp4" />
-              </video>
-            </div>
+        <div class="view-switch" role="group" aria-label="Point de vue">
+          <button type="button" class="active" data-source="clip" aria-pressed="true">De l'extérieur</button>
+          <button type="button" data-source="nadir" aria-pressed="false">Vu du drone</button>
+          <button type="button" data-source="rear" aria-pressed="false">Vers le tracteur</button>
+          <button type="button" class="pause" id="btn-pause" aria-pressed="false">Pause</button>
+        </div>
 
-            <div id="sim-image-box" class="stage-box sensor-fit hidden">
-              <img id="chapter-sensor-img" src="assets/chap_01_nadir.jpg" alt="Vue caméra embarquée du drone" />
-            </div>
+        <ol class="rail" id="rail"></ol>
+      </div>
+    </section>
 
-            <div id="sim-youtube-box" class="stage-box youtube-box hidden">
-              <div id="yt-container" class="yt-container"></div>
-            </div>
+    <section class="scene braking" id="arret">
+      <div class="blade" aria-hidden="true"></div>
+      <div class="pin">
+        <div class="wrap">
+          <h2>Le tracteur <span class="keep">a-t-il</span> le temps de s'arrêter&nbsp;?</h2>
+          <p class="lead">À 12 km/h, avec le drone 9,5 m devant la barre de fauche. Faites défiler.</p>
 
-            <div class="showcase-caption">
-              <div class="caption-top">
-                <h3 id="chap-title">Décollage et balayage de départ</h3>
-                <span class="spec-pill" id="chap-metrics">Hauteur 6,5 m · Tracteur à l'arrêt</span>
-              </div>
-              <p id="chap-desc">
-                Avant que le tracteur n'avance, le drone décolle depuis le toit de la cabine et inspecte les premiers mètres devant la barre de coupe.
-              </p>
-            </div>
-          </div>
+          <p class="odometer"><strong id="odo">0,0 m</strong><span id="odo-label">L'alerte vient de partir</span></p>
 
-          <!-- Liste épurée des 6 étapes (sans sous-texte) -->
-          <div class="chapter-nav" id="chapter-nav" role="group" aria-label="Étapes de la mission">
-            <button type="button" class="chapter-btn active" data-idx="0">
-              <span class="chapter-dot" aria-hidden="true"></span>
-              <div class="chapter-meta">
-                <strong>Décollage et balayage de départ</strong>
-              </div>
-            </button>
+          <svg class="track" viewBox="0 0 1000 190" role="img" aria-label="Le tracteur parcourt environ 6,5 mètres après la détection et s'arrête 3 mètres avant le faon">
+            <rect id="trk-margin" x="668" y="118" width="232" height="34" class="trk-margin" />
+            <line x1="20" y1="152" x2="980" y2="152" class="trk-ground" />
+            <g class="trk-ticks"></g>
+            <g id="trk-tractor">
+              <path d="M38 96 L48 52 L104 52 L112 96 Z" class="trk-cab" />
+              <rect x="20" y="96" width="132" height="36" rx="5" class="trk-body" />
+              <circle cx="50" cy="132" r="20" class="trk-wheel" />
+              <circle cx="122" cy="127" r="25" class="trk-wheel" />
+              <rect x="152" y="138" width="28" height="12" class="trk-mower" />
+            </g>
+            <g class="trk-fawn">
+              <path d="M884 96 h-14 v14 M916 96 h14 v14 M884 156 h-14 v-14 M916 156 h14 v-14" />
+              <ellipse cx="900" cy="141" rx="20" ry="10" />
+              <text x="900" y="82" text-anchor="middle">Faon, à 9,5 m</text>
+            </g>
+          </svg>
 
-            <button type="button" class="chapter-btn" data-idx="1">
-              <span class="chapter-dot" aria-hidden="true"></span>
-              <div class="chapter-meta">
-                <strong>Suivi automatique du tracteur</strong>
-              </div>
-            </button>
-
-            <button type="button" class="chapter-btn" data-idx="2">
-              <span class="chapter-dot" aria-hidden="true"></span>
-              <div class="chapter-meta">
-                <strong>Évitement des arbres en bordure</strong>
-              </div>
-            </button>
-
-            <button type="button" class="chapter-btn" data-idx="3">
-              <span class="chapter-dot" aria-hidden="true"></span>
-              <div class="chapter-meta">
-                <strong>Repérage d'un faon et alerte cabine</strong>
-              </div>
-            </button>
-
-            <button type="button" class="chapter-btn" data-idx="4">
-              <span class="chapter-dot" aria-hidden="true"></span>
-              <div class="chapter-meta">
-                <strong>Mise à l'abri sans contact humain</strong>
-              </div>
-            </button>
-
-            <button type="button" class="chapter-btn" data-idx="5">
-              <span class="chapter-dot" aria-hidden="true"></span>
-              <div class="chapter-meta">
-                <strong>Retour sur le toit pour changer la batterie</strong>
-              </div>
-            </button>
-          </div>
+          <ol class="phases" id="phases">
+            <li><strong>1,4 m</strong><span>Détection et alerte radio, 0,43 s</span></li>
+            <li><strong>3,3 m</strong><span>Réaction du conducteur, 1 s</span></li>
+            <li><strong>1,7 m</strong><span>Freinage sur l'herbe, 0,5 s</span></li>
+            <li class="is-margin"><strong>3,0 m</strong><span>Marge restante avant le faon</span></li>
+          </ol>
         </div>
       </div>
     </section>
 
-    <!-- 4. LE DRONE EN 3D -->
-    <section class="section" id="drone-3d">
-      <div class="container">
-        <div class="section-head">
-          <h2>Le drone et ses composants</h2>
-          <p>
-            Conçu autour d'un châssis ouvert et modulaire, l'appareil peut être démonté et réutilisé par les étudiants de Polytech Grenoble.
-          </p>
+    <section class="scene drone" id="drone">
+      <div class="blade" aria-hidden="true"></div>
+      <div class="pin">
+        <div class="cad-canvas-wrap" id="cad-canvas-wrap">
+          <canvas id="drone-3d-canvas" aria-label="Modèle 3D du drone"></canvas>
+          <div class="cad-hover-tooltip hidden" id="cad-hover-tooltip"></div>
         </div>
 
-        <div class="viewer-toolbar">
-          <div class="view-tabs">
-            <button type="button" class="view-tab" id="btn-3d-assemble">Simuler le montage</button>
-            <button type="button" class="view-tab" id="btn-3d-explode">Vue éclatée</button>
-            <button type="button" class="view-tab" id="btn-3d-reset">Recentrer</button>
+        <div class="drone-head">
+          <h2>Ouvrez le drone</h2>
+          <p>Faites défiler pour séparer les pièces. Cliquez sur l'une d'elles pour savoir à quoi elle sert.</p>
+          <div class="seg" role="group" aria-label="Taille du châssis">
+            <button type="button" class="cad-size-btn active" data-cad-size="7">Essai, 7 pouces</button>
+            <button type="button" class="cad-size-btn" data-cad-size="10">Complet, 10 pouces</button>
           </div>
-
-          <div class="cad-frame-switch" role="group" aria-label="Taille du châssis">
-            <button type="button" class="cad-size-btn active" data-cad-size="7">Modèle d'essai 7" (~20 min)</button>
-            <button type="button" class="cad-size-btn" data-cad-size="10">Modèle complet 10" (~32 min)</button>
-          </div>
+          <button type="button" class="more-btn" id="btn-3d-assemble">Voir le montage</button>
+          <p class="cad-step" id="cad-step-badge" aria-live="polite"></p>
         </div>
 
-        <div class="cad-layout">
-          <div class="cad-stage-card">
-            <div class="cad-canvas-wrap" id="cad-canvas-wrap">
-              <canvas id="drone-3d-canvas"></canvas>
-              <div class="cad-hover-tooltip hidden" id="cad-hover-tooltip"></div>
-              <div class="cad-overlay-top">
-                <span class="cad-badge" id="cad-step-badge">Assemblage complet · 8 composants</span>
-              </div>
-            </div>
+        <div class="parts" id="cad-parts-list" role="group" aria-label="Pièces du drone"></div>
 
-            <div class="cad-slider-bar">
-              <label for="explode-slider">Écarter les pièces</label>
-              <input type="range" id="explode-slider" min="0" max="100" value="0" />
-              <span class="cad-slider-val" id="explode-value">0 %</span>
-            </div>
-
-            <div class="showcase-caption">
-              <div class="caption-top">
-                <h3 id="cad-part-title">Modèle d'essai 7" — Vue d'ensemble</h3>
-                <div class="caption-right">
-                  <span class="spec-pill" id="cad-part-specs">Autonomie ~20 min · Batterie 6S1P</span>
-                  <button type="button" class="close-btn hidden" id="btn-3d-close-detail" aria-label="Fermer le détail du composant">×</button>
-                </div>
-              </div>
-              <p id="cad-part-desc"></p>
-            </div>
-          </div>
-
-          <div class="chapter-nav" id="cad-parts-list" role="group" aria-label="Composants du drone"></div>
-        </div>
+        <aside class="part-card hidden" id="part-card" aria-live="polite">
+          <button type="button" class="card-close" id="btn-3d-close-detail" aria-label="Fermer">×</button>
+          <h3 id="cad-part-title"></h3>
+          <p class="part-specs" id="cad-part-specs"></p>
+          <p id="cad-part-desc"></p>
+        </aside>
       </div>
     </section>
 
-    <!-- 5. COMMENT LE SYSTÈME FONCTIONNE -->
-    <section class="section section-stone" id="fonctionnement">
-      <div class="container">
-        <div class="section-head">
-          <h2>Comment le système fonctionne</h2>
-          <p>
-            Quatre briques matérielles et logicielles assurent la détection et l'alerte sans connexion Internet.
-          </p>
-        </div>
+    <section class="scene budget" id="materiel">
+      <div class="blade" aria-hidden="true"></div>
+      <div class="wrap">
+        <h2>Ce que coûte le drone</h2>
+        <p class="lead">Sans le Raspberry Pi 5 (150 à 200 €), que l'école possède déjà.</p>
 
-        <div class="accordion-list" id="arch-accordion">
-          <div class="accordion-item">
-            <button type="button" class="accordion-trigger" aria-expanded="false" aria-controls="acc-panel-0">
-              <span class="accordion-title">Entraînement sur images de synthèse</span>
-              <span class="accordion-icon" aria-hidden="true">+</span>
-            </button>
-            <div class="accordion-panel hidden" id="acc-panel-0" role="region">
-              <p>
-                Pour apprendre au programme de détection à reconnaître un faon caché dans la végétation sans déranger de vrais animaux, nous avons créé une prairie virtuelle sous NVIDIA Isaac Sim et Pegasus Simulator (environ 71 000 touffes d'herbe et 550 arbres). Cette scène a permis de générer plus de 3 500 images d'entraînement déjà annotées automatiquement.
-              </p>
-            </div>
-          </div>
-
-          <div class="accordion-item">
-            <button type="button" class="accordion-trigger" aria-expanded="false" aria-controls="acc-panel-1">
-              <span class="accordion-title">Reconnaissance d'image embarquée à bord</span>
-              <span class="accordion-icon" aria-hidden="true">+</span>
-            </button>
-            <div class="accordion-panel hidden" id="acc-panel-1" role="region">
-              <p>
-                Un mini-ordinateur Raspberry Pi 5 relié à deux caméras (Sony IMX708 12 mégapixels) analyse les images directement sur le drone. Le modèle de détection YOLO26n optimisé tourne à environ 8 images par seconde et confirme chaque détection sur 3 images consécutives pour éviter les fausses alertes.
-              </p>
-            </div>
-          </div>
-
-          <div class="accordion-item">
-            <button type="button" class="accordion-trigger" aria-expanded="false" aria-controls="acc-panel-2">
-              <span class="accordion-title">Pilotage relatif et évitement d'obstacles</span>
-              <span class="accordion-icon" aria-hidden="true">+</span>
-            </button>
-            <div class="accordion-panel hidden" id="acc-panel-2" role="region">
-              <p>
-                Le contrôleur de vol (GEPRC F405) maintient le drone à 9,5 mètres devant le tracteur en suivant un repère visuel (marqueur ArUco) fixé à l'avant, ce qui évite le coût d'un GPS centimétrique. Un télémètre laser rotatif à 360° (Slamtec RPLiDAR C1) détecte les arbres en bout de champ lors des demi-tours.
-              </p>
-            </div>
-          </div>
-
-          <div class="accordion-item">
-            <button type="button" class="accordion-trigger" aria-expanded="false" aria-controls="acc-panel-3">
-              <span class="accordion-title">Alerte radio directe vers le tracteur</span>
-              <span class="accordion-icon" aria-hidden="true">+</span>
-            </button>
-            <div class="accordion-panel hidden" id="acc-panel-3" role="region">
-              <p>
-                Deux émetteurs radio longue portée (cartes Heltec LoRa sur la fréquence libre 868 MHz) relient le drone à la cabine du tracteur, même en zone blanche sans réseau mobile. Dès qu'un faon est confirmé, un écran et un avertisseur sonore de 95 dB alertent immédiatement le conducteur.
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 6. MATÉRIEL ET BUDGET -->
-    <section class="section" id="budget">
-      <div class="container">
-        <div class="section-head">
-          <h2>Matériel et budget</h2>
-          <p>
-            Deux configurations modulaires réutilisables à Polytech Grenoble : une base d'essai 7 pouces et une version complète 10 pouces.
-          </p>
-        </div>
-
-        <div class="budget-card">
-          <div class="budget-top">
-            <div class="bom-tabs" role="tablist" aria-label="Choix de la configuration">
-              <button type="button" class="bom-tab active" data-config="test7">
-                Version d'essai (7 pouces)
-              </button>
-              <button type="button" class="bom-tab" data-config="long10">
-                Version complète (10 pouces)
-              </button>
-            </div>
-
-            <div class="budget-kpis">
-              <div class="budget-kpi">
-                <span>Prix total matériel</span>
-                <strong id="bom-price-display">634,60 €</strong>
-              </div>
-              <div class="budget-kpi">
-                <span>Autonomie estimée</span>
-                <strong id="bom-autonomy-display">~20 min</strong>
-              </div>
-            </div>
-          </div>
-
-          <p class="budget-note" id="bom-summary-note">
-            Batterie 6S1P (4 200 mAh) · Hors Raspberry Pi 5 (150 à 200 €, déjà disponible à l'école).
-          </p>
-
-          <button
-            type="button"
-            class="btn btn-outline"
-            id="btn-toggle-bom"
-            aria-expanded="false"
-            aria-controls="bom-table-wrapper"
-          >
-            Afficher la liste des composants
+        <div class="offers" role="group" aria-label="Version du drone">
+          <button type="button" class="offer active" data-config="test7" aria-pressed="true">
+            <strong>634,60 €</strong>
+            <span>Version d'essai 7 pouces, environ 20 min de vol</span>
           </button>
+          <button type="button" class="offer" data-config="long10" aria-pressed="false">
+            <strong>764,38 €</strong>
+            <span>Version complète 10 pouces, environ 32 min de vol</span>
+          </button>
+        </div>
 
-          <div class="bom-table-wrapper hidden" id="bom-table-wrapper">
-            <div class="bom-scroll">
-              <table class="bom-table">
-                <thead>
-                  <tr>
-                    <th>Sous-système</th>
-                    <th>Référence matériel</th>
-                    <th>Rôle</th>
-                    <th class="right">Qté</th>
-                    <th class="right">Prix TTC</th>
-                  </tr>
-                </thead>
-                <tbody id="bom-body"></tbody>
-              </table>
-            </div>
-            <p class="bom-footnote" id="bom-footnote"></p>
+        <button type="button" class="more-btn" id="btn-toggle-bom" aria-expanded="false" aria-controls="bom-wrap">Voir la liste des pièces</button>
+        <div class="bom hidden" id="bom-wrap">
+          <div class="bom-scroll">
+            <table>
+              <thead><tr><th>Partie</th><th>Référence</th><th>Rôle</th><th class="right">Qté</th><th class="right">Prix TTC</th></tr></thead>
+              <tbody id="bom-body"></tbody>
+            </table>
           </div>
+          <p id="bom-footnote"></p>
         </div>
       </div>
     </section>
 
-    <!-- 7. ÉQUIPE -->
-    <section class="section section-stone" id="equipe">
-      <div class="container">
-        <div class="section-head">
-          <h2>L'équipe</h2>
-          <p>
-            Trois étudiants en 4<sup>e</sup> année à Polytech Grenoble (filière Informatique et Électronique des Systèmes Embarqués).
-          </p>
+    <section class="scene team" id="equipe">
+      <div class="blade" aria-hidden="true"></div>
+      <div class="wrap">
+        <h2>Trois étudiants de 4<sup>e</sup> année</h2>
+        <p class="lead">Polytech Grenoble, filière Informatique et électronique des systèmes embarqués.</p>
+        <div class="people">
+          <details>
+            <summary><strong>Arthur Abt</strong><span>Chef de projet, drone et électronique</span></summary>
+            <p>Coordination du projet, dimensionnement de la propulsion et des batteries, intégration du contrôleur de vol et du télémètre laser, conception des supports imprimés en 3D.</p>
+          </details>
+          <details>
+            <summary><strong>Nathan Carton</strong><span>Simulation et reconnaissance d'image</span></summary>
+            <p>Création de la prairie virtuelle sous Isaac Sim, entraînement et optimisation du modèle de détection sur Raspberry Pi 5, programmation des étapes de la mission.</p>
+          </details>
+          <details>
+            <summary><strong>Gabriel Palanché</strong><span>Liaison radio et essais terrain</span></summary>
+            <p>Communication radio entre le drone et la cabine, boîtier d'alerte du conducteur et organisation des tests en extérieur.</p>
+          </details>
         </div>
-
-        <div class="team-list">
-          <article class="team-row">
-            <div class="team-row-head">
-              <h3>Arthur Abt</h3>
-              <span class="team-role">Chef de projet · Architecture du drone et électronique</span>
-            </div>
-            <p>
-              Coordination du projet, dimensionnement propulsion et batteries, intégration du contrôleur de vol, du télémètre laser 360° et conception des supports imprimés 3D.
-            </p>
-          </article>
-
-          <article class="team-row">
-            <div class="team-row-head">
-              <h3>Nathan Carton</h3>
-              <span class="team-role">Simulation physique et reconnaissance d'image</span>
-            </div>
-            <p>
-              Création de la prairie virtuelle sous Isaac Sim, entraînement et optimisation du modèle de détection sur Raspberry Pi 5, et programmation des étapes autonomes de la mission.
-            </p>
-          </article>
-
-          <article class="team-row">
-            <div class="team-row-head">
-              <h3>Gabriel Palanché</h3>
-              <span class="team-role">Liaison radio et essais terrain</span>
-            </div>
-            <p>
-              Mise en place de la communication radio longue portée entre le drone et la cabine du tracteur, conception du boîtier d'alerte conducteur et organisation des tests en extérieur.
-            </p>
-          </article>
-        </div>
+        <footer>
+          <p>Fauche &amp; Faons</p>
+          <a href="https://github.com/nathancarton88-web/fauche-et-faons-isaac" target="_blank" rel="noopener">Code sur GitHub</a>
+        </footer>
       </div>
     </section>
 
   </main>
 
-  <footer class="site-footer">
-    <div class="container footer-inner">
-      <p class="footer-copy">Fauche &amp; Faons · Polytech Grenoble (filière IESE)</p>
-      <div class="footer-links">
-        <a href="#principe">Principe</a>
-        <a href="#simulation">Simulation</a>
-        <a href="#drone-3d">Drone 3D</a>
-        <a href="#budget">Matériel</a>
-        <a href="https://github.com/nathancarton88-web/fauche-et-faons-isaac" target="_blank" rel="noopener">GitHub</a>
-      </div>
-    </div>
-  </footer>
+  <dialog class="pitch" id="pitch" aria-label="Vidéo de présentation">
+    <button type="button" class="drawer-close" id="btn-pitch-close" aria-label="Fermer">×</button>
+    <div id="yt-container"></div>
+  </dialog>
 
-  <script type="module" src="app.js?v=12"></script>
+  <script type="module" src="app.js?v=20"></script>
 </body>
 </html>

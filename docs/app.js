@@ -4,124 +4,59 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
 /* ==========================================================================
-   FAUCHE & FAONS — Interface interactive & Jumeau matériel 3D
+   FAUCHE & FAONS : défilement, mission, menu, matériel, drone 3D
    ========================================================================== */
 
 const YOUTUBE_VIDEO_ID = "";
 
-const HOTSPOT_DETAILS = [
-  {
-    title: "Repérage visuel à basse altitude",
-    zoneId: "svg-zone-nadir",
-    html: `<p>À 6,5 mètres au-dessus de l'herbe, la caméra verticale distingue le pelage tacheté des faons entre les tiges. Le programme embarqué analyse environ 8 images par seconde et confirme chaque détection sur 3 images consécutives pour éviter les fausses alertes.</p>`
-  },
-  {
-    title: "Positionnement automatique devant le tracteur",
-    zoneId: "svg-zone-tracking",
-    html: `<p>Une caméra orientée vers l'arrière suit un repère visuel (marqueur ArUco) fixé à l'avant du tracteur. Le drone maintient ainsi une distance constante de 9,5 mètres devant la barre de fauche sans avoir besoin d'un GPS centimétrique coûteux.</p>`
-  },
-  {
-    title: "Détection des arbres et lisières à 360°",
-    zoneId: "svg-zone-lidar",
-    html: `<p>Un télémètre laser rotatif placé au sommet du drone surveille l'environnement sur 360° jusqu'à 12 mètres. Lors des demi-tours en bout de champ, il détecte les branches et les arbres pour contourner les obstacles automatiquement.</p>`
-  },
-  {
-    title: "Distances d'arrêt à 12 km/h et mise à l'abri",
-    zoneId: "svg-zone-braking",
-    html: `
-      <p>À 12 km/h (3,33 m/s), l'alerte radio déclenche le freinage du tracteur bien avant le drone, puis celui-ci reste en stationnaire pour guider la mise en caisse aérée sans contact humain :</p>
-      <div class="distance-grid">
-        <div class="distance-cell">
-          <span class="distance-label">Détection et alerte radio</span>
-          <strong class="distance-value">1,4 m</strong>
-          <span class="distance-time">~0,43 s (3 images + radio)</span>
-        </div>
-        <div class="distance-cell">
-          <span class="distance-label">Réaction conducteur</span>
-          <strong class="distance-value">3,3 m</strong>
-          <span class="distance-time">~1,0 s</span>
-        </div>
-        <div class="distance-cell">
-          <span class="distance-label">Freinage sur herbe</span>
-          <strong class="distance-value">1,7 m</strong>
-          <span class="distance-time">~0,5 s (arrêt à 6,5 m)</span>
-        </div>
-        <div class="distance-cell is-margin">
-          <span class="distance-label">Marge avant le faon</span>
-          <strong class="distance-value">+3,0 m</strong>
-          <span class="distance-time">Drone à 9,5 m devant</span>
-        </div>
-      </div>
-    `
-  }
-];
+const media = (n) => ({
+  clip: [`assets/chap_0${n}.mp4`, `assets/chap_0${n}_cine.jpg`],
+  nadir: [`assets/chap_0${n}_nadir.mp4`, `assets/chap_0${n}_nadir.jpg`],
+  rear: [`assets/chap_0${n}_rear.mp4`, `assets/chap_0${n}_rear.jpg`]
+});
 
-const SEQUENCES = [
+const STEPS = [
   {
-    title: "Décollage et balayage de départ",
-    metrics: "Hauteur 6,5 m · Tracteur à l'arrêt",
-    desc: "Avant que le tracteur n'avance, le drone décolle depuis le toit de la cabine et inspecte les premiers mètres devant la barre de coupe.",
-    clip: "assets/chap_01.mp4",
-    poster: "assets/chap_01_cine.jpg",
-    nadirClip: "assets/chap_01_nadir.mp4",
-    nadirPoster: "assets/chap_01_nadir.jpg",
-    rearClip: "assets/chap_01_rear.mp4",
-    rearPoster: "assets/chap_01_rear.jpg"
+    short: "Décollage",
+    title: "Il décolle avant que le tracteur parte",
+    text: "Depuis le toit de la cabine, il inspecte les premiers mètres devant la barre de coupe.",
+    more: "Ce premier balayage évite tout angle mort au démarrage d'une bande. Il est testé dans une prairie virtuelle sous NVIDIA Isaac Sim et Pegasus Simulator, avec environ 71 000 touffes d'herbe et 550 arbres.",
+    ...media(1)
   },
   {
-    title: "Suivi automatique du tracteur",
-    metrics: "Hauteur 6,5 m · Avancement 12 km/h · Distance 9,5 m",
-    desc: "Le tracteur progresse avec sa barre de fauche de 8 m de large pendant que le drone maintient 9,5 m d'avance grâce au repère visuel avant.",
-    clip: "assets/chap_02.mp4",
-    poster: "assets/chap_02_cine.jpg",
-    nadirClip: "assets/chap_02_nadir.mp4",
-    nadirPoster: "assets/chap_02_nadir.jpg",
-    rearClip: "assets/chap_02_rear.mp4",
-    rearPoster: "assets/chap_02_rear.jpg"
+    short: "Suivi",
+    title: "Il reste devant le tracteur",
+    text: "Une caméra tournée vers l'arrière suit un repère collé à l'avant du tracteur.",
+    more: "Le repère est un marqueur ArUco. Le contrôleur de vol GEPRC F405 garde le drone à 6,5 m de haut et 9,5 m devant la barre de fauche de 8 m, sans GPS centimétrique coûteux.",
+    ...media(2)
   },
   {
-    title: "Évitement des arbres en bordure",
-    metrics: "Télémètre laser 360° · Demi-tour en bout de parcelle",
-    desc: "À l'approche de la lisière boisée, le capteur laser 360° repère les arbres environnants et adapte la trajectoire du drone lors du demi-tour.",
-    clip: "assets/chap_03.mp4",
-    poster: "assets/chap_03_cine.jpg",
-    nadirClip: "assets/chap_03_nadir.mp4",
-    nadirPoster: "assets/chap_03_nadir.jpg",
-    rearClip: "assets/chap_03_rear.mp4",
-    rearPoster: "assets/chap_03_rear.jpg"
+    short: "Arbres",
+    title: "Il évite les arbres au demi-tour",
+    text: "Un laser rotatif mesure les obstacles tout autour de lui, jusqu'à 12 m.",
+    more: "Le capteur est un Slamtec RPLiDAR C1. En bout de parcelle, près de la lisière, il détecte les branches et les arbres et adapte la trajectoire.",
+    ...media(3)
   },
   {
-    title: "Repérage d'un faon et alerte cabine",
-    metrics: "Analyse ~8 images/s · Alerte radio 868 MHz · Arrêt en ~6,5 m",
-    desc: "La caméra orientée vers le sol repère un faon dans l'herbe et envoie une alerte radio instantanée pour stopper le tracteur avant la zone critique.",
-    clip: "assets/chap_04.mp4",
-    poster: "assets/chap_04_cine.jpg",
-    nadirClip: "assets/chap_04_nadir.mp4",
-    nadirPoster: "assets/chap_04_nadir.jpg",
-    rearClip: "assets/chap_04_rear.mp4",
-    rearPoster: "assets/chap_04_rear.jpg"
+    short: "Détection",
+    title: "Il repère le faon et prévient la cabine",
+    text: "La caméra tournée vers le sol reconnaît le faon dans l'herbe. Une alarme sonne dans le tracteur.",
+    more: "Un Raspberry Pi 5 et un capteur Sony IMX708 de 12 mégapixels analysent environ 8 images par seconde avec YOLO26n, entraîné sur plus de 3 500 images de synthèse. Il faut 3 images d'affilée pour confirmer. L'alerte passe par radio LoRa (868 MHz), sans réseau mobile, jusqu'à un écran et un avertisseur de 95 dB.",
+    ...media(4)
   },
   {
-    title: "Mise à l'abri sans contact humain",
-    metrics: "Stationnaire balise à 4,6 m · Transport en caisse aérée",
-    desc: "Le drone reste en vol stationnaire au-dessus du faon pour guider l'agriculteur qui le déplace dans une caisse ventilée jusqu'à la lisière.",
-    clip: "assets/chap_05.mp4",
-    poster: "assets/chap_05_cine.jpg",
-    nadirClip: "assets/chap_05_nadir.mp4",
-    nadirPoster: "assets/chap_05_nadir.jpg",
-    rearClip: "assets/chap_05_rear.mp4",
-    rearPoster: "assets/chap_05_rear.jpg"
+    short: "Mise à l'abri",
+    title: "Le faon part en caisse, sans être touché",
+    text: "Le drone reste au-dessus de lui pour guider l'agriculteur.",
+    more: "Le drone se maintient à 4,6 m. L'agriculteur place le faon dans une caisse ventilée, sans laisser d'odeur humaine, puis le relâche en lisière.",
+    ...media(5)
   },
   {
-    title: "Retour sur le toit pour changer la batterie",
-    metrics: "Plateforme toit 72 cm · Relais batterie rapide",
-    desc: "Sous le seuil critique de batterie, le drone se pose sur le toit du tracteur grâce à un repère visuel pour remplacer le pack batterie.",
-    clip: "assets/chap_06.mp4",
-    poster: "assets/chap_06_cine.jpg",
-    nadirClip: "assets/chap_06_nadir.mp4",
-    nadirPoster: "assets/chap_06_nadir.jpg",
-    rearClip: "assets/chap_06_rear.mp4",
-    rearPoster: "assets/chap_06_rear.jpg"
+    short: "Batterie",
+    title: "Il revient changer sa batterie",
+    text: "Quand elle faiblit, il se pose sur le toit du tracteur, puis repart.",
+    more: "Un second repère visuel guide l'atterrissage sur une plateforme de 72 cm. Le pack est remplacé rapidement et le drone reprend la parcelle.",
+    ...media(6)
   }
 ];
 
@@ -240,363 +175,319 @@ const DRONE_PARTS = [
   }
 ];
 
-let currentSeq = 0;
-let currentSource = "clip";
-let close3DDetailCallback = null;
+const $ = (id) => document.getElementById(id);
+const clamp = (v) => Math.max(0, Math.min(1, v));
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 document.addEventListener("DOMContentLoaded", () => {
-  initMobileNav();
-  initHeroMediaFallback();
-  initDiagramHotspots();
-  initChapterVideoFallback();
-  initSequenceControls();
-  initViewTabs();
-  initArchitectureAccordion();
-  initBomSwitcher();
-  initJuryButton();
+  initMenu();
+  initPitch();
+  const mission = initMission();
+  initBudget();
+  initScroll(mission);
+  initPresentation();
   initDrone3DViewer();
-  initGlobalEscapeAndPanelCoordination();
 });
 
-function closeAllDetailPanels(except = "") {
-  if (except !== "diagram") {
-    const panel = document.getElementById("diagram-detail-panel");
-    const stage = document.querySelector(".diagram-stage");
-    if (panel) panel.classList.add("hidden");
-    if (stage) stage.classList.remove("has-selection");
-    document.querySelectorAll(".svg-zone").forEach((z) => z.classList.remove("is-active"));
-    document.querySelectorAll(".principle-step-btn").forEach((btn) => {
-      btn.classList.remove("active");
-      btn.setAttribute("aria-expanded", "false");
-    });
-  }
-
-  if (except !== "3d" && typeof close3DDetailCallback === "function") {
-    close3DDetailCallback();
-  }
-
-  if (except !== "accordion") {
-    document.querySelectorAll(".accordion-trigger").forEach((btn) => {
-      btn.setAttribute("aria-expanded", "false");
-      const icon = btn.querySelector(".accordion-icon");
-      if (icon) icon.textContent = "+";
-      const target = document.getElementById(btn.getAttribute("aria-controls"));
-      if (target) target.classList.add("hidden");
-    });
-  }
-
-  if (except !== "bom") {
-    const bomBtn = document.getElementById("btn-toggle-bom");
-    const bomWrap = document.getElementById("bom-table-wrapper");
-    if (bomBtn && bomWrap && !bomWrap.classList.contains("hidden")) {
-      bomWrap.classList.add("hidden");
-      bomBtn.setAttribute("aria-expanded", "false");
-      bomBtn.textContent = "Afficher la liste des composants";
-    }
-  }
-}
-
-function initGlobalEscapeAndPanelCoordination() {
-  document.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape") return;
-    closeAllDetailPanels();
-    closeMobileNav();
+function initMenu() {
+  const drawer = $("drawer");
+  const links = [...drawer.querySelectorAll(".drawer-nav a")];
+  $("btn-menu").addEventListener("click", () => {
+    const current = links.filter((a) => document.querySelector(a.hash).getBoundingClientRect().top <= 10).pop();
+    links.forEach((a) => a.setAttribute("aria-current", String(a === current)));
+    drawer.showModal();
+  });
+  $("btn-menu-close").addEventListener("click", () => drawer.close());
+  drawer.addEventListener("click", (e) => {
+    if (e.target === drawer || e.target.closest("a")) drawer.close();
   });
 }
 
-function closeMobileNav() {
-  const btn = document.getElementById("btn-mobile-menu");
-  const panel = document.getElementById("mobile-nav-panel");
-  if (!btn || !panel) return;
-  panel.classList.add("hidden");
-  btn.setAttribute("aria-expanded", "false");
-  btn.textContent = "Menu";
+function initPitch() {
+  if (!YOUTUBE_VIDEO_ID) return;
+  const dialog = $("pitch");
+  $("btn-pitch").classList.remove("hidden");
+  $("btn-pitch").addEventListener("click", () => {
+    $("yt-container").innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${YOUTUBE_VIDEO_ID}?rel=0" title="Vidéo de présentation" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+    dialog.showModal();
+  });
+  $("btn-pitch-close").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("close", () => { $("yt-container").innerHTML = ""; });
 }
 
-function initMobileNav() {
-  const btn = document.getElementById("btn-mobile-menu");
-  const panel = document.getElementById("mobile-nav-panel");
-  if (!btn || !panel) return;
+/* ---------- La mission ---------- */
+function initMission() {
+  const stage = $("mission-stage");
+  const pin = stage.parentElement;
+  const layers = [...stage.querySelectorAll("video")];
+  const sweep = stage.querySelector(".sweep");
+  const rail = $("rail");
+  const moreBtn = $("step-more-btn");
+  const views = [...document.querySelectorAll(".view-switch [data-source]")];
+  let step = -1;
+  let source = "clip";
+  let front = 0;
+  let visible = false;
+  let paused = reducedMotion;
+
+  rail.innerHTML = STEPS.map((s) => `<li><button type="button" aria-label="${s.short}"><i></i><span>${s.short}</span></button></li>`).join("");
+  const dots = [...rail.querySelectorAll("button")];
+
+  const sync = () => {
+    layers.forEach((v, i) => {
+      if (i === front && visible && !paused) v.play().catch(() => {});
+      else v.pause();
+    });
+  };
+
+  const show = () => {
+    const [src, poster] = STEPS[step][source];
+    const current = layers[front];
+    pin.classList.toggle("sensor", source !== "clip");
+    if (current.getAttribute("src") === src) return;
+
+    const first = !current.getAttribute("src");
+    const next = first ? current : layers[1 - front];
+    next.poster = poster;
+    next.src = src;
+    next.load();
+
+    if (!first) {
+      layers.forEach((v) => v.classList.remove("is-on", "is-under", "wipe"));
+      current.classList.add("is-under");
+      current.pause();
+      void next.offsetWidth;
+      next.classList.add("is-on", "wipe");
+      front = 1 - front;
+      sweep.classList.remove("run");
+      void sweep.offsetWidth;
+      sweep.classList.add("run");
+    }
+    sync();
+  };
+
+  layers[0].addEventListener("animationend", () => layers[1].classList.remove("is-under"));
+  layers[1].addEventListener("animationend", () => layers[0].classList.remove("is-under"));
+
+  const setStep = (i) => {
+    if (i === step) return;
+    step = i;
+    const s = STEPS[i];
+    $("step-title").textContent = s.title;
+    $("step-text").textContent = s.text;
+    $("step-more").textContent = s.more;
+    $("step-more").classList.add("hidden");
+    pin.classList.remove("more-open");
+    moreBtn.setAttribute("aria-expanded", "false");
+    moreBtn.textContent = "En savoir plus";
+    dots.forEach((d, k) => d.setAttribute("aria-current", k === i ? "step" : "false"));
+    show();
+  };
+
+  moreBtn.addEventListener("click", () => {
+    const open = $("step-more").classList.toggle("hidden") === false;
+    pin.classList.toggle("more-open", open);
+    moreBtn.setAttribute("aria-expanded", String(open));
+    moreBtn.textContent = open ? "Fermer le détail" : "En savoir plus";
+  });
+
+  views.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      source = btn.dataset.source;
+      views.forEach((b) => {
+        b.classList.toggle("active", b === btn);
+        b.setAttribute("aria-pressed", String(b === btn));
+      });
+      show();
+    });
+  });
+
+  const pauseBtn = $("btn-pause");
+  const labelPause = () => {
+    pauseBtn.textContent = paused ? "Lecture" : "Pause";
+    pauseBtn.setAttribute("aria-pressed", String(paused));
+  };
+  pauseBtn.addEventListener("click", () => {
+    paused = !paused;
+    labelPause();
+    sync();
+  });
+  labelPause();
+
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    sync();
+  }).observe(pin.parentElement);
+
+  setStep(0);
+
+  return {
+    dots,
+    progress(p) {
+      const x = p * STEPS.length;
+      setStep(Math.min(STEPS.length - 1, Math.floor(x)));
+      dots.forEach((d, k) => d.style.setProperty("--fill", clamp(x - k).toFixed(3)));
+    }
+  };
+}
+
+/* ---------- Arrêt du tracteur ---------- */
+function initBraking() {
+  const PX_PER_M = (900 - 180) / 9.5; // de l'avant de la barre (x = 180) au faon
+  const STOPS = [1.4, 4.7, 6.4];
+  const LABELS = ["L'alerte radio part", "Le conducteur réagit", "Le tracteur freine", "Arrêté avant le faon"];
+  const ticks = document.querySelector(".trk-ticks");
+  ticks.innerHTML = [0, 2, 4, 6, 8]
+    .map((m) => `<line x1="${180 + m * PX_PER_M}" y1="152" x2="${180 + m * PX_PER_M}" y2="164"/><text x="${180 + m * PX_PER_M}" y="184" text-anchor="middle">${m} m</text>`)
+    .join("");
+  const phases = [...$("phases").children];
+
+  return (p) => {
+    const travel = clamp((p - 0.08) / 0.72) * 6.5;
+    const stopped = travel >= 6.49;
+    const phase = stopped ? 3 : STOPS.findIndex((s) => travel < s);
+    const index = phase === -1 ? 2 : phase;
+    $("trk-tractor").setAttribute("transform", `translate(${(travel * PX_PER_M).toFixed(1)} 0)`);
+    $("odo").textContent = `${travel.toFixed(1).replace(".", ",")} m`;
+    $("odo-label").textContent = LABELS[index];
+    phases.forEach((li, k) => li.classList.toggle("lit", k <= index));
+    $("trk-margin").classList.toggle("lit", stopped);
+  };
+}
+
+/* ---------- Défilement ---------- */
+function initScroll(mission) {
+  const scenes = [...document.querySelectorAll(".scene")];
+  const braking = initBraking();
+
+  const statement = $("statement-text");
+  statement.innerHTML = statement.textContent.trim().split(" ").map((w) => `<span>${w}</span>`).join(" ");
+  const words = [...statement.children];
+
+  let queued = false;
+  const update = () => {
+    queued = false;
+    const vh = window.innerHeight;
+    const rects = scenes.map((s) => s.getBoundingClientRect());
+
+    scenes.forEach((scene, i) => {
+      const rect = rects[i];
+      const pin = scene.querySelector(".pin");
+      const next = rects[i + 1];
+      scene.querySelector(".blade")?.style.setProperty("--spin", `${Math.round(-rect.top * 0.5)}px`);
+      if (!pin) return;
+
+      // Part de la scène recouverte par la suivante
+      pin.style.setProperty("--cover", next ? clamp((vh - next.top) / vh).toFixed(3) : "0");
+
+      // Avancement dans la scène, avant qu'elle soit recouverte
+      const p = clamp(-rect.top / Math.max(1, rect.height - 2 * pin.offsetHeight));
+      if (scene.classList.contains("statement")) {
+        const lit = Math.round(clamp(p / 0.8) * words.length);
+        words.forEach((w, k) => w.classList.toggle("lit", k < lit));
+      }
+      if (scene.classList.contains("mission")) mission.progress(Math.min(0.999, p));
+      if (scene.classList.contains("braking")) braking(p);
+      if (scene.classList.contains("drone")) document.dispatchEvent(new CustomEvent("drone:progress", { detail: p }));
+    });
+  };
+
+  const queue = () => {
+    if (!queued) {
+      queued = true;
+      requestAnimationFrame(update);
+    }
+  };
+  window.addEventListener("scroll", queue, { passive: true });
+  window.addEventListener("resize", queue);
+
+  mission.dots.forEach((dot, k) => {
+    dot.addEventListener("click", () => window.scrollTo({ top: stopAt($("mission"), (k + 0.15) / STEPS.length) }));
+  });
+
+  update();
+}
+
+// Position de défilement correspondant à un avancement donné dans une scène
+function stopAt(scene, p) {
+  const pin = scene.querySelector(".pin");
+  const top = scene.getBoundingClientRect().top + window.scrollY;
+  return pin ? top + p * (scene.offsetHeight - 2 * pin.offsetHeight) : top;
+}
+
+/* ---------- Mode présentation : plein écran et flèches ---------- */
+function initPresentation() {
+  const btn = $("btn-present");
+  let active = false;
+
+  const set = (on) => {
+    active = on;
+    btn.setAttribute("aria-pressed", String(on));
+    btn.textContent = on ? "Quitter la présentation" : "Mode présentation";
+  };
 
   btn.addEventListener("click", () => {
-    const isOpen = !panel.classList.contains("hidden");
-    if (isOpen) {
-      closeMobileNav();
-    } else {
-      panel.classList.remove("hidden");
-      btn.setAttribute("aria-expanded", "true");
-      btn.textContent = "Fermer";
-    }
+    set(!active);
+    $("drawer").close();
+    if (active) document.documentElement.requestFullscreen?.().catch(() => {});
+    else if (document.fullscreenElement) document.exitFullscreen();
+  });
+  document.addEventListener("fullscreenchange", () => {
+    if (!document.fullscreenElement) set(false);
   });
 
-  panel.querySelectorAll("a").forEach((link) => {
-    link.addEventListener("click", closeMobileNav);
+  document.addEventListener("keydown", (e) => {
+    if (!active) return;
+    const dir = ["ArrowRight", "PageDown", " "].includes(e.key) ? 1 : ["ArrowLeft", "PageUp"].includes(e.key) ? -1 : 0;
+    if (!dir) return;
+    e.preventDefault();
+    const [hero, statement, mission, braking, drone, budget, team] = document.querySelectorAll(".scene");
+    const stops = [
+      stopAt(hero, 0),
+      stopAt(statement, 0.9),
+      ...STEPS.map((_, k) => stopAt(mission, (k + 0.15) / STEPS.length)),
+      stopAt(braking, 0.92),
+      stopAt(drone, 0),
+      stopAt(drone, 0.85),
+      stopAt(budget, 0),
+      stopAt(team, 0)
+    ];
+    const y = window.scrollY;
+    const target = dir > 0 ? stops.find((s) => s > y + 4) : [...stops].reverse().find((s) => s < y - 4);
+    if (target !== undefined) window.scrollTo({ top: target });
   });
 }
 
-function initDiagramHotspots() {
-  const buttons = document.querySelectorAll(".principle-step-btn");
-  const panel = document.getElementById("diagram-detail-panel");
-  const titleEl = document.getElementById("diagram-detail-title");
-  const bodyEl = document.getElementById("diagram-detail-body");
-  const stage = document.querySelector(".diagram-stage");
-  if (!buttons.length || !panel) return;
+/* ---------- Matériel ---------- */
+function initBudget() {
+  const offers = [...document.querySelectorAll(".offer")];
+  const toggle = $("btn-toggle-bom");
 
-  buttons.forEach((btn) => {
+  const render = (key) => {
+    const cfg = BOM_CONFIGS[key];
+    $("bom-footnote").textContent = cfg.footnote;
+    $("bom-body").innerHTML = cfg.rows
+      .map(([cat, ref, role, qty, price]) => `<tr><td>${cat}</td><td><strong>${ref}</strong></td><td>${role}</td><td class="right">${qty}</td><td class="right">${price}</td></tr>`)
+      .join("");
+  };
+
+  offers.forEach((btn) => {
     btn.addEventListener("click", () => {
-      const idx = Number(btn.dataset.hotspot);
-      const wasActive = btn.classList.contains("active");
-
-      closeAllDetailPanels("diagram");
-
-      if (wasActive) {
-        return;
-      }
-
-      buttons.forEach((b) => {
+      offers.forEach((b) => {
         b.classList.toggle("active", b === btn);
-        b.setAttribute("aria-expanded", b === btn ? "true" : "false");
+        b.setAttribute("aria-pressed", String(b === btn));
       });
-
-      const info = HOTSPOT_DETAILS[idx];
-      titleEl.textContent = info.title;
-      bodyEl.innerHTML = info.html;
-      if (stage) stage.classList.add("has-selection");
-      document.querySelectorAll(".svg-zone").forEach((z) => {
-        z.classList.toggle("is-active", z.id === info.zoneId);
-      });
-      panel.classList.remove("hidden");
+      render(btn.dataset.config);
     });
   });
 
-  panel.querySelector("[data-close-panel]")?.addEventListener("click", () => {
-    closeAllDetailPanels();
-  });
-}
-
-function initArchitectureAccordion() {
-  const triggers = document.querySelectorAll(".accordion-trigger");
-  triggers.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const isExpanded = btn.getAttribute("aria-expanded") === "true";
-      closeAllDetailPanels("accordion");
-
-      triggers.forEach((other) => {
-        other.setAttribute("aria-expanded", "false");
-        const icon = other.querySelector(".accordion-icon");
-        if (icon) icon.textContent = "+";
-        const p = document.getElementById(other.getAttribute("aria-controls"));
-        if (p) p.classList.add("hidden");
-      });
-
-      if (!isExpanded) {
-        btn.setAttribute("aria-expanded", "true");
-        const icon = btn.querySelector(".accordion-icon");
-        if (icon) icon.textContent = "−";
-        const target = document.getElementById(btn.getAttribute("aria-controls"));
-        if (target) target.classList.remove("hidden");
-      }
-    });
-  });
-}
-
-function initHeroMediaFallback() {
-  const heroVideo = document.getElementById("hero-video");
-  const heroSource = heroVideo ? heroVideo.querySelector("source") : null;
-  const heroImg = document.getElementById("hero-fallback-img");
-  const placeholder = document.getElementById("hero-placeholder");
-
-  if (!heroVideo) return;
-
-  const showImg = () => {
-    heroVideo.classList.add("hidden");
-    heroImg.classList.remove("hidden");
-  };
-
-  heroVideo.addEventListener("error", showImg);
-  if (heroSource) heroSource.addEventListener("error", showImg);
-
-  heroImg.addEventListener("error", () => {
-    heroImg.classList.add("hidden");
-    placeholder?.classList.remove("hidden");
-  });
-}
-
-function initChapterVideoFallback() {
-  const video = document.getElementById("chapter-video");
-  const source = document.getElementById("chapter-video-src");
-  const videoBox = document.getElementById("sim-video-box");
-  const imageBox = document.getElementById("sim-image-box");
-
-  if (!video || !source) return;
-
-  const fallbackToPoster = () => {
-    if (currentSource === "youtube") return;
-    const seq = SEQUENCES[currentSeq];
-    const img = document.getElementById("chapter-sensor-img");
-    img.src =
-      currentSource === "nadir"
-        ? seq.nadirPoster
-        : currentSource === "rear"
-        ? seq.rearPoster
-        : seq.poster;
-    videoBox.classList.add("hidden");
-    imageBox.classList.remove("hidden");
-  };
-
-  video.addEventListener("error", fallbackToPoster);
-  source.addEventListener("error", fallbackToPoster);
-}
-
-function initSequenceControls() {
-  const buttons = document.querySelectorAll("#chapter-nav .chapter-btn");
-  buttons.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      currentSeq = Number(btn.dataset.idx);
-      buttons.forEach((b, i) => b.classList.toggle("active", i === currentSeq));
-      updateShowcase();
-    });
-  });
-  updateShowcase();
-}
-
-function initViewTabs() {
-  const pitchTab = document.getElementById("tab-pitch-video");
-  if (pitchTab && YOUTUBE_VIDEO_ID) {
-    pitchTab.classList.remove("hidden");
-  }
-
-  const tabs = document.querySelectorAll("#simulation .view-tab");
-  tabs.forEach((tab) => {
-    tab.addEventListener("click", () => {
-      currentSource = tab.dataset.source;
-      tabs.forEach((t) => t.classList.toggle("active", t === tab));
-      updateShowcase();
-    });
-  });
-}
-
-function updateShowcase() {
-  const seq = SEQUENCES[currentSeq];
-
-  document.getElementById("chap-title").textContent = seq.title;
-  document.getElementById("chap-metrics").textContent = seq.metrics;
-  document.getElementById("chap-desc").textContent = seq.desc;
-
-  const videoBox = document.getElementById("sim-video-box");
-  const imageBox = document.getElementById("sim-image-box");
-  const ytBox = document.getElementById("sim-youtube-box");
-
-  videoBox.classList.add("hidden");
-  imageBox.classList.add("hidden");
-  ytBox.classList.add("hidden");
-
-  if (currentSource === "youtube" && YOUTUBE_VIDEO_ID) {
-    ytBox.classList.remove("hidden");
-    const container = document.getElementById("yt-container");
-    container.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${YOUTUBE_VIDEO_ID}?rel=0" title="Vidéo de présentation Fauche et Faons" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
-    return;
-  }
-
-  videoBox.classList.remove("hidden");
-  const isSensor = currentSource === "nadir" || currentSource === "rear";
-  videoBox.classList.toggle("sensor-fit", isSensor);
-
-  const video = document.getElementById("chapter-video");
-  const source = document.getElementById("chapter-video-src");
-
-  const targetClip =
-    currentSource === "nadir"
-      ? seq.nadirClip
-      : currentSource === "rear"
-      ? seq.rearClip
-      : seq.clip;
-
-  const targetPoster =
-    currentSource === "nadir"
-      ? seq.nadirPoster
-      : currentSource === "rear"
-      ? seq.rearPoster
-      : seq.poster;
-
-  video.poster = targetPoster;
-  if (source.getAttribute("src") !== targetClip) {
-    source.setAttribute("src", targetClip);
-    video.load();
-    video.play().catch(() => {});
-  }
-}
-
-function initBomSwitcher() {
-  const tabs = document.querySelectorAll(".bom-tab");
-  tabs.forEach((tab) => {
-    tab.addEventListener("click", () => {
-      tabs.forEach((t) => t.classList.toggle("active", t === tab));
-      renderBomConfig(tab.dataset.config);
-    });
+  toggle.addEventListener("click", () => {
+    const open = $("bom-wrap").classList.toggle("hidden") === false;
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.textContent = open ? "Masquer la liste des pièces" : "Voir la liste des pièces";
   });
 
-  const toggleBtn = document.getElementById("btn-toggle-bom");
-  const wrapper = document.getElementById("bom-table-wrapper");
-  if (toggleBtn && wrapper) {
-    toggleBtn.addEventListener("click", () => {
-      const isHidden = wrapper.classList.contains("hidden");
-      closeAllDetailPanels("bom");
-      if (isHidden) {
-        wrapper.classList.remove("hidden");
-        toggleBtn.setAttribute("aria-expanded", "true");
-        toggleBtn.textContent = "Masquer la liste des composants";
-      } else {
-        wrapper.classList.add("hidden");
-        toggleBtn.setAttribute("aria-expanded", "false");
-        toggleBtn.textContent = "Afficher la liste des composants";
-      }
-    });
-  }
-
-  renderBomConfig("test7");
-}
-
-function renderBomConfig(key) {
-  const cfg = BOM_CONFIGS[key];
-  document.getElementById("bom-autonomy-display").textContent = cfg.autonomy;
-  document.getElementById("bom-price-display").textContent = cfg.price;
-  document.getElementById("bom-summary-note").textContent = cfg.summaryNote;
-  document.getElementById("bom-footnote").textContent = cfg.footnote;
-
-  const tbody = document.getElementById("bom-body");
-  tbody.innerHTML = cfg.rows
-    .map(
-      ([cat, ref, role, qty, price]) => `
-      <tr>
-        <td>${cat}</td>
-        <td><strong>${ref}</strong></td>
-        <td>${role}</td>
-        <td class="right">${qty}</td>
-        <td class="right"><strong>${price}</strong></td>
-      </tr>`
-    )
-    .join("");
-}
-
-function initJuryButton() {
-  const toggleJury = () => {
-    const active = document.body.classList.toggle("jury-mode");
-    const btnDesk = document.getElementById("btn-jury");
-    const btnMob = document.getElementById("btn-jury-mobile");
-    if (btnDesk) {
-      btnDesk.classList.toggle("active", active);
-      btnDesk.setAttribute("aria-pressed", active ? "true" : "false");
-    }
-    if (btnMob) {
-      btnMob.classList.toggle("active", active);
-      btnMob.textContent = active ? "Mode présentation (actif)" : "Mode présentation";
-    }
-    closeMobileNav();
-  };
-
-  document.getElementById("btn-jury")?.addEventListener("click", toggleJury);
-  document.getElementById("btn-jury-mobile")?.addEventListener("click", toggleJury);
+  render("test7");
 }
 
 /* ==========================================================================
@@ -651,6 +542,7 @@ function initDrone3DViewer() {
   const wrap = document.getElementById("cad-canvas-wrap");
   const tooltip = document.getElementById("cad-hover-tooltip");
   const closeDetailBtn = document.getElementById("btn-3d-close-detail");
+  const card = document.getElementById("part-card");
   if (!canvas || !wrap) return;
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
@@ -669,6 +561,7 @@ function initDrone3DViewer() {
   scene.environmentIntensity = 0.72;
 
   const camera = new THREE.PerspectiveCamera(36, wrap.clientWidth / wrap.clientHeight, 0.1, 50);
+  const BASE_DISTANCE = 5.2;
   const DEFAULT_CAM_POS = new THREE.Vector3(3.35, 2.25, 3.55);
   const DEFAULT_TARGET = new THREE.Vector3(0, 0.18, 0);
   camera.position.copy(DEFAULT_CAM_POS);
@@ -677,15 +570,12 @@ function initDrone3DViewer() {
   controls.enableDamping = true;
   controls.dampingFactor = 0.06;
   controls.minDistance = 1.65;
-  controls.maxDistance = 9.5;
+  controls.maxDistance = 30;
+  controls.enableZoom = false;
+  controls.enablePan = false;
+  canvas.style.touchAction = "pan-y";
   controls.target.copy(DEFAULT_TARGET);
 
-  let desiredCamPos = null;
-  let desiredTarget = null;
-  controls.addEventListener("start", () => {
-    desiredCamPos = null;
-    desiredTarget = null;
-  });
 
   const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
   keyLight.position.set(4.5, 7.5, 4.2);
@@ -1078,11 +968,6 @@ function initDrone3DViewer() {
       line.visible = factor > 0.04 || assemblyAnimActive;
     });
 
-    const pct = Math.round(factor * 100);
-    const slider = document.getElementById("explode-slider");
-    const valEl = document.getElementById("explode-value");
-    if (slider) slider.value = String(pct);
-    if (valEl) valEl.textContent = `${pct} %`;
   }
 
   function updateHighlights() {
@@ -1101,76 +986,34 @@ function initDrone3DViewer() {
     });
   }
 
-  function selectPart(partId, keepOtherPanels = false) {
+  function selectPart(partId) {
     selectedPartId = partId;
     const part = DRONE_PARTS.find((p) => p.id === partId);
 
-    if (part && !keepOtherPanels) {
-      closeAllDetailPanels("3d");
-    }
-
-    document.querySelectorAll("#cad-parts-list .chapter-btn").forEach((btn) => {
+    document.querySelectorAll("#cad-parts-list button").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.partId === partId);
+      btn.setAttribute("aria-pressed", String(btn.dataset.partId === partId));
     });
-
     updateHighlights();
+    card.classList.toggle("hidden", !part);
+    if (!part) return;
 
-    const titleEl = document.getElementById("cad-part-title");
-    const specsEl = document.getElementById("cad-part-specs");
-    const descEl = document.getElementById("cad-part-desc");
-
-    if (!part) {
-      titleEl.textContent =
-        cadSize === 10
-          ? "Modèle complet 10\" — Vue d'ensemble"
-          : "Modèle d'essai 7\" — Vue d'ensemble";
-      specsEl.textContent =
-        cadSize === 10
-          ? "Autonomie ~32 min · Batterie 6S2P"
-          : "Autonomie ~20 min · Batterie 6S1P";
-      descEl.textContent = "";
-      closeDetailBtn?.classList.add("hidden");
-      desiredTarget = DEFAULT_TARGET.clone();
-      return;
-    }
-
-    titleEl.textContent = part.name;
-    specsEl.textContent = cadSize === 10 ? part.specs10 : part.specs7;
-    descEl.textContent = part.desc;
-    closeDetailBtn?.classList.remove("hidden");
-
-    const grp = partGroups[partId];
-    if (grp) {
-      desiredTarget = grp.position.clone();
-      const dir = camera.position.clone().sub(controls.target).normalize();
-      desiredCamPos = desiredTarget.clone().addScaledVector(dir, 2.85);
-    }
+    document.getElementById("cad-part-title").textContent = part.name;
+    document.getElementById("cad-part-specs").textContent = cadSize === 10 ? part.specs10 : part.specs7;
+    document.getElementById("cad-part-desc").textContent = part.desc;
   }
 
-  close3DDetailCallback = () => {
-    if (selectedPartId !== null) {
-      selectPart(null, true);
-    }
-  };
-
-  closeDetailBtn?.addEventListener("click", () => {
-    selectPart(null, true);
+  closeDetailBtn?.addEventListener("click", () => selectPart(null));
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") selectPart(null);
   });
 
   function renderPartsSidebar() {
     const listEl = document.getElementById("cad-parts-list");
-    if (!listEl) return;
     listEl.innerHTML = DRONE_PARTS.map(
-      (p) => `
-      <button type="button" class="chapter-btn ${selectedPartId === p.id ? "active" : ""}" data-part-id="${p.id}">
-        <span class="chapter-dot" aria-hidden="true"></span>
-        <div class="chapter-meta">
-          <strong>${p.name}</strong>
-        </div>
-      </button>`
+      (p) => `<button type="button" data-part-id="${p.id}" class="${selectedPartId === p.id ? "active" : ""}">${p.name}</button>`
     ).join("");
-
-    listEl.querySelectorAll(".chapter-btn").forEach((btn) => {
+    listEl.querySelectorAll("button").forEach((btn) => {
       btn.addEventListener("click", () => {
         const id = btn.dataset.partId;
         selectPart(selectedPartId === id ? null : id);
@@ -1178,21 +1021,11 @@ function initDrone3DViewer() {
     });
   }
 
-  const slider = document.getElementById("explode-slider");
-  slider?.addEventListener("input", () => {
-    assemblyAnimActive = false;
-    targetExplode = Number(slider.value) / 100;
-    explodeFactor = targetExplode;
-    applyExplodeState(explodeFactor);
-    document.getElementById("cad-step-badge").textContent =
-      explodeFactor > 0.05 ? `Vue éclatée · ${Math.round(explodeFactor * 100)} %` : "Assemblage complet · 8 composants";
-  });
-
-  document.getElementById("btn-3d-explode")?.addEventListener("click", () => {
-    assemblyAnimActive = false;
-    targetExplode = targetExplode > 0.5 ? 0 : 1;
-    document.getElementById("cad-step-badge").textContent =
-      targetExplode > 0.5 ? "Vue éclatée · 100 %" : "Assemblage complet · 8 composants";
+  // Le défilement de la page écarte les pièces
+  document.addEventListener("drone:progress", (e) => {
+    const next = Math.max(0, Math.min(1, (e.detail - 0.12) / 0.55));
+    if (assemblyAnimActive) return;
+    targetExplode = next;
   });
 
   document.getElementById("btn-3d-assemble")?.addEventListener("click", () => {
@@ -1200,13 +1033,7 @@ function initDrone3DViewer() {
     assemblyStepProgress = 0;
     explodeFactor = 1;
     targetExplode = 0;
-    selectPart(null, true);
-  });
-
-  document.getElementById("btn-3d-reset")?.addEventListener("click", () => {
-    desiredCamPos = DEFAULT_CAM_POS.clone();
-    desiredTarget = DEFAULT_TARGET.clone();
-    selectPart(null, true);
+    selectPart(null);
   });
 
   document.querySelectorAll(".cad-size-btn").forEach((btn) => {
@@ -1214,7 +1041,7 @@ function initDrone3DViewer() {
       cadSize = Number(btn.dataset.cadSize);
       document.querySelectorAll(".cad-size-btn").forEach((b) => b.classList.toggle("active", b === btn));
       buildDroneAssembly();
-      selectPart(selectedPartId, true);
+      selectPart(selectedPartId);
     });
   });
 
@@ -1275,7 +1102,7 @@ function initDrone3DViewer() {
     if (hits.length > 0 && hits[0].object.userData.partId) {
       selectPart(hits[0].object.userData.partId);
     } else {
-      selectPart(null, true);
+      selectPart(null);
     }
   });
 
@@ -1287,20 +1114,24 @@ function initDrone3DViewer() {
   });
 
   buildDroneAssembly();
-  selectPart(null, true);
+  selectPart(null);
+
+  let onScreen = false;
+  new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; }).observe(wrap);
 
   let lastTime = performance.now();
   function animate(now) {
     requestAnimationFrame(animate);
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
+    if (!onScreen) return;
 
     if (assemblyAnimActive) {
       assemblyStepProgress += dt * 1.45;
       const stepIdx = Math.min(DRONE_PARTS.length - 1, Math.floor(assemblyStepProgress));
       const mountedCount = Math.min(DRONE_PARTS.length, Math.floor(assemblyStepProgress) + 1);
       document.getElementById("cad-step-badge").textContent =
-        `Montage ${mountedCount}/${DRONE_PARTS.length} · ${DRONE_PARTS[stepIdx].name}`;
+        `Pièce ${mountedCount} sur ${DRONE_PARTS.length} : ${DRONE_PARTS[stepIdx].name}`;
       applyExplodeState(1);
 
       if (assemblyStepProgress >= DRONE_PARTS.length) {
@@ -1308,7 +1139,7 @@ function initDrone3DViewer() {
         explodeFactor = 0;
         targetExplode = 0;
         applyExplodeState(0);
-        document.getElementById("cad-step-badge").textContent = "Assemblage terminé · Prêt au vol";
+        document.getElementById("cad-step-badge").textContent = "Montage terminé";
       }
     } else if (Math.abs(explodeFactor - targetExplode) > 0.002) {
       explodeFactor += (targetExplode - explodeFactor) * Math.min(1, dt * 8);
@@ -1329,14 +1160,14 @@ function initDrone3DViewer() {
       nadirConeMesh.material.opacity = 0.07 + 0.035 * Math.sin(now * 0.0035);
     }
 
-    if (desiredTarget) {
-      controls.target.lerp(desiredTarget, Math.min(1, dt * 6));
-      if (controls.target.distanceTo(desiredTarget) < 0.01) desiredTarget = null;
-    }
-    if (desiredCamPos) {
-      camera.position.lerp(desiredCamPos, Math.min(1, dt * 5));
-      if (camera.position.distanceTo(desiredCamPos) < 0.02) desiredCamPos = null;
-    }
+    // La caméra recule quand le drone s'ouvre, et sur les écrans étroits
+    const fit = Math.max(1, 1.25 / camera.aspect) * (cadSize === 10 ? 1.18 : 1);
+    const distance = BASE_DISTANCE * fit * (1 + 0.38 * explodeFactor);
+    const ease = Math.min(1, dt * 5);
+    controls.target.y += (0.18 + 0.55 * explodeFactor - controls.target.y) * ease;
+    const offset = camera.position.clone().sub(controls.target);
+    offset.setLength(offset.length() + (distance - offset.length()) * ease);
+    camera.position.copy(controls.target).add(offset);
 
     controls.update();
     renderer.render(scene, camera);
