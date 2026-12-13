@@ -4,6 +4,8 @@ Les positions des faons simulés servent UNIQUEMENT à annoter les images d'entr
 En vol, le drone ne voit que l'image RGB.
 
 Appelé par : fauche_mission_isaac.py --dataset 3500
+         ou : fauche_mission_isaac.py --test-negatif 5000   (images SANS faon, dossier test_negatif,
+              prises comme en mission au-dessus de la prairie, pour mesurer les fausses détections)
 """
 import math
 import os
@@ -83,9 +85,12 @@ def _point_negatif_foret(rng):
 
 
 def generer(nb_images: int, dossier: str, app, world, stage, camera, faons, herbe_xy, herbe_echelles,
-            attr_echelles, op_tracteur, op_tracteur_rot, fermier, terrain_z):
-    rng = np.random.default_rng(1234)
-    for sous in ("images/train", "images/val", "labels/train", "labels/val", "apercu"):
+            attr_echelles, op_tracteur, op_tracteur_rot, fermier, terrain_z, graine: int = 1234, negatifs: bool = False):
+    """negatifs=True : aucune image avec faon, tout dans images/test, vues de la prairie à l'altitude de la
+    mission (5,5 à 7,5 m) avec, comme à l'entraînement, bandes fauchées, tracteur et agriculteur."""
+    rng = np.random.default_rng(graine)
+    lots = ("test",) if negatifs else ("train", "val")
+    for sous in [f"images/{l}" for l in lots] + [f"labels/{l}" for l in lots] + ["apercu"]:
         chemin = os.path.join(dossier, sous)
         shutil.rmtree(chemin, ignore_errors=True)
         os.makedirs(chemin)
@@ -113,10 +118,16 @@ def generer(nb_images: int, dossier: str, app, world, stage, camera, faons, herb
         if not app.is_running():
             break
 
-        # 35 % d'images négatives (sans faon), dont ~65 % sur la lisière, la forêt rousse et les bâtiments
-        nb = int(rng.choice([0, 1, 2, 3], p=[0.35, 0.42, 0.16, 0.07]))
-        neg_foret = (nb == 0) and (rng.uniform() < 0.65)
-        if neg_foret:
+        if negatifs:   # jeu de test : jamais de faon, toujours au-dessus de la parcelle, altitude de mission
+            nb, neg_foret = 0, False
+        else:
+            # 35 % d'images négatives (sans faon), dont ~65 % sur la lisière, la forêt rousse et les bâtiments
+            nb = int(rng.choice([0, 1, 2, 3], p=[0.35, 0.42, 0.16, 0.07]))
+            neg_foret = (nb == 0) and (rng.uniform() < 0.65)
+        if negatifs:
+            h = float(rng.uniform(5.5, 7.5))
+            cx, cy = float(rng.uniform(-11.0, 19.0)), float(rng.uniform(-10.5, 18.5))
+        elif neg_foret:
             cx, cy, h = _point_negatif_foret(rng)
             nb_neg_foret += 1
         else:
@@ -192,11 +203,11 @@ def generer(nb_images: int, dossier: str, app, world, stage, camera, faons, herb
                 lignes.append(f"0 {(x1 + x2) / 2 / W:.6f} {(y1 + y2) / 2 / H:.6f} {(x2 - x1) / W:.6f} {(y2 - y1) / H:.6f}")
         nb_boites += len(lignes)
 
-        lot = "val" if i % 7 == 0 else "train"
+        lot = "test" if negatifs else ("val" if i % 7 == 0 else "train")
         cv2.imwrite(os.path.join(dossier, "images", lot, f"{i:05d}.jpg"), image, [cv2.IMWRITE_JPEG_QUALITY, 93])
         with open(os.path.join(dossier, "labels", lot, f"{i:05d}.txt"), "w") as f:
             f.write("\n".join(lignes))
-        if lignes and len(os.listdir(os.path.join(dossier, "apercu"))) < 20:
+        if (lignes or negatifs) and len(os.listdir(os.path.join(dossier, "apercu"))) < 20:
             vue = image.copy()
             for x1, y1, x2, y2 in boites:
                 cv2.rectangle(vue, (int(x1), int(y1)), (int(x2), int(y2)), (0, 0, 255), 2)
@@ -206,5 +217,8 @@ def generer(nb_images: int, dossier: str, app, world, stage, camera, faons, herb
 
     with open(os.path.join(dossier, "data.yaml"), "w", encoding="utf-8") as f:
         racine = os.path.abspath(dossier).replace("\\", "/")
-        f.write(f"path: {racine}\ntrain: images/train\nval: images/val\nnames:\n  0: faon\n")
+        if negatifs:
+            f.write(f"path: {racine}\ntrain: images/test\nval: images/test\nnames:\n  0: faon\n")
+        else:
+            f.write(f"path: {racine}\ntrain: images/train\nval: images/val\nnames:\n  0: faon\n")
     print(f"[DATASET] Terminé : {nb_boites} faons annotés, {nb_neg_foret} négatifs forêt/lisière. Vérifie {dossier}/apercu")

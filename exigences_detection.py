@@ -144,6 +144,31 @@ def wilson(succes, total, z=1.96):
     return max(0.0, centre - demi), min(1.0, centre + demi)
 
 
+def borne_haute(erreurs, total, risque=0.05):
+    """Borne haute exacte (unilatérale, 95 %) d'un taux d'erreur observé : erreurs sur total.
+    Avec 0 erreur, elle vaut environ 3/total (« règle de trois »)."""
+    if total == 0:
+        return float("nan")
+    if erreurs >= total:
+        return 1.0
+
+    def cumul(p):   # P(X <= erreurs) pour une loi binomiale(total, p)
+        s, log1p = 0.0, math.log1p(-p)
+        for k in range(erreurs + 1):
+            s += math.exp(math.lgamma(total + 1) - math.lgamma(k + 1) - math.lgamma(total - k + 1)
+                          + k * math.log(p) + (total - k) * log1p)
+        return s
+
+    bas, haut = erreurs / total, 1.0
+    for _ in range(60):
+        mil = (bas + haut) / 2
+        if mil <= 0 or cumul(mil) > risque:
+            bas = mil
+        else:
+            haut = mil
+    return haut
+
+
 def taille_test_rappel(rappel_vise, rappel_attendu):
     """Nombre de faons à tester pour que la borne basse à 95 % dépasse rappel_vise,
     si le modèle fait réellement rappel_attendu."""
@@ -157,8 +182,8 @@ def taille_test_rappel(rappel_vise, rappel_attendu):
 
 
 def taille_test_negatifs(q_vise):
-    """Images sans faon à tester pour prouver q <= q_vise s'il n'y a AUCUNE erreur (règle de trois)."""
-    return math.ceil(3 / q_vise) if q_vise > 0 else None
+    """Images sans faon à tester pour prouver q <= q_vise (95 %) s'il n'y a AUCUNE erreur (≈ règle de trois)."""
+    return math.ceil(math.log(0.05) / math.log(1 - q_vise)) if 0 < q_vise < 1 else None
 
 
 def bilan(objectifs=OBJECTIFS, m=MISSION):

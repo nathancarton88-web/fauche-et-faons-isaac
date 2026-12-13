@@ -27,6 +27,8 @@ def _drapeau(nom: str) -> bool:
 
 
 NB_DATASET = int(_option("--dataset") or 0)
+NB_TEST_NEGATIF = int(_option("--test-negatif") or 0)   # images SANS faon, jeu de test à part
+GRAINE_DATASET = _option("--graine")
 URL_PI = _option("--pi")
 VIDEO = _drapeau("--video")
 QUITTER = _drapeau("--quitter")
@@ -89,7 +91,7 @@ from scene_ferme import (
     update_mower_clippings,
 )
 
-if not NB_DATASET and not URL_PI and not ia.modele_disponible():
+if not NB_DATASET and not NB_TEST_NEGATIF and not URL_PI and not ia.modele_disponible():
     simulation_app.close()
     sys.exit(
         f"Modèle IA faon absent ({ia.NOM_MODELE}). Dans l'ordre :\n"
@@ -289,15 +291,20 @@ def main():
     aruco_params.polygonalApproxAccuracyRate = 0.05
     detector = cv2.aruco.ArucoDetector(aruco_dict, aruco_params)
 
-    if NB_DATASET:
+    if NB_DATASET or NB_TEST_NEGATIF:
         import dataset_faons
-        
+
         omni.timeline.get_timeline_interface().play()
         cam_dataset = Camera(prim_path="/World/CameraDataset", resolution=(640, 480))
+        negatifs = bool(NB_TEST_NEGATIF)
+        # graine différente par défaut pour le test : pas les mêmes tirages que l'entraînement
+        graine = int(GRAINE_DATASET) if GRAINE_DATASET else (4321 if negatifs else 1234)
         try:
             dataset_faons.generer(
-                NB_DATASET, os.path.join(SCRIPT_DIR, "dataset_faons"), simulation_app, world, stage, cam_dataset,
+                NB_TEST_NEGATIF or NB_DATASET, os.path.join(SCRIPT_DIR, "test_negatif" if negatifs else "dataset_faons"),
+                simulation_app, world, stage, cam_dataset,
                 fawns_data, grass_xy, grass_scales, scales_attr, tractor_pos_op, tractor_rot_op, farmer_rig, get_terrain_z,
+                graine=graine, negatifs=negatifs,
             )
         finally:
             simulation_app.close()
