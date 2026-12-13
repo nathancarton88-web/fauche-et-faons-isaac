@@ -53,13 +53,13 @@
           <source src="assets/hero_loop.mp4" type="video/mp4" />
         </video>
         <div class="hero-copy">
-          <h1>Un faon ne fuit pas devant une faucheuse.</h1>
-          <p>Il se plaque dans l'herbe et attend. Notre drone le trouve avant que la lame n'arrive.</p>
+          <h1>Repérer les faons avant la fauche</h1>
+          <p>Au printemps, les jeunes faons restent couchés dans l'herbe haute quand une machine approche, au lieu de s'enfuir. Notre drone vole devant le tracteur pour les trouver avant la barre de fauche.</p>
           <div class="actions">
-            <a href="#mission" class="btn btn-main">Voir comment</a>
+            <a href="#mission" class="btn btn-main">Voir la mission</a>
             <button type="button" class="btn btn-ghost hidden" id="btn-pitch">Regarder la vidéo</button>
           </div>
-          <p class="status">Projet étudiant à Polytech Grenoble. Validé en simulation, prototype en cours d'assemblage.</p>
+          <p class="status">Projet étudiant, Polytech Grenoble. Mission testée en simulation sous Isaac Sim ; le prototype est en cours d'assemblage et n'a pas encore volé.</p>
         </div>
       </div>
     </section>
@@ -67,7 +67,7 @@
     <section class="scene statement" aria-label="Le problème">
       <div class="blade" aria-hidden="true"></div>
       <div class="pin">
-        <div class="wrap"><p class="statement-text">En plein jour, le soleil chauffe la prairie et les caméras thermiques ne distinguent plus le faon. Nous le cherchons avec une caméra couleur, depuis un drone qui ouvre la route au tracteur.</p></div>
+        <div class="wrap"><p class="statement-text">Les drones qui cherchent les faons utilisent d'habitude une caméra thermique, tôt le matin. En pleine journée, l'herbe chauffée par le soleil masque la chaleur du faon. Nous utilisons donc une caméra couleur et un modèle de détection, sur un drone qui vole juste devant le tracteur.</p></div>
       </div>
     </section>
 
@@ -82,14 +82,14 @@
         <div class="mission-copy">
           <h2 id="step-title"></h2>
           <p id="step-text"></p>
-          <button type="button" class="more-btn" id="step-more-btn" aria-expanded="false" aria-controls="step-more">En savoir plus</button>
+          <button type="button" class="more-btn" id="step-more-btn" aria-expanded="false" aria-controls="step-more">Détails</button>
           <p class="step-more hidden" id="step-more"></p>
         </div>
 
         <div class="view-switch" role="group" aria-label="Point de vue">
-          <button type="button" class="active" data-source="clip" aria-pressed="true">De l'extérieur</button>
-          <button type="button" data-source="nadir" aria-pressed="false">Vu du drone</button>
-          <button type="button" data-source="rear" aria-pressed="false">Vers le tracteur</button>
+          <button type="button" class="active" data-source="clip" aria-pressed="true">Vue d'ensemble</button>
+          <button type="button" data-source="nadir" aria-pressed="false">Caméra sol</button>
+          <button type="button" data-source="rear" aria-pressed="false">Caméra arrière</button>
           <button type="button" class="pause" id="btn-pause" aria-pressed="false">Pause</button>
         </div>
 
@@ -102,7 +102,7 @@
       <div class="pin">
         <div class="wrap">
           <h2>Le tracteur <span class="keep">a-t-il</span> le temps de s'arrêter&nbsp;?</h2>
-          <p class="lead">À 12 km/h, avec le drone 9,5 m devant la barre de fauche. Faites défiler.</p>
+          <p class="lead">Le tracteur roule à 12 km/h. Le drone, 9,5 m devant la barre de fauche, vient de repérer un faon.</p>
 
           <p class="odometer"><strong id="odo">0,0 m</strong><span id="odo-label">L'alerte vient de partir</span></p>
 
@@ -143,8 +143,8 @@
         </div>
 
         <div class="drone-head">
-          <h2>Ouvrez le drone</h2>
-          <p>Faites défiler pour séparer les pièces. Cliquez sur l'une d'elles pour savoir à quoi elle sert.</p>
+          <h2>Les pièces du drone</h2>
+          <p>Le modèle se démonte pendant le défilement. Cliquez sur une pièce pour voir à quoi elle sert.</p>
           <div class="seg" role="group" aria-label="Taille du châssis">
             <button type="button" class="cad-size-btn active" data-cad-size="7">Essai, 7 pouces</button>
             <button type="button" class="cad-size-btn" data-cad-size="10">Complet, 10 pouces</button>
@@ -173,11 +173,11 @@
         <div class="offers" role="group" aria-label="Version du drone">
           <button type="button" class="offer active" data-config="test7" aria-pressed="true">
             <strong>634,60 €</strong>
-            <span>Version d'essai 7 pouces, environ 20 min de vol</span>
+            <span>Version d'essai 7 pouces, autonomie estimée à 20 min</span>
           </button>
           <button type="button" class="offer" data-config="long10" aria-pressed="false">
             <strong>764,38 €</strong>
-            <span>Version complète 10 pouces, environ 32 min de vol</span>
+            <span>Version complète 10 pouces, autonomie estimée à 32 min</span>
           </button>
         </div>
 
@@ -214,8 +214,7 @@
           </details>
         </div>
         <footer>
-          <p>Fauche &amp; Faons</p>
-          <a href="https://github.com/nathancarton88-web/fauche-et-faons-isaac" target="_blank" rel="noopener">Code sur GitHub</a>
+          <a href="https://github.com/nathancarton88-web/fauche-et-faons-isaac" target="_blank" rel="noopener">Code, simulation et modèles 3D sur GitHub</a>
         </footer>
       </div>
     </section>

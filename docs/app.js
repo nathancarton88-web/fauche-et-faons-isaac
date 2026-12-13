@@ -18,44 +18,44 @@ const media = (n) => ({
 const STEPS = [
   {
     short: "Décollage",
-    title: "Il décolle avant que le tracteur parte",
-    text: "Depuis le toit de la cabine, il inspecte les premiers mètres devant la barre de coupe.",
-    more: "Ce premier balayage évite tout angle mort au démarrage d'une bande. Il est testé dans une prairie virtuelle sous NVIDIA Isaac Sim et Pegasus Simulator, avec environ 71 000 touffes d'herbe et 550 arbres.",
+    title: "Décollage depuis le toit de la cabine",
+    text: "Le drone part avant le tracteur et contrôle les premiers mètres devant la barre de coupe.",
+    more: "Ce premier passage couvre la zone de 2,2 à 9,5 m devant la faucheuse, qui serait sinon un angle mort au début de chaque bande. La mission est testée dans une prairie générée sous NVIDIA Isaac Sim avec Pegasus Simulator : environ 71 000 touffes d'herbe, 550 arbres et 4 faons cachés.",
     ...media(1)
   },
   {
     short: "Suivi",
-    title: "Il reste devant le tracteur",
-    text: "Une caméra tournée vers l'arrière suit un repère collé à l'avant du tracteur.",
-    more: "Le repère est un marqueur ArUco. Le contrôleur de vol GEPRC F405 garde le drone à 6,5 m de haut et 9,5 m devant la barre de fauche de 8 m, sans GPS centimétrique coûteux.",
+    title: "Garder sa place devant le tracteur",
+    text: "Une caméra tournée vers l'arrière vise un marqueur collé à l'avant du tracteur.",
+    more: "C'est un marqueur ArUco, une sorte de petit QR code. En mesurant sa position dans l'image, le drone se maintient à 6,5 m de haut et 9,5 m devant la barre de fauche, qui fait 8 m de large. Pas besoin de GPS centimétrique.",
     ...media(2)
   },
   {
-    short: "Arbres",
-    title: "Il évite les arbres au demi-tour",
-    text: "Un laser rotatif mesure les obstacles tout autour de lui, jusqu'à 12 m.",
-    more: "Le capteur est un Slamtec RPLiDAR C1. En bout de parcelle, près de la lisière, il détecte les branches et les arbres et adapte la trajectoire.",
+    short: "Demi-tour",
+    title: "Les arbres en bout de parcelle",
+    text: "Au demi-tour, près de la lisière, un télémètre laser qui tourne sur lui-même mesure la distance aux branches.",
+    more: "Le capteur est un Slamtec RPLiDAR C1. Dans la simulation, il est reproduit par des rayons lancés sur 3 nappes verticales ; le drone corrige sa trajectoire s'il s'approche trop d'un arbre.",
     ...media(3)
   },
   {
     short: "Détection",
-    title: "Il repère le faon et prévient la cabine",
-    text: "La caméra tournée vers le sol reconnaît le faon dans l'herbe. Une alarme sonne dans le tracteur.",
-    more: "Un Raspberry Pi 5 et un capteur Sony IMX708 de 12 mégapixels analysent environ 8 images par seconde avec YOLO26n, entraîné sur plus de 3 500 images de synthèse. Il faut 3 images d'affilée pour confirmer. L'alerte passe par radio LoRa (868 MHz), sans réseau mobile, jusqu'à un écran et un avertisseur de 95 dB.",
+    title: "Un faon repéré, l'alarme sonne en cabine",
+    text: "La caméra tournée vers le sol repère le faon. Le drone prévient le conducteur par radio.",
+    more: "La détection tourne sur le Raspberry Pi 5, à environ 8 images par seconde. Il faut 3 images d'affilée avec un faon pour déclencher l'alerte, ce qui limite les fausses alarmes. La radio LoRa (868 MHz) ne dépend pas du réseau mobile ; en cabine, un écran et un avertisseur de 95 dB.",
     ...media(4)
   },
   {
     short: "Mise à l'abri",
-    title: "Le faon part en caisse, sans être touché",
-    text: "Le drone reste au-dessus de lui pour guider l'agriculteur.",
-    more: "Le drone se maintient à 4,6 m. L'agriculteur place le faon dans une caisse ventilée, sans laisser d'odeur humaine, puis le relâche en lisière.",
+    title: "Le faon mis à l'abri",
+    text: "Le tracteur s'arrête. Le drone reste au-dessus du faon, à 4,6 m, pour montrer où il est.",
+    more: "L'agriculteur le place dans une caisse ventilée, sans laisser d'odeur humaine sur lui, et le dépose en lisière. Puis la fauche reprend.",
     ...media(5)
   },
   {
     short: "Batterie",
-    title: "Il revient changer sa batterie",
-    text: "Quand elle faiblit, il se pose sur le toit du tracteur, puis repart.",
-    more: "Un second repère visuel guide l'atterrissage sur une plateforme de 72 cm. Le pack est remplacé rapidement et le drone reprend la parcelle.",
+    title: "Changement de batterie sur le toit",
+    text: "Quand la batterie est presque vide, le drone se pose sur le tracteur. On change le pack et il repart.",
+    more: "Un second marqueur ArUco, sur une plateforme de 72 cm posée sur le toit, guide l'atterrissage. Le pack de rechange attend dans le coffre arrière du tracteur.",
     ...media(6)
   }
 ];
@@ -64,46 +64,42 @@ const BOM_CONFIGS = {
   test7: {
     autonomy: "~20 min",
     price: "634,60 €",
-    summaryNote:
-      "Batterie 6S1P (4 200 mAh) · Hors Raspberry Pi 5 (150 à 200 €, déjà disponible à l'école).",
     footnote:
-      "Cette version d'essai 7 pouces permet de valider l'ensemble des algorithmes en vol tout en restant réutilisable par les étudiants de Polytech Grenoble. Avec le calculateur Raspberry Pi 5 inclus (4 Go ou 8 Go), le coût total s'établit entre 785 € et 835 € TTC.",
+      "Cette version sert à valider les algorithmes en vol ; le matériel reste réutilisable par d'autres étudiants de Polytech. * Non compté dans le total : avec le Raspberry Pi 5, la version 7 pouces revient à 785 à 835 € TTC.",
     rows: [
-      ["Châssis", "Châssis carbone 7 pouces (type Mark4 7\")", "Structure légère réutilisable à Polytech", 1, "26,90 €"],
-      ["Propulsion", "4× Moteurs brushless 2806.5 + hélices 7\"", "Sustentation adaptée aux capteurs embarqués", 1, "79,80 €"],
-      ["Contrôleur de vol", "Stack GEPRC Taker F405 BLS 60A V2", "Stabilisation de vol et pilotage des 4 moteurs", 1, "94,90 €"],
-      ["Navigation satellite", "Module GPS Team BlackSheep M10", "Positionnement et retour de sécurité", 1, "16,90 €"],
-      ["Batterie (6S1P)", "6× Cellules Li-ion 21700 Molicel P42A 4200 mAh", "Pack 6S1P (93 Wh) · Autonomie ~20 min", 6, "36,18 €"],
-      ["Charge terrain", "Chargeur ToolkitRC M7 1-6S 15A 300W", "Recharge rapide sur site", 1, "45,90 €"],
-      ["Radiocommande", "RadioMaster Pocket + Récepteur ELRS 2,4 GHz", "Reprise manuelle de sécurité longue portée", 1, "99,80 €"],
-      ["Télémètre laser 360°", "Slamtec RPLiDAR C1", "Détection des arbres et obstacles", 1, "81,12 €"],
-      ["Caméras embarquées", "2× Module Caméra v3 Raspberry Pi (Sony IMX708 12 MP)", "Visée vers le sol et suivi du tracteur", 2, "64,20 €"],
-      ["Liaison radio cabine", "2× Heltec WiFi LoRa 32 V3 (868 MHz)", "Transmission d'alerte drone ↔ tracteur", 2, "49,90 €"],
-      ["Alimentation & alarme", "Régulateur BEC Matek 5V/5A + Buzzer 95 dB", "Alimentation du calculateur et alerte cabine", 1, "39,00 €"],
-      ["Calculateur embarqué", "Raspberry Pi 5 (4 Go ou 8 Go)", "Exécution de la détection (matériel existant)", 1, "150–200 €*"]
+      ["Châssis", "Châssis carbone 7 pouces (type Mark4 7\")", "Structure, réutilisable pour d'autres projets", 1, "26,90 €"],
+      ["Propulsion", "4× Moteurs brushless 2806.5 + hélices 7\"", "Porter le drone et ses capteurs", 1, "79,80 €"],
+      ["Contrôleur de vol", "Stack GEPRC Taker F405 BLS 60A V2", "Stabiliser le vol, piloter les 4 moteurs", 1, "94,90 €"],
+      ["Navigation satellite", "Module GPS Team BlackSheep M10", "Position, retour de sécurité", 1, "16,90 €"],
+      ["Batterie (6S1P)", "6× Cellules Li-ion 21700 Molicel P42A 4200 mAh", "Pack 6S1P de 93 Wh, environ 20 min de vol", 6, "36,18 €"],
+      ["Charge terrain", "Chargeur ToolkitRC M7 1-6S 15A 300W", "Recharger sur le terrain", 1, "45,90 €"],
+      ["Radiocommande", "RadioMaster Pocket + Récepteur ELRS 2,4 GHz", "Reprendre la main en manuel", 1, "99,80 €"],
+      ["Télémètre laser 360°", "Slamtec RPLiDAR C1", "Mesurer la distance aux arbres", 1, "81,12 €"],
+      ["Caméras embarquées", "2× Module Caméra v3 Raspberry Pi (Sony IMX708 12 MP)", "Une vers le sol, une vers le tracteur", 2, "64,20 €"],
+      ["Liaison radio cabine", "2× Heltec WiFi LoRa 32 V3 (868 MHz)", "Envoyer l'alerte du drone à la cabine", 2, "49,90 €"],
+      ["Alimentation & alarme", "Régulateur BEC Matek 5V/5A + Buzzer 95 dB", "Alimenter le Pi 5, alarme en cabine", 1, "39,00 €"],
+      ["Calculateur embarqué", "Raspberry Pi 5 (4 Go ou 8 Go)", "Faire tourner la détection (déjà à l'école)", 1, "150–200 €*"]
     ]
   },
   long10: {
     autonomy: "~32 min",
     price: "764,38 €",
-    summaryNote:
-      "Batterie haute capacité 6S2P (8 400 mAh) · Hors Raspberry Pi 5 (150 à 200 €, déjà disponible à l'école).",
     footnote:
-      "Cette version 10 pouces Mark4 double la capacité énergétique (pack 6S2P) pour atteindre environ 32 minutes de vol continu et évoluer vers un produit fini sur le terrain. Avec le calculateur Raspberry Pi 5 inclus (4 Go ou 8 Go), le coût total s'établit entre 914 € et 964 € TTC.",
+      "Le pack 6S2P embarque deux fois plus d'énergie que la version d'essai. * Non compté dans le total : avec le Raspberry Pi 5, la version 10 pouces revient à 914 à 964 € TTC.",
     rows: [
-      ["Châssis", "Cadre Châssis Mark4 10 pouces (473 mm)", "Structure renforcée pour usage terrain", 1, "44,90 €"],
-      ["Propulsion", "4× Moteurs RCinpower EX 3115 Plus 900Kv", "Motorisation haut rendement 10 pouces", 4, "119,60 €"],
-      ["Hélices", "Hélices tripales Gemfan 1050 (2 jeux)", "Propulsion silencieuse et portance accrue", 2, "14,40 €"],
-      ["Contrôleur de vol", "Stack GEPRC Taker F405 BLS 60A V2", "Stabilisation de vol et variateurs 60A", 1, "94,90 €"],
-      ["Navigation satellite", "Module GPS M10 avec compas magnétique", "Positionnement précis et maintien de cap", 1, "33,90 €"],
-      ["Batterie (6S2P)", "12× Cellules Li-ion 21700 Molicel P42A 4200 mAh", "Pack 6S2P (186 Wh) · Autonomie ~32 min", 12, "72,36 €"],
-      ["Charge terrain", "Chargeur ToolkitRC M7 1-6S 15A 300W", "Recharge équilibrée rapide", 1, "45,90 €"],
-      ["Radiocommande", "RadioMaster Pocket + Récepteur ELRS 2,4 GHz", "Reprise manuelle de sécurité longue portée", 1, "99,80 €"],
-      ["Télémètre laser 360°", "Slamtec RPLiDAR C1", "Détection des arbres et obstacles", 1, "81,12 €"],
-      ["Caméras embarquées", "2× Module Caméra v3 Raspberry Pi (Sony IMX708 12 MP)", "Visée vers le sol et suivi du tracteur", 2, "64,20 €"],
-      ["Liaison radio cabine", "2× Heltec WiFi LoRa 32 V3 (868 MHz)", "Transmission d'alerte drone ↔ tracteur", 2, "49,90 €"],
-      ["Alimentation & alarme", "Régulateur BEC Matek 5V/5A + Buzzer 95 dB", "Alimentation du calculateur et alerte cabine", 1, "43,40 €"],
-      ["Calculateur embarqué", "Raspberry Pi 5 (4 Go ou 8 Go)", "Exécution de la détection (matériel existant)", 1, "150–200 €*"]
+      ["Châssis", "Cadre Châssis Mark4 10 pouces (473 mm)", "Structure assez grande pour des hélices 10 pouces", 1, "44,90 €"],
+      ["Propulsion", "4× Moteurs RCinpower EX 3115 Plus 900Kv", "Moteurs adaptés aux hélices 10 pouces", 4, "119,60 €"],
+      ["Hélices", "Hélices tripales Gemfan 1050 (2 jeux)", "Hélices tripales, 2 jeux", 2, "14,40 €"],
+      ["Contrôleur de vol", "Stack GEPRC Taker F405 BLS 60A V2", "Stabiliser le vol, piloter les 4 moteurs", 1, "94,90 €"],
+      ["Navigation satellite", "Module GPS M10 avec compas magnétique", "Position et cap (compas intégré)", 1, "33,90 €"],
+      ["Batterie (6S2P)", "12× Cellules Li-ion 21700 Molicel P42A 4200 mAh", "Pack 6S2P de 186 Wh, environ 32 min de vol", 12, "72,36 €"],
+      ["Charge terrain", "Chargeur ToolkitRC M7 1-6S 15A 300W", "Recharger sur le terrain", 1, "45,90 €"],
+      ["Radiocommande", "RadioMaster Pocket + Récepteur ELRS 2,4 GHz", "Reprendre la main en manuel", 1, "99,80 €"],
+      ["Télémètre laser 360°", "Slamtec RPLiDAR C1", "Mesurer la distance aux arbres", 1, "81,12 €"],
+      ["Caméras embarquées", "2× Module Caméra v3 Raspberry Pi (Sony IMX708 12 MP)", "Une vers le sol, une vers le tracteur", 2, "64,20 €"],
+      ["Liaison radio cabine", "2× Heltec WiFi LoRa 32 V3 (868 MHz)", "Envoyer l'alerte du drone à la cabine", 2, "49,90 €"],
+      ["Alimentation & alarme", "Régulateur BEC Matek 5V/5A + Buzzer 95 dB", "Alimenter le Pi 5, alarme en cabine", 1, "43,40 €"],
+      ["Calculateur embarqué", "Raspberry Pi 5 (4 Go ou 8 Go)", "Faire tourner la détection (déjà à l'école)", 1, "150–200 €*"]
     ]
   }
 };
@@ -112,65 +108,65 @@ const DRONE_PARTS = [
   {
     id: "frame",
     name: "Châssis carbone",
-    specs7: "Mark4 7\" · Bras carbone 5 mm",
-    specs10: "Mark4 10\" (473 mm) · Bras carbone 6 mm",
-    desc: "Structure centrale en fibre de carbone reliant les quatre bras moteurs et protégeant les cartes électroniques. Son architecture ouverte facilite le démontage et la réutilisation par les étudiants.",
+    specs7: "Mark4 7 pouces, bras de 5 mm",
+    specs10: "Mark4 10 pouces (473 mm), bras de 6 mm",
+    desc: "Deux plaques et quatre bras en fibre de carbone. Toutes les autres pièces s'y fixent, et l'électronique est protégée entre les plaques.",
     explodeOffset: [0, 0, 0]
   },
   {
     id: "propulsion",
     name: "Moteurs et hélices (×4)",
-    specs7: "4× Moteurs 2806.5 · Hélices 7\"",
-    specs10: "4× Moteurs 3115 · Hélices 10\"",
-    desc: "Quatre moteurs brushless montés en bout de bras assurent le vol stationnaire et la tenue face au vent latéral au-dessus des prairies. Les hélices tournent en sens opposé deux à deux.",
+    specs7: "4 moteurs 2806.5, hélices 7 pouces",
+    specs10: "4 moteurs 3115, hélices 10 pouces",
+    desc: "Un moteur brushless au bout de chaque bras. Les hélices voisines tournent en sens inverse, sinon le drone pivoterait sur lui-même.",
     explodeOffset: [0, 0.38, 0]
   },
   {
     id: "stack",
     name: "Contrôleur de vol",
-    specs7: "Carte F405 + Variateur 4-en-1 60A",
-    specs10: "Carte F405 + Variateur 4-en-1 60A",
-    desc: "Double carte électronique placée au centre du châssis : elle maintient l'équilibre du drone en temps réel et exécute les trajectoires envoyées par le calculateur embarqué.",
+    specs7: "Carte F405 et variateur 4-en-1 60 A",
+    specs10: "Carte F405 et variateur 4-en-1 60 A",
+    desc: "Deux cartes empilées au centre : le contrôleur de vol garde le drone stable, le variateur alimente les moteurs. Le contrôleur suit les consignes de déplacement envoyées par le Raspberry Pi.",
     explodeOffset: [0, 0.55, 0]
   },
   {
     id: "pi5",
     name: "Calculateur embarqué (Raspberry Pi 5)",
-    specs7: "Processeur 4 cœurs · Dissipateur ventilé · ~8 images/s",
-    specs10: "Processeur 4 cœurs · Dissipateur ventilé · ~8 images/s",
-    desc: "Mini-ordinateur fixé au-dessus du contrôleur de vol avec un refroidissement actif. Il traite les flux des deux caméras à environ 8 images par seconde pour détecter les faons et lire les repères du tracteur.",
+    specs7: "4 cœurs, refroidissement actif",
+    specs10: "4 cœurs, refroidissement actif",
+    desc: "Il reçoit les images des deux caméras : il cherche les faons dans celles du sol et le marqueur du tracteur dans celles de l'arrière.",
     explodeOffset: [0, 1.15, 0]
   },
   {
     id: "lidar",
     name: "Télémètre laser 360°",
-    specs7: "Slamtec RPLiDAR C1 · Portée 12 m",
-    specs10: "Slamtec RPLiDAR C1 · Portée 12 m",
-    desc: "Placé au sommet pour dégager son champ de vision horizontal sur 360°, ce capteur laser mesure la distance aux arbres environnants afin d'éviter toute collision en bout de parcelle.",
+    specs7: "Slamtec RPLiDAR C1, portée 12 m",
+    specs10: "Slamtec RPLiDAR C1, portée 12 m",
+    desc: "Monté tout en haut pour que rien ne lui cache l'horizon. Il tourne sur lui-même et mesure la distance aux arbres autour du drone.",
     explodeOffset: [0, 1.85, 0]
   },
   {
     id: "cam_nadir",
     name: "Caméra orientée vers le sol",
-    specs7: "Capteur Sony IMX708 · 12 mégapixels",
-    specs10: "Capteur Sony IMX708 · 12 mégapixels",
-    desc: "Fixée sous l'avant du drone avec visée verticale vers la prairie, elle filme la bande de 8 m devant la faucheuse pour repérer le pelage tacheté des faons.",
+    specs7: "Sony IMX708, 12 mégapixels",
+    specs10: "Sony IMX708, 12 mégapixels",
+    desc: "Fixée sous l'avant du drone, elle regarde droit vers le sol et couvre la bande de 8 m que la barre va faucher.",
     explodeOffset: [0, -0.85, 0.35]
   },
   {
     id: "cam_rear",
-    name: "Caméra arrière et antenne GPS",
-    specs7: "Caméra inclinée + Module GPS M10",
-    specs10: "Caméra inclinée + Module GPS M10",
-    desc: "La caméra arrière verrouille visuellement le repère fixé sur le tracteur pour conserver 9,5 m d'avance, tandis que le module GPS assure le positionnement global et le retour de sécurité.",
+    name: "Caméra arrière et GPS",
+    specs7: "Caméra inclinée, module GPS M10",
+    specs10: "Caméra inclinée, module GPS M10",
+    desc: "La caméra arrière vise le marqueur fixé à l'avant du tracteur. Le GPS donne la position absolue du drone et sert au retour de sécurité.",
     explodeOffset: [0, 0.72, -1.05]
   },
   {
     id: "battery_lora",
-    name: "Batterie et émetteur radio cabine",
-    specs7: "Pack 6S1P (~20 min) + Radio LoRa 868 MHz",
-    specs10: "Pack 6S2P (~32 min) + Radio LoRa 868 MHz",
-    desc: "Le pack batterie amovible alimente l'ensemble du système et se remplace rapidement sur le toit du tracteur. À ses côtés, l'émetteur radio LoRa transmet l'alerte d'arrêt jusqu'à la cabine.",
+    name: "Batterie et radio cabine",
+    specs7: "Pack 6S1P, environ 20 min, radio LoRa 868 MHz",
+    specs10: "Pack 6S2P, environ 32 min, radio LoRa 868 MHz",
+    desc: "Le pack est amovible pour être changé sur le toit du tracteur. À côté, le module LoRa envoie l'alerte jusqu'à la cabine.",
     explodeOffset: [0, 1.5, -0.45]
   }
 ];
@@ -275,7 +271,7 @@ function initMission() {
     $("step-more").classList.add("hidden");
     pin.classList.remove("more-open");
     moreBtn.setAttribute("aria-expanded", "false");
-    moreBtn.textContent = "En savoir plus";
+    moreBtn.textContent = "Détails";
     dots.forEach((d, k) => d.setAttribute("aria-current", k === i ? "step" : "false"));
     show();
   };
@@ -284,7 +280,7 @@ function initMission() {
     const open = $("step-more").classList.toggle("hidden") === false;
     pin.classList.toggle("more-open", open);
     moreBtn.setAttribute("aria-expanded", String(open));
-    moreBtn.textContent = open ? "Fermer le détail" : "En savoir plus";
+    moreBtn.textContent = open ? "Masquer les détails" : "Détails";
   });
 
   views.forEach((btn) => {
