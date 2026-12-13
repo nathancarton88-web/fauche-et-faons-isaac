@@ -29,6 +29,10 @@ def _drapeau(nom: str) -> bool:
 NB_DATASET = int(_option("--dataset") or 0)
 NB_TEST_NEGATIF = int(_option("--test-negatif") or 0)   # images SANS faon, jeu de test à part
 GRAINE_DATASET = _option("--graine")
+GRAINE_FAONS = _option("--faons")                    # faons placés au hasard (campagnes de test)
+NB_FAONS = int(_option("--nb-faons") or 4)
+CAMPAGNE = _option("--campagne")                     # fichier .jsonl : bilan de la mission ajouté à la fin
+DUREE_MAX = float(_option("--duree-max") or 3600)    # secondes simulées, en campagne seulement
 URL_PI = _option("--pi")
 VIDEO = _drapeau("--video")
 QUITTER = _drapeau("--quitter")
@@ -128,8 +132,12 @@ def main():
     stage = omni.usd.get_context().get_stage()
     sf.configure_cinematic_rtx(pathtracing=MODE_PATHTRACING, spp=SPP_VIDEO)
     grass_xy, grass_scales, grass_protos, scales_attr, protos_attr, clip_pos_attr, fawns_data, obstacles = sf.build_full_field_and_fawns(
-        stage, world, pbr_textures, nvidia_root, photo, densite_herbe=DENSITE_HERBE
+        stage, world, pbr_textures, nvidia_root, photo, densite_herbe=DENSITE_HERBE,
+        faons=sf.tirer_faons(int(GRAINE_FAONS), NB_FAONS) if GRAINE_FAONS else None,
     )
+    if GRAINE_FAONS:
+        print("[FAONS] Graine", GRAINE_FAONS, ":",
+              ", ".join(f"{f['name']} ({f['pos'][0]:.1f} ; {f['pos'][1]:.1f})" for f in fawns_data))
     lidar = vd.Lidar360(n_rays=36, portee=12.0, marge_xy=4.2, bruit_m=vd.LIDAR_BRUIT_M)
     rng_capteurs = np.random.default_rng(909)
     grass_mowed = np.zeros(len(grass_scales), dtype=bool)
@@ -324,6 +332,13 @@ def main():
         video = vr.EnregistreurVideo(nom_video, fps=60, echelle=ECHELLE_VIDEO, crf=15, preset="slow")
         realisateur = vr.Realisateur(get_terrain_z, obstacles=obstacles)
 
+    def repere_tracteur(faon):
+        """(distance devant le centre du tracteur, écart latéral) du faon."""
+        d = faon["pos"][:2] - np.array([tractor_x, tractor_y])
+        devant = d[0] * math.cos(tractor_yaw) + d[1] * math.sin(tractor_yaw)
+        cote = -d[0] * math.sin(tractor_yaw) + d[1] * math.cos(tractor_yaw)
+        return float(devant), float(cote)
+
     def journal(texte):
         """Affiche un événement de la mission dans la console ET dans le bandeau de la vidéo."""
         print(texte)
@@ -356,6 +371,15 @@ def main():
     rescued_count = 0
     missed = set()
     rejets_fp = {}
+    # Campagne de test : ce qui arrive à chaque faon et à chaque alerte
+    BARRE_AVANT = 2.28      # avant de la barre de fauche, devant le centre du tracteur
+    alertes = []
+    alerte_en_cours = None
+    ecrases = set()
+    compteurs = {"verif_sans_faon": 0, "abandons": 0}
+    termine = False
+    fin_campagne = None
+    mowed_pct = 0.0
     brutes_yolo = 0
     valides_yolo = 0
     HOVER_ALT = 4.6
@@ -649,6 +673,7 @@ def main():
                 nonlocal release_drone, caisse_en_main
                 release_drone = True
                 suivi.ignorer(cible)
+                compteurs["verif_sans_faon"] += 1
                 journal("[VÉRIFICATION] Aucun faon à l'endroit signalé (fausse alerte).")
             sortir_de_cabine(seq)
             
@@ -1127,6 +1152,15 @@ def main():
             temps_mission += dt
             if phase in ("PATROL_PASS", "HEADLAND_TURN") and current_tractor_speed > 0.05:
                 temps_fauche_actif += dt
+            if CAMPAGNE:   # pas de fenêtre à fermer : la mission s'arrête d'elle-même
+                if phase == "LANDED":
+                    fin_campagne = now + 3.0 if fin_campagne is None else fin_campagne
+                    if now >= fin_campagne:
+                        termine = True
+                        break
+                elif temps_mission > DUREE_MAX:
+                    journal(f"[CAMPAGNE] Mission interrompue après {DUREE_MAX:.0f} s simulées.")
+                    break
             
 
             if dt > 0.0 and backend.motors_enabled and phase not in ("LANDED", "SWAP_EXCHANGING"):
@@ -1347,6 +1381,22 @@ def main():
                             approach_start = seen_fawn_at = now
                             stable_since = None
                             journal(f"\n[ALERTE FAON] YOLO {conf:.2f}, confirmé à ({fawn_xy[0]:.1f} ; {fawn_xy[1]:.1f}) -> freinage du tracteur")
+                            if CAMPAGNE:
+                                restants = [f for f in fawns_data if not f["rescued"]]
+                                proche = min(restants, key=lambda f: float(np.linalg.norm(f["pos"][:2] - fawn_xy)), default=None)
+                                ecart = None if proche is None else float(np.linalg.norm(proche["pos"][:2] - fawn_xy))
+                                vrai = proche if ecart is not None and ecart < 1.5 else None
+                                alerte_en_cours = {
+                                    "t": round(float(now), 2), "conf": round(float(conf), 3),
+                                    "estime": [round(float(fawn_xy[0]), 2), round(float(fawn_xy[1]), 2)],
+                                    "faon": None if vrai is None else vrai["name"],
+                                    "ecart_m": None if ecart is None else round(ecart, 2),
+                                    "barre_alerte_m": None if vrai is None else round(repere_tracteur(vrai)[0] - BARRE_AVANT, 2),
+                                    "barre_arret_m": None, "vitesse_alerte": round(float(current_tractor_speed), 2),
+                                }
+                                alertes.append(alerte_en_cours)
+                                if vrai is None:
+                                    alerte_en_cours = None
                             break
                     elif phase == "FAWN_APPROACH" and np.linalg.norm(xy - fawn_xy) < 1.2:
                         fawn_xy = 0.75 * fawn_xy + 0.25 * xy  # la position s'affine au-dessus du faon
@@ -1372,6 +1422,23 @@ def main():
                     if not faon["rescued"] and faon["name"] not in missed and 1.5 < devant < 2.9 and abs(cote) < 4.0:
                         missed.add(faon["name"])
                         journal(f"[ÉCHEC DÉTECTION] {faon['name']} passe sous la barre de fauche sans avoir été vu !")
+
+            # Même contrôle pendant le freinage : la barre passe-t-elle sur un faon avant l'arrêt ?
+            if phase == "FAWN_APPROACH" and current_tractor_speed > 0.3:
+                for faon in fawns_data:
+                    devant, cote = repere_tracteur(faon)
+                    if not faon["rescued"] and faon["name"] not in ecrases and 1.5 < devant < 2.9 and abs(cote) < 4.0:
+                        ecrases.add(faon["name"])
+                        journal(f"[ÉCHEC FREINAGE] {faon['name']} : la barre passe dessus avant l'arrêt du tracteur !")
+
+            # Campagne : distance entre la barre et le faon une fois le tracteur arrêté
+            if alerte_en_cours is not None:
+                if phase not in ("FAWN_APPROACH", "FAWN_RESCUE"):
+                    alerte_en_cours = None
+                elif current_tractor_speed < 0.05:
+                    cible_alerte = next(f for f in fawns_data if f["name"] == alerte_en_cours["faon"])
+                    alerte_en_cours["barre_arret_m"] = round(repere_tracteur(cible_alerte)[0] - BARRE_AVANT, 2)
+                    alerte_en_cours = None
 
             # Batterie critique : retour immédiat, même au milieu d'une bande
             if phase == "PATROL_PASS" and battery_pct <= BATTERIE_CRITIQUE:
@@ -1524,6 +1591,7 @@ def main():
                     stable_since = (stable_since or now) if calme else None
                     verrou = stable_since is not None and now - stable_since > 1.2 and current_tractor_speed < 0.05
                     if verrou and now - seen_fawn_at > 4.0:
+                        compteurs["abandons"] += 1
                         journal("[VÉRIFICATION] Plus rien de visible sous le drone : signalement abandonné.")
                         suivi.ignorer(fawn_xy)
                         alerte_cabine(False, now)
@@ -1665,6 +1733,26 @@ def main():
             f"[BILAN IA] Faons sauvés: {rescued_count}/{len(fawns_data)} | "
             f"Brutes YOLO: {brutes_yolo} | Validées: {valides_yolo} | Rejets filtres: {rejets_fp}"
         )
+        if CAMPAGNE:
+            import json
+            fiche = {
+                "graine": int(GRAINE_FAONS) if GRAINE_FAONS else None, "termine": termine,
+                "seuil": ia.CONFIANCE, "modele": "ncnn" if os.path.isdir(ia.MODELE_NCNN) else "pt",
+                "vitesse_tracteur_ms": TRACTOR_CRUISE_SPEED,
+                "temps_mission_s": round(temps_mission, 1), "temps_fauche_s": round(temps_fauche_actif, 1),
+                "fauche_pct": round(float(mowed_pct), 1),
+                "faons": [{"nom": f["name"], "x": round(float(f["pos"][0]), 2), "y": round(float(f["pos"][1]), 2),
+                           "sauve": bool(f["rescued"]), "rate": f["name"] in missed, "ecrase": f["name"] in ecrases}
+                          for f in fawns_data],
+                "alertes": alertes,
+                "verifications_sans_faon": compteurs["verif_sans_faon"], "abandons": compteurs["abandons"],
+                "brutes_yolo": brutes_yolo, "validees_yolo": valides_yolo, "rejets": rejets_fp,
+                "date": datetime.now().isoformat(timespec="seconds"),
+            }
+            os.makedirs(os.path.dirname(os.path.abspath(CAMPAGNE)), exist_ok=True)
+            with open(CAMPAGNE, "a", encoding="utf-8") as f:
+                f.write(json.dumps(fiche, ensure_ascii=False) + "\n")
+            print(f"[CAMPAGNE] Bilan ajouté à {CAMPAGNE}")
         if video is not None:
             video.fermer()
         if viewer is not None:

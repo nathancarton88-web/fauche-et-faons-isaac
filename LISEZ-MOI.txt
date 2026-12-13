@@ -38,6 +38,19 @@ SI ISAAC SIM PLANTE AU DÉMARRAGE (« Access violation », rtx.scenedb.plugin.dl
       4) essayer --headless.
     Dans cette version, l'import de cv2/numpy est fait après SimulationApp (comme il se doit).
 
+VÉRIFIER LE DÉTECTEUR PAR RAPPORT AU CAHIER DES CHARGES
+    Objectifs (faons signalés à temps, fausses alarmes par heure) : en haut de exigences_detection.py.
+    Seuil de confiance unique : CONFIANCE dans detection_yolo.py (0,65), --conf de pi5_detecteur.py.
+ 1) Combien d'images d'entraînement ?    .\venv_yolo\Scripts\python.exe etude_taille_dataset.py
+ 2) Où le modèle se trompe-t-il ?       .\venv_yolo\Scripts\python.exe diagnostic_detection.py n01000_g0
+ 3) Fausses détections, jeu à part :
+      .\venv_isaac\Scripts\python.exe fauche_mission_isaac.py --test-negatif 5000 --headless
+      .\venv_yolo\Scripts\python.exe test_fausses_alarmes.py modeles\faon_yolo26n.pt
+ 4) Missions complètes, faons placés au hasard (le test qui compte) :
+      .\venv_isaac\Scripts\python.exe campagne_mission.py --nombre 1     (chronométrer une mission)
+      .\venv_isaac\Scripts\python.exe campagne_mission.py --nombre 50    (campagne, reprend où elle s'est arrêtée)
+    -> campagnes\bilan.txt. Une mission seule : fauche_mission_isaac.py --faons 1000 --nb-faons 6
+
 SUR LE RASPBERRY PI 5 (OS 64 bits)
     sudo apt install -y python3-picamera2
     python3 -m venv --system-site-packages venv && source venv/bin/activate

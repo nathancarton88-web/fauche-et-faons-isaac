@@ -1269,7 +1269,28 @@ def animate_farmer(rig: dict, phase_time: float, walking: bool, crouch: float, c
 # ==============================================================================
 # CONSTRUCTION ANATOMIQUE SCULPTÉE DES FAONS COUCHÉS EN BOULE
 # ==============================================================================
-def build_realistic_fawns(stage, pbr: dict) -> list:
+def tirer_faons(graine: int, nb: int = 4) -> list:
+    """Faons placés au hasard pour les campagnes de test : sur les 4 bandes de fauche de la mission
+    (axes y = -8, 0, 8, 16 ; barre de 8 m), à au moins 4 m les uns des autres, orientation quelconque.
+    Même format que la liste fixe : (nom, x, y, cap en degrés, x refuge, y refuge)."""
+    rng = np.random.default_rng(graine)
+    bandes = (-8.0, 0.0, 8.0, 16.0)
+    specs, pris = [], []
+    for _ in range(2000):
+        if len(specs) >= nb:
+            break
+        yb = bandes[int(rng.integers(len(bandes)))]
+        fx = float(rng.uniform(-11.0, 19.0))
+        fy = yb + float(rng.uniform(-3.4, 3.4))
+        if any(math.hypot(fx - x, fy - y) < 4.0 for x, y in pris):
+            continue
+        pris.append((fx, fy))
+        refuge_y = -15.2 if yb < 4.0 else 23.2   # lisière la plus proche, comme les faons fixes
+        specs.append((f"Fawn_{len(specs)}", fx, fy, float(rng.uniform(-180.0, 180.0)), fx, refuge_y))
+    return specs
+
+
+def build_realistic_fawns(stage, pbr: dict, specs: list = None) -> list:
     mat_coat, _ = create_pbr_material(
         stage, "/World/Materials/FawnRealisticCoat", (0.68, 0.38, 0.16),
         roughness=0.82, albedo_tex=pbr["fawn_alb"], normal_tex=pbr["fawn_nrm"], uv_scale=(1.0, 1.0)
@@ -1280,7 +1301,7 @@ def build_realistic_fawns(stage, pbr: dict) -> list:
     mat_eye, _ = create_pbr_material(stage, "/World/Materials/FawnDarkEye", (0.02, 0.015, 0.01), roughness=0.04, clearcoat=1.0)
     mat_hoof, _ = create_pbr_material(stage, "/World/Materials/FawnHoof", (0.07, 0.06, 0.05), roughness=0.35)
 
-    fawn_specs = [
+    fawn_specs = specs or [
         ("Fawn_0", -11.0, -8.0, 25.0, -11.0, -15.2),
         ("Fawn_1", 5.5, 1.1, -40.0, 5.5, -15.2),
         ("Fawn_2", 3.0, 8.8, 155.0, 3.0, 23.2),
@@ -1419,7 +1440,8 @@ def _build_terrain_mesh(stage, mat_soil):
 
 
 
-def build_full_field_and_fawns(stage, world, pbr: dict, nvidia_root: str, photo: dict, densite_herbe: float = 1.0):
+def build_full_field_and_fawns(stage, world, pbr: dict, nvidia_root: str, photo: dict, densite_herbe: float = 1.0,
+                               faons: list = None):
     world.scene.add_default_ground_plane(static_friction=1.0, dynamic_friction=1.0, restitution=0.0)
     default_ground = stage.GetPrimAtPath("/World/defaultGroundPlane")
     if default_ground.IsValid():
@@ -1530,7 +1552,7 @@ def build_full_field_and_fawns(stage, world, pbr: dict, nvidia_root: str, photo:
     grass_xy = np.array(xy_list, dtype=np.float32)
     grass_scales = np.array(scales, dtype=np.float32)
     grass_protos = np.array(proto_indices, dtype=np.int32)
-    fawns_data = build_realistic_fawns(stage, pbr)
+    fawns_data = build_realistic_fawns(stage, pbr, faons)
     rf.amenager_nids(grass_xy, grass_scales, [(f["pos"][0], f["pos"][1]) for f in fawns_data])
 
     instancer.CreatePositionsAttr().Set(Vt.Vec3fArray(positions))

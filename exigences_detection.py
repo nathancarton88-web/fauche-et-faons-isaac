@@ -169,6 +169,26 @@ def borne_haute(erreurs, total, risque=0.05):
     return haut
 
 
+def borne_haute_poisson(evenements, risque=0.05):
+    """Borne haute exacte (unilatérale, 95 %) du nombre moyen d'événements quand on en a compté
+    `evenements` (loi de Poisson). Avec 0 événement, elle vaut environ 3."""
+    def cumul(lam):   # P(X <= evenements) pour une loi de Poisson(lam)
+        terme = total = math.exp(-lam)
+        for k in range(1, evenements + 1):
+            terme *= lam / k
+            total += terme
+        return total
+
+    bas, haut = float(evenements), evenements + 10.0 + 10.0 * math.sqrt(evenements + 1)
+    for _ in range(80):
+        mil = (bas + haut) / 2
+        if cumul(mil) > risque:
+            bas = mil
+        else:
+            haut = mil
+    return haut
+
+
 def taille_test_rappel(rappel_vise, rappel_attendu):
     """Nombre de faons à tester pour que la borne basse à 95 % dépasse rappel_vise,
     si le modèle fait réellement rappel_attendu."""
