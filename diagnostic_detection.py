@@ -55,6 +55,70 @@ def pointilles(img, x1, y1, x2, y2, couleur):
             cv2.line(img, p, q, couleur, 2)
 
 
+def comparer_cadres(modele, images_val, json_val, seuil, a):
+    """Mêmes images, même modèle : cadres de la validation Ultralytics contre cadres de predict()
+    (celle qu'utilisent la mission et le Raspberry Pi)."""
+    import json
+
+    if not os.path.isfile(json_val):
+        print("  (cadres de la validation introuvables, comparaison impossible)")
+        return
+    par_image = {}
+    for d in json.load(open(json_val, encoding="utf-8")):
+        if d["score"] >= seuil:
+            x, y, w, h = d["bbox"]
+            par_image.setdefault(str(d["image_id"]), []).append([x, y, x + w, y + h])
+    ecarts = {"pred": ([], [], []), "bord": ([], [], [])}
+    trouves = {"val": 0, "pred": 0, "bord": 0}
+    faons = 0
+    for chemin in images_val:
+        stem = os.path.splitext(os.path.basename(chemin))[0]
+        cles = {stem, stem.lstrip("0") or "0"}
+        boites_val = next((par_image[c] for c in cles if c in par_image), [])
+        res = modele.predict(chemin, imgsz=a.imgsz, conf=seuil, device=a.device, verbose=False)[0]
+        boites_pred = res.boxes.xyxy.tolist()
+        h, l = res.orig_shape
+        # même image entourée de 16 px de gris, comme la validation la prépare (640x480 -> 672x512)
+        img = cv2.imread(chemin)
+        bord = cv2.copyMakeBorder(img, 16, 16, 16, 16, cv2.BORDER_CONSTANT, value=(114, 114, 114))
+        rb = modele.predict(bord, imgsz=a.imgsz + 32, conf=seuil, device=a.device, verbose=False)[0]
+        boites_bord = [[x1 - 16, y1 - 16, x2 - 16, y2 - 16] for x1, y1, x2, y2 in rb.boxes.xyxy.tolist()]
+        verites = [((cx - w / 2) * l, (cy - hh / 2) * h, (cx + w / 2) * l, (cy + hh / 2) * h)
+                   for cx, cy, w, hh in etude.lire_labels(chemin)]
+        faons += len(verites)
+        for cle, boites in (("val", boites_val), ("pred", boites_pred), ("bord", boites_bord)):
+            libres = list(range(len(boites)))
+            for v in verites:
+                meilleur = max(libres, key=lambda j: etude.iou(boites[j], v), default=None)
+                if meilleur is not None and etude.iou(boites[meilleur], v) >= a.iou:
+                    libres.remove(meilleur)
+                    trouves[cle] += 1
+        for cle, boites in (("pred", boites_pred), ("bord", boites_bord)):
+            libres = list(range(len(boites_val)))
+            for bp in boites:
+                j = max(libres, key=lambda k: etude.iou(boites_val[k], bp), default=None)
+                if j is None or etude.iou(boites_val[j], bp) < 0.1:
+                    continue
+                bv = boites_val[j]
+                libres.remove(j)
+                ecarts[cle][0].append((bp[2] - bp[0]) / max(bv[2] - bv[0], 1e-6))
+                ecarts[cle][1].append((bp[3] - bp[1]) / max(bv[3] - bv[1], 1e-6))
+                ecarts[cle][2].append(etude.iou(bp, bv))
+    print(f"\n  Mêmes images, même modèle, seuil {seuil:.2f} : cadres comparés à ceux de la validation Ultralytics")
+    noms = {"pred": "predict() sur l'image brute (mission, Pi)", "bord": "predict() sur l'image bordée de gris"}
+    for cle in ("pred", "bord"):
+        l_, h_, r_ = ecarts[cle]
+        if l_:
+            print(f"    {noms[cle]} : largeur ×{np.median(l_):.2f}, hauteur ×{np.median(h_):.2f}, "
+                  f"recouvrement médian {np.median(r_):.0%} ({len(l_)} paires)")
+    print(f"    faons trouvés (règle des 50 %) : validation {trouves['val']}/{faons}, "
+          f"image brute {trouves['pred']}/{faons}, image bordée {trouves['bord']}/{faons}")
+    l_, h_, _ = ecarts["pred"]
+    if l_ and (abs(np.median(l_) - 1) > 0.08 or abs(np.median(h_) - 1) > 0.08):
+        print("    => Sur l'image brute, le modèle ne dessine pas les mêmes cadres que pendant la validation :"
+              " l'écart vient de la préparation de l'image, pas des annotations ni du calcul.")
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("modele", help="nom d'un dossier de l'étude (ex. n00500_g0) ou chemin d'un .pt")
@@ -76,8 +140,12 @@ def main():
     reglages = SimpleNamespace(imgsz=a.imgsz, device=a.device, iou=a.iou)
 
     # 1. Les deux calculs au même seuil
+    dossier_json = os.path.join(etude.SORTIE, "validation")
+    json_val = os.path.join(dossier_json, "predictions.json")
+    if os.path.isfile(json_val):
+        os.remove(json_val)
     score = modele.val(data=ecrire_yaml_val(dossier_val), imgsz=a.imgsz, device=a.device, plots=False,
-                       verbose=False, project=etude.SORTIE, name="validation", exist_ok=True)
+                       verbose=False, project=etude.SORTIE, name="validation", exist_ok=True, save_json=True)
     f1 = score.box.f1_curve.mean(0)
     seuil_u = float(np.linspace(0, 1, 1000)[smooth(f1, 0.1).argmax()])
     instances = int(score.nt_per_class.sum()) if getattr(score, "nt_per_class", None) is not None else -1
@@ -97,6 +165,7 @@ def main():
           f" au même seuil ({tp} trouvés, {fp} cadres faux)")
     if instances >= 0 and instances != faons:
         print("  !! Les deux ne comptent pas le même nombre de faons : des étiquettes sont lues différemment.")
+    comparer_cadres(modele, images_val, json_val, seuil_u, a)
 
     # 2. Classement des erreurs au seuil de la mission
     from ultralytics.utils.metrics import box_iou
