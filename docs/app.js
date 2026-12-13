@@ -335,8 +335,8 @@ function initBraking() {
   const phases = [...$("phases").children];
 
   return (p) => {
-    const travel = clamp((p - 0.08) / 0.72) * 6.5;
-    const stopped = travel >= 6.49;
+    const travel = clamp((p - 0.08) / 0.72) * 6.4;
+    const stopped = travel >= 6.39;
     const phase = stopped ? 3 : STOPS.findIndex((s) => travel < s);
     const index = phase === -1 ? 2 : phase;
     $("trk-tractor").setAttribute("transform", `translate(${(travel * PX_PER_M).toFixed(1)} 0)`);

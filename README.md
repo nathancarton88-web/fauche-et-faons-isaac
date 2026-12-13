@@ -16,7 +16,7 @@ Simulation physique et photoréaliste sous **NVIDIA Isaac Sim** et **Pegasus Sim
 
 Chaque printemps, la fauche mécanique des prairies représente une cause majeure de mortalité chez les jeunes faons de chevreuil, qui restent tapis immobiles dans les herbes hautes à l'approche des machines. Les caméras thermiques embarquées perdant en efficacité en pleine journée lorsque le sol et l'herbe sont chauds, ce projet propose une approche **vision RGB + IA embarquée à basse altitude** :
 
-1. **Détection précoce** devant une barre de fauche frontale de **8,0 m** grâce à un drone volant à **6,5 m** d'altitude et **9,5 m** en avant du tracteur (permettant l'arrêt complet en **~6,5 m** à **12 km/h**, soit **+3,0 m** de marge de sécurité avant le faon).
+1. **Détection précoce** devant une barre de fauche frontale de **8,0 m** grâce à un drone volant à **6,5 m** d'altitude et **9,5 m** en avant du tracteur (permettant l'arrêt complet en **~6,4 m** à **12 km/h**, soit **+3,1 m** de marge de sécurité avant le faon).
 2. **Suivi visuel relatif sans GPS centimétrique** via deux marqueurs **ArUco (`DICT_4X4_50`)** fixés sur le tracteur (ID `1` à l'avant pour le suivi en patrouille, ID `0` sur le toit pour l'atterrissage de précision).
 3. **Évitement d'obstacles 3D** par **LiDAR 360°** (Slamtec RPLiDAR C1, portée `12 m`, raycast PhysX sur 3 nappes verticales en simulation) le long des lisières boisées.
 4. **Sauvetage sans contact humain** : alerte cabine par liaison radio **LoRa 868 MHz**, arrêt du tracteur, stationnaire de guidage à `4,6 m` au-dessus du faon et mise en caisse aérée par l'agriculteur (sans dépôt d'odeur humaine).
