@@ -110,7 +110,8 @@ def camera(detecteur, confirmations):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--modele", default=_modele_defaut())
-    p.add_argument("--conf", type=float, default=0.45)
+    # même seuil que detection_yolo.CONFIANCE (fichier autonome sur le Pi, d'où la valeur recopiée)
+    p.add_argument("--conf", type=float, default=0.65)
     p.add_argument("--port", type=int, default=8000)
     g = p.add_mutually_exclusive_group(required=True)
     g.add_argument("--serveur", action="store_true")

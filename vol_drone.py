@@ -9,6 +9,8 @@ import numpy as np
 from pxr import Gf, Sdf, UsdPhysics
 from scipy.spatial.transform import Rotation
 
+from detection_yolo import CONFIANCE
+
 from pegasus.simulator.logic.backends.backend import Backend, BackendConfig
 
 LIDAR_BRUIT_M = 0.08       # écart-type du bruit gaussien sur les mesures LiDAR (m)
@@ -376,7 +378,7 @@ def locate_rear_target(u: float, v: float, depth: float, drone_rot, fx: float, f
 def detection_faon_valide(u: float, v: float, box, conf: float, xy: np.ndarray,
                           drone_pos: np.ndarray, fx: float, fy: float, sol_z: float) -> tuple:
     """Filtre géométrique : confiance, géofence parcelle et taille physique du faon."""
-    if conf < 0.58:
+    if conf < CONFIANCE:
         return False, "conf"
     if not (-13.5 <= float(xy[0]) <= 21.5 and -12.5 <= float(xy[1]) <= 20.5):
         return False, "hors_champ"

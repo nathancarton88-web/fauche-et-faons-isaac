@@ -17,7 +17,9 @@ NOM_MODELE = "faon_yolo26n"
 MODELE_NCNN = os.path.join(DOSSIER, "modeles", f"{NOM_MODELE}_ncnn_model")
 MODELE_PT = os.path.join(DOSSIER, "modeles", f"{NOM_MODELE}.pt")
 CADENCE_PI5 = 8.0   # images analysées par seconde ; à ajuster avec le temps mesuré sur ton Pi
-CONFIANCE = 0.45
+# Seuil de confiance unique (simulation, filtre de vol_drone.py, étude). 0,65 : aucune fausse détection sur
+# 5 000 images sans faon (test_fausses_alarmes.py), au moins 91 % des faons gardés par image (étude).
+CONFIANCE = 0.65
 
 
 def modele_disponible() -> bool:

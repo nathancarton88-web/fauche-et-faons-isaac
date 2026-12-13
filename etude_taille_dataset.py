@@ -323,7 +323,7 @@ def moyennes(lignes):
     return resume
 
 
-def tracer(resume, lignes, exig, chemin, note=""):
+def tracer(resume, lignes, exig, chemin, note="", conf=CONFIANCE):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -370,7 +370,7 @@ def tracer(resume, lignes, exig, chemin, note=""):
               f"minimum pour un faon caché ({ex.pc(ex.OBJECTIFS['faons_signales_a_temps'], 0)})", encre, gauche=True)
     bas = min([m["rappel_mission_bas"] * 100 for m in resume] + [(rmin or 1) * 100]) - 3
     ax1.set_ylim(max(0, bas), 101.5)
-    ax1.set_title(f"Faons avec un cadre posé dessus, au seuil {ex.nb(CONFIANCE, 2)} (%)", loc="left",
+    ax1.set_title(f"Faons avec un cadre posé dessus, au seuil {ex.nb(conf, 2)} (%)", loc="left",
                   fontsize=11, color=encre)
 
     # Images sans faon avec au moins une fausse détection
@@ -428,12 +428,12 @@ def seuil_conseille(lignes_seuils, n, rmin):
     return choix
 
 
-def bilan(resume, exig, geo, lignes_seuils, preparation):
+def bilan(resume, exig, geo, lignes_seuils, preparation, conf=CONFIANCE):
     obj = ex.OBJECTIFS["faons_signales_a_temps"]
     rmin = exig["regles"]["pi"]["rappel_min"]
     qf = exig["regles"]["pi"]["q_max_favorable"]
     qd = exig["regles"]["pi"]["q_max_defavorable"]
-    t = ["RÉSULTATS PAR TAILLE (seuil de confiance %s, mêmes images de validation)" % ex.nb(CONFIANCE, 2),
+    t = ["RÉSULTATS PAR TAILLE (seuil de confiance %s, mêmes images de validation)" % ex.nb(conf, 2),
          f"Préparation des images : {PREPARATIONS[preparation]}",
          "Cadre juste : recouvrement >= 50 %. En mission : au moins un cadre posé sur le faon (>= 10 %).", ""]
     t.append(f"{'images':>7} {'modèles':>7} {'mAP50':>6} {'cadre juste':>12} {'en mission':>19} "
@@ -460,7 +460,7 @@ def bilan(resume, exig, geo, lignes_seuils, preparation):
         else:
             m["verdict_rappel"] = "insuffisant"
     premier = next((m for m in resume if m["verdict_rappel"] != "insuffisant"), None)
-    seuil = ex.nb(CONFIANCE, 2)
+    seuil = ex.nb(conf, 2)
     if premier:
         t.append(f"  Au seuil {seuil}, plus petit jeu qui atteint le rappel minimal (borne basse à 95 %) : "
                  f"{premier['taille']} images ({premier['verdict_rappel']}).")
@@ -540,14 +540,18 @@ def main():
     elif lignes:
         etat = {"preparation": "brute"}   # études lancées avant l'option --preparation
     etat.setdefault("poids", {})
-    if lignes and etat.get("preparation") != a.preparation and not a.reevaluer:
+    conf_existante = etat.get("conf", 0.45)   # études lancées avant que le seuil soit mémorisé : 0,45
+    if lignes and not a.reevaluer and (etat.get("preparation") != a.preparation or abs(conf_existante - a.conf) > 1e-9):
         raise SystemExit(
-            f"Les résultats existants ont été mesurés sur l'{PREPARATIONS[etat.get('preparation', 'brute')]}.\n"
+            f"Les résultats existants ont été mesurés au seuil {ex.nb(conf_existante, 2)}, sur "
+            f"l'{PREPARATIONS[etat.get('preparation', 'brute')]}.\n"
+            f"Demandé : seuil {ex.nb(a.conf, 2)}, {PREPARATIONS[a.preparation]}.\n"
             "Pour ne pas mélanger deux façons de mesurer, relancez avec --reevaluer : tous les modèles déjà "
             "entraînés seront remesurés, sans être réentraînés.")
 
     def sauver_etat():
         etat["preparation"] = a.preparation
+        etat["conf"] = a.conf
         with open(chemin_etat, "w", encoding="utf-8") as f:
             json.dump(etat, f, ensure_ascii=False, indent=1)
 
@@ -602,9 +606,9 @@ def main():
     resume = moyennes([l for l in lignes if l["taille"] in tailles and l["graine"] in a.graines])
     if not resume:
         return
-    texte = bilan(resume, exig, geo, [l for l in lignes_seuils if l["graine"] in a.graines], a.preparation)
+    texte = bilan(resume, exig, geo, [l for l in lignes_seuils if l["graine"] in a.graines], a.preparation, a.conf)
     tracer(resume, [l for l in lignes if l["taille"] in tailles and l["graine"] in a.graines], exig,
-           os.path.join(SORTIE, "courbes.png"), f"Images : {PREPARATIONS[a.preparation]}.")
+           os.path.join(SORTIE, "courbes.png"), f"Images : {PREPARATIONS[a.preparation]}.", a.conf)
     with open(os.path.join(SORTIE, "resume.txt"), "w", encoding="utf-8") as f:
         f.write(texte_exig + "\n\n" + texte + "\n")
     print("\n" + texte)
