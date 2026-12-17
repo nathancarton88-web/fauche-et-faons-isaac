@@ -108,7 +108,7 @@ const BOM_CONFIGS = {
 const ORDER_FERME = ["frame", "propulsion", "stack", "pi5", "cam_nadir", "cam_rear", "gps", "elrs", "bec", "lora", "coque", "lidar", "battery", "legs"];
 
 // à changer quand un fichier .glb est mis à jour, sinon le navigateur garde l'ancien
-const MODELES_V = "2026-12-17c";
+const MODELES_V = "2026-12-17e";
 
 const DRONE_PARTS = [
   {
@@ -620,8 +620,10 @@ function initDrone3DViewer() {
   const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
   keyLight.position.set(4.5, 7.5, 4.2);
   keyLight.castShadow = true;
-  keyLight.shadow.mapSize.set(1024, 1024);
-  keyLight.shadow.bias = -0.0005;
+  keyLight.shadow.mapSize.set(2048, 2048);
+  keyLight.shadow.bias = -0.0003;
+  keyLight.shadow.normalBias = 0.015;
+  Object.assign(keyLight.shadow.camera, { left: -2.6, right: 2.6, top: 2.6, bottom: -2.6, near: 1, far: 20 });
   scene.add(keyLight);
 
   const rimLight = new THREE.DirectionalLight(0xdcebe1, 0.55);
@@ -635,6 +637,12 @@ function initDrone3DViewer() {
   shadowPlane.rotation.x = -Math.PI / 2;
   shadowPlane.position.y = -0.84;
   scene.add(shadowPlane);
+  // ombre portée du drone sur le sol, en plus de l'ombre de contact
+  const solOmbre = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.ShadowMaterial({ opacity: 0.13 }));
+  solOmbre.rotation.x = -Math.PI / 2;
+  solOmbre.position.y = -0.849;
+  solOmbre.receiveShadow = true;
+  scene.add(solOmbre);
 
   const grid = new THREE.GridHelper(6, 24, 0xcac6bc, 0xe2dfd7);
   grid.position.y = -0.85;
@@ -811,62 +819,148 @@ function initDrone3DViewer() {
       const ct = k.ct ?? 0.05, cb = k.cb ?? 0.035, ys = k.T - (k.uh ?? 0.1);
       return [[k.W - cb, k.B], [k.W, k.B + cb], [k.W, ys], [k.W - ct, k.T], [-(k.W - ct), k.T], [-k.W, ys], [-k.W, k.B + cb], [-(k.W - cb), k.B]];
     };
+    // Paramètres de section interpolés en douceur entre les stations (Hermite monotone : pas de dépassement)
+    const pchipCache = new WeakMap();
     const keyAt = (keys, z) => {
+      let c = pchipCache.get(keys);
+      if (!c) {
+        c = {};
+        const zs = keys.map((k) => k.z);
+        ["W", "T", "B", "ct", "cb", "uh"].forEach((n) => {
+          if (keys[0][n] === undefined) return;
+          const v = keys.map((k) => k[n]);
+          const d = [];
+          for (let i = 0; i < v.length - 1; i++) d.push((v[i + 1] - v[i]) / (zs[i + 1] - zs[i]));
+          const m = v.map((_, i) => {
+            if (i === 0) return d[0];
+            if (i === v.length - 1) return d[d.length - 1];
+            return d[i - 1] * d[i] <= 0 ? 0 : (2 * d[i - 1] * d[i]) / (d[i - 1] + d[i]);
+          });
+          c[n] = { v, m };
+        });
+        c.zs = zs;
+        pchipCache.set(keys, c);
+      }
+      const zs = c.zs;
+      const zc = Math.min(zs[zs.length - 1], Math.max(zs[0], z));
       let i = 0;
-      while (i < keys.length - 2 && z > keys[i + 1].z) i++;
-      const a = keys[i], b = keys[i + 1];
-      const t = Math.min(1, Math.max(0, (z - a.z) / (b.z - a.z)));
+      while (i < zs.length - 2 && zc > zs[i + 1]) i++;
+      const h = zs[i + 1] - zs[i], t = (zc - zs[i]) / h;
+      const h00 = 2 * t ** 3 - 3 * t * t + 1, h10 = t ** 3 - 2 * t * t + t, h01 = -2 * t ** 3 + 3 * t * t, h11 = t ** 3 - t * t;
       const o = {};
-      ["W", "T", "B", "ct", "cb", "uh"].forEach((n) => { if (a[n] !== undefined) o[n] = a[n] + (b[n] - a[n]) * t; });
+      Object.entries(c).forEach(([n, q]) => {
+        if (n === "zs") return;
+        o[n] = h00 * q.v[i] + h10 * h * q.m[i] + h01 * q.v[i + 1] + h11 * h * q.m[i + 1];
+      });
       return o;
     };
-    // le point est-il dans la coque ? (sert aussi aux tests de placement)
-    const insideKeys = (keys, p) => {
-      if (p.z < keys[0].z || p.z > keys[keys.length - 1].z) return false;
-      const poly = sect(keyAt(keys, p.z));
+    // section octogonale aux coins arrondis (congés) : même dessin, rendu plus doux
+    const roundSect = (k, rayon = 0.03, pas = 5) => {
+      const P = sect(k);
+      const out = [];
+      for (let i = 0; i < P.length; i++) {
+        const a = P[(i + P.length - 1) % P.length], v = P[i], b = P[(i + 1) % P.length];
+        const la = Math.hypot(a[0] - v[0], a[1] - v[1]), lb = Math.hypot(b[0] - v[0], b[1] - v[1]);
+        const r = Math.min(rayon, la * 0.45, lb * 0.45);
+        const p0 = [v[0] + ((a[0] - v[0]) * r) / la, v[1] + ((a[1] - v[1]) * r) / la];
+        const p2 = [v[0] + ((b[0] - v[0]) * r) / lb, v[1] + ((b[1] - v[1]) * r) / lb];
+        for (let j = 0; j <= pas; j++) {
+          const t = j / pas, u = 1 - t;
+          out.push([u * u * p0[0] + 2 * u * t * v[0] + t * t * p2[0], u * u * p0[1] + 2 * u * t * v[1] + t * t * p2[1]]);
+        }
+      }
+      return out;
+    };
+    // section à la cote z, avec le nez (et un peu la queue) arrondis
+    const sectionAt = (keys, z, o) => {
+      const z0 = keys[0].z, z1 = keys[keys.length - 1].z;
+      const k = keyAt(keys, z);
+      let poly = roundSect(k, o.rayon);
+      const arrondi = (d, fmin) => (d >= 1 ? 1 : fmin + (1 - fmin) * Math.sqrt(Math.max(0, 1 - (1 - d) * (1 - d))));
+      const f = Math.min(arrondi((z1 - z) / o.nez, o.fNez ?? 0.35), arrondi((z - z0) / o.queue, o.fQueue ?? 0.88));
+      if (f < 1) {
+        const cx = poly.reduce((s2, p2) => s2 + p2[0], 0) / poly.length;
+        const cy = (k.T + k.B) / 2 + (k.T - k.B) * 0.1; // le nez se resserre vers le haut, comme un capot
+        poly = poly.map(([x, y]) => [cx + (x - cx) * f, cy + (y - cy) * f]);
+      }
+      return { poly, k };
+    };
+    const insidePoly = (poly, x, y) => {
       let inside = false;
       for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
         const [xi, yi] = poly[i], [xj, yj] = poly[j];
-        if ((yi > p.y) !== (yj > p.y) && p.x < ((xj - xi) * (p.y - yi)) / (yj - yi) + xi) inside = !inside;
+        if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
       }
       return inside;
     };
-    // maillage : facettes plates, fond et chanfreins du bas en sombre (deux tons, comme les DJI)
-    const angLoft = (keys, mat, capMats = []) => {
-      const pos = [], col = [];
-      const tri = (a, b, c, k) => { pos.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) col.push(k, k, k); };
-      for (let i = 0; i < keys.length - 1; i++) {
-        const A = sect(keys[i]).map(([x, y]) => [x, y, keys[i].z]);
-        const Bp = sect(keys[i + 1]).map(([x, y]) => [x, y, keys[i + 1].z]);
-        for (let j = 0; j < 8; j++) {
-          const j2 = (j + 1) % 8;
-          const k = j === 7 || j === 0 || j === 6 ? 0.14 : 1;
-          tri(A[j], A[j2], Bp[j2], k);
-          tri(A[j], Bp[j2], Bp[j], k);
+    const insideKeys = (keys, p, o = { rayon: 0.03, nez: 0.12, queue: 0.04 }) => {
+      if (p.z < keys[0].z || p.z > keys[keys.length - 1].z) return false;
+      return insidePoly(sectionAt(keys, p.z, o).poly, p.x, p.y);
+    };
+    // maillage lissé : normales moyennées, fond et chanfreins du bas en sombre (deux tons)
+    const angLoft = (keys, mat, capMats = [], o = {}) => {
+      o = { rayon: 0.03, nez: 0.12, queue: 0.04, stations: 90, ...o };
+      const z0 = keys[0].z, z1 = keys[keys.length - 1].z;
+      const pos = [], col = [], idx = [];
+      let n = 0;
+      const anneaux = [];
+      for (let i = 0; i <= o.stations; i++) {
+        // stations plus serrées aux deux bouts (là où ça s'arrondit)
+        const t = i / o.stations;
+        const z = z0 + (z1 - z0) * (0.5 - 0.5 * Math.cos(Math.PI * t));
+        const { poly, k } = sectionAt(keys, z, o);
+        n = poly.length;
+        anneaux.push(poly);
+        const seuil = k.B + (k.cb ?? 0.035) * 0.8;
+        poly.forEach(([x, y]) => {
+          pos.push(x, y, z);
+          const c = y < seuil ? 0.14 : 1;
+          col.push(c, c, c);
+        });
+      }
+      const ouvert = (v) => o.trou && o.trou(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]);
+      for (let i = 0; i < o.stations; i++) {
+        for (let j = 0; j < n; j++) {
+          const a = i * n + j, b = i * n + ((j + 1) % n), c = (i + 1) * n + j, d = (i + 1) * n + ((j + 1) % n);
+          if (ouvert(a) && ouvert(b) && ouvert(c) && ouvert(d)) continue; // fenêtre découpée dans la paroi
+          idx.push(a, b, d, a, d, c);
         }
       }
       const g = new THREE.BufferGeometry();
       g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
       g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+      g.setIndex(idx);
       g.computeVertexNormals();
       const grp = new THREE.Group();
       grp.add(new THREE.Mesh(g, mat));
-      [0, keys.length - 1].forEach((i, n) => {
-        const poly = sect(keys[i]);
-        const sh = new THREE.Shape(poly.map(([x, y]) => new THREE.Vector2(x, y)));
-        const cg = new THREE.ShapeGeometry(sh);
-        cg.translate(0, 0, keys[i].z);
+      [0, o.stations].forEach((i, e) => {
+        if (o.sansBouchon && o.sansBouchon[e]) return;
+        const poly = anneaux[i];
+        const z = pos[i * n * 3 + 2];
+        const cg = new THREE.ShapeGeometry(new THREE.Shape(poly.map(([x, y]) => new THREE.Vector2(x, y))));
+        cg.translate(0, 0, z);
         cg.setAttribute("color", new THREE.Float32BufferAttribute(new Array(cg.attributes.position.count * 3).fill(1), 3));
-        grp.add(new THREE.Mesh(cg, capMats[n] || mat));
+        grp.add(new THREE.Mesh(cg, capMats[e] || mat));
       });
-      grp.userData.inside = (p) => insideKeys(keys, p);
+      grp.userData.inside = (p) => insideKeys(keys, p, o);
       return grp;
     };
-    // couleur principale ; vertexColors seulement pour les maillages qui portent les deux tons
     const shellMain = (deuxTons = false) => {
-      const m = shellMat(new THREE.MeshStandardMaterial({ color: shellBlack ? SHELL_BLACK : SHELL_WHITE, roughness: 0.9, metalness: 0, vertexColors: deuxTons, flatShading: true, side: THREE.DoubleSide }));
+      const m = shellMat(new THREE.MeshStandardMaterial({ color: shellBlack ? SHELL_BLACK : SHELL_WHITE, roughness: 0.72, metalness: 0, vertexColors: deuxTons, side: THREE.DoubleSide }));
       shellColorMats.push(m);
       return m;
+    };
+    // barre au profil arrondi, extrudée le long de z (rails, joncs)
+    const barreArrondie = (w, h, long, r, mat) => {
+      const sh = new THREE.Shape();
+      sh.moveTo(-w / 2 + r, -h / 2);
+      sh.lineTo(w / 2 - r, -h / 2); sh.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r);
+      sh.lineTo(w / 2, h / 2 - r); sh.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2);
+      sh.lineTo(-w / 2 + r, h / 2); sh.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r);
+      sh.lineTo(-w / 2, -h / 2 + r); sh.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2);
+      const g = new THREE.ExtrudeGeometry(sh, { depth: long, bevelEnabled: true, bevelThickness: r * 0.6, bevelSize: r * 0.4, bevelSegments: 3, curveSegments: 6 });
+      g.translate(0, 0, -long / 2);
+      return new THREE.Mesh(g, mat);
     };
     const shellAccent = () => shellMat(new THREE.MeshStandardMaterial({ color: 0x1c1d1f, roughness: 0.85, metalness: 0, side: THREE.DoubleSide }));
     const glass = new THREE.MeshStandardMaterial({ color: 0x1c252c, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide });
@@ -987,16 +1081,28 @@ function initDrone3DViewer() {
       replaceContent(stackGroup, orient(model, [0, 0, 0], [0, 0.04 - stackGroup.position.y, 0]), "stack");
     });
 
-    // 4. Raspberry Pi 5
+    // 4. Raspberry Pi 5 (modèle officiel) + Active Cooler, posé sur 4 entretoises M2,5 de 6 mm
     const piGroup = new THREE.Group();
     piGroup.position.set(0, geo.deckTop + 0.068, 0);
-    const piBoard = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.018, 0.56), mats.pcbGreen);
-    const cooler = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.055, 0.36), mats.alu);
-    cooler.position.set(0, 0.036, -0.02);
-    piGroup.add(piBoard, cooler);
+    const PI_PCB = 0.04 - 0.068; // dessous de la carte : 6 mm au-dessus de la plaque
+    const piHolder = new THREE.Group();
+    piHolder.position.y = PI_PCB;
+    const piBoard = new THREE.Mesh(new THREE.BoxGeometry(0.37, 0.009, 0.561), mats.pcbGreen);
+    piBoard.position.y = 0.0045;
+    const cooler = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.09, 0.3), mats.alu);
+    cooler.position.set(0, 0.055, -0.02);
+    piHolder.add(piBoard, cooler);
+    // trous de fixation de la carte (mm, repère de la carte 85 x 56) -> repère du site
+    const laiton = new THREE.MeshStandardMaterial({ color: 0xc9a54a, metalness: 0.9, roughness: 0.35 });
+    [[3.5, 3.5], [61.5, 3.5], [3.5, 52.5], [61.5, 52.5]].forEach(([bx, by]) => {
+      const ent = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.04, 6), laiton);
+      ent.position.set(-(by - 28) * 0.0066, PI_PCB - 0.02, -(bx - 42.5) * 0.0066);
+      piGroup.add(ent);
+    });
+    piGroup.add(piHolder);
     registerPart(DRONE_PARTS[3], piGroup);
-    load(["assets/models/raspberry_pi_5.glb"], (model) => {
-      replaceContent(piGroup, orient(model, [0, Math.PI / 2, 0]), "pi5");
+    load(["assets/models/raspberry_pi_5_officiel.glb", "assets/models/raspberry_pi_5.glb"], (model) => {
+      replaceContent(piHolder, model, "pi5");
     });
 
     // 5. LiDAR 360°
@@ -1025,7 +1131,7 @@ function initDrone3DViewer() {
       if (etanche) {
         // chapeau anti-pluie collé sur le dessus fixe du LiDAR : il déborde pour que l'eau tombe loin de la fenêtre
         const R = 0.4; // bord du chapeau à 0,19 : il dépasse le LiDAR (0,14) tout autour
-        const chapeau = new THREE.Mesh(new THREE.SphereGeometry(R, 8, 3, Math.PI / 8, Math.PI * 2, 0, 0.5), shellMain());
+        const chapeau = new THREE.Mesh(new THREE.SphereGeometry(R, 64, 8, 0, Math.PI * 2, 0, 0.5), shellMain());
         chapeau.scale.y = 0.3;
         chapeau.position.y = haut - 0.3 * Math.sqrt(R * R - 0.14 * 0.14) + 0.003; // le dôme repose sur le bord du LiDAR
         lidarHolder.add(chapeau);
@@ -1060,26 +1166,6 @@ function initDrone3DViewer() {
       nadirMount.add(vis, tete);
     }));
     nadirGroup.add(nadirCamHolder, nadirMount, nadirConeMesh);
-    if (etanche) {
-      // menton sous le nez : quatre parois inclinées et une vitre en dessous, rien devant l'objectif
-      const top = SHB - nadirGroup.position.y + 0.004, bas = -0.066;
-      const hm = top - bas;
-      const parois = shellMain();
-      [[0.117, 0, 0.012, 0.21, -0.18], [-0.117, 0, 0.012, 0.21, 0.18]].forEach(([x, z, w, d, r]) => {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(w, hm, d), parois);
-        m.position.set(x, (top + bas) / 2, z);
-        m.rotation.z = r;
-        nadirGroup.add(m);
-      });
-      [[0.099], [-0.099]].forEach(([z]) => {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(0.25, hm, 0.012), parois);
-        m.position.set(0, (top + bas) / 2, z);
-        nadirGroup.add(m);
-      });
-      const vitre = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.004, 0.19), glass);
-      vitre.position.y = bas;
-      nadirGroup.add(vitre);
-    }
     registerPart(DRONE_PARTS[5], nadirGroup);
     load(["assets/models/camera_module3.glb", "assets/models/camera_nadir.glb"], (model) => {
       replaceContent(nadirCamHolder, model, "cam_nadir");
@@ -1211,8 +1297,8 @@ function initDrone3DViewer() {
     const e = cadSize === 10 ? 1 : 0.5;
     const packH = 0.292 * e;
     const batGroup = new THREE.Group();
-    // 0,006 : l'épaisseur de la sangle ; version fermée : 0,045 de plus pour le fond de coque et la cassette
-    batGroup.position.set(0, geo.bellyY - 0.006 - (etanche ? 0.045 : 0), 0);
+    // 0,006 : l'épaisseur de la sangle ; version fermée : 0,057 de plus pour le fond de coque, les rails et la cassette
+    batGroup.position.set(0, geo.bellyY - 0.006 - (etanche ? 0.057 : 0), 0);
     const packHolder = new THREE.Group();
     const rows = cadSize === 10 ? 2 : 1;
     for (let r = 0; r < rows; r++) {
@@ -1255,18 +1341,20 @@ function initDrone3DViewer() {
     if (etanche) {
       // cassette amovible, à la manière des batteries DJI : elle glisse sur deux rails sous la coque
       // et se verrouille par un bouton à l'arrière. Contacts sur le dessus, rien à débrancher à la main.
-      const top = SHB - 0.008 - batGroup.position.y, bot = -packH - 0.02;
+      const top = SHB - 0.02 - batGroup.position.y, bot = -packH - 0.02; // 0,02 sous la coque : la hauteur des rails
       const k = (z, d = 0) => ({ z, W: 0.285, T: top - d, B: bot + d, ct: 0.014, cb: 0.03, uh: 0.04 });
       const casKeys = [k(-0.785, 0.012), k(-0.77), k(0.262), k(0.285, 0.03)]; // avant biseauté : hors du champ de la caméra sol
-      const cassette = angLoft(casKeys, shellMain(true));
+      const cassette = angLoft(casKeys, shellMain(true), [], { rayon: 0.025, nez: 0.03, queue: 0.03, fNez: 0.8, fQueue: 0.8, stations: 60 });
       cassette.userData.isCassette = true;
       const accent = shellAccent();
+      // gorges du dessus : les rails de la coque s'y engagent
       [-0.18, 0.18].forEach((x) => {
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.008, 0.9), accent);
-        rail.position.set(x, top + 0.004, -0.25);
-        cassette.add(rail);
+        const gorge = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.003, 0.98), accent);
+        gorge.position.set(x, top - 0.0005, -0.26);
+        cassette.add(gorge);
       });
-      const bouton = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 0.012), accent);
+      // bouton de déverrouillage à l'arrière
+      const bouton = barreArrondie(0.1, 0.034, 0.012, 0.012, accent);
       bouton.position.set(0, top - 0.035, -0.79);
       // Languette à contacts dorés (circuit imprimé de 1,57 mm) à l'avant de la cassette : en fin de course,
       // elle entre dans la prise Molex EXTreme PowerEdge de la coque (2 puissances 40 A + 8 signaux).
@@ -1286,32 +1374,30 @@ function initDrone3DViewer() {
       });
       carte.position.y = CARTE_Y;
       cassette.add(carte);
-      // port de charge à l'arrière, sous un volet caoutchouc : XT60E-F (femelle, côté batterie) + équilibrage JST-XH 7 broches
-      const port = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 0.006), mats.pcbDark);
-      port.position.set(0, bot + 0.1, -0.79);
+      // port de charge à l'arrière, centré dans une niche : XT60E-F (femelle, côté batterie) + équilibrage
+      // JST-XH 7 broches, côte à côte et à la même hauteur ; bouchons en silicone pour la pluie
+      const yPort = bot + 0.085;
+      // fond de niche : plaque sombre à coins arrondis, juste derrière la face des prises
+      const nicheForme = new THREE.Shape();
+      const nw = 0.22, nh = 0.068, nr = 0.02;
+      nicheForme.moveTo(-nw + nr, -nh); nicheForme.lineTo(nw - nr, -nh); nicheForme.quadraticCurveTo(nw, -nh, nw, -nh + nr);
+      nicheForme.lineTo(nw, nh - nr); nicheForme.quadraticCurveTo(nw, nh, nw - nr, nh); nicheForme.lineTo(-nw + nr, nh);
+      nicheForme.quadraticCurveTo(-nw, nh, -nw, nh - nr); nicheForme.lineTo(-nw, -nh + nr); nicheForme.quadraticCurveTo(-nw, -nh, -nw + nr, -nh);
+      const niche = new THREE.Mesh(new THREE.ShapeGeometry(nicheForme, 8), new THREE.MeshStandardMaterial({ color: 0x18191b, roughness: 0.8, side: THREE.DoubleSide }));
+      niche.position.set(0.02, yPort, -0.7865);
       const xtC = new THREE.Group();
-      xtC.position.set(-0.05, bot + 0.1, -0.79 + 0.066 - 0.01);
+      xtC.position.set(-0.085, yPort, -0.792 + 0.066); // face d'accouplement 5 mm en saillie
       xtC.add(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.1, 0.13), new THREE.MeshStandardMaterial({ color: 0xe0b21c, roughness: 0.5 })));
       const bal = new THREE.Group();
-      bal.position.set(0.1, bot + 0.1, -0.79 + 0.02 - 0.006);
-      bal.rotation.z = Math.PI / 2; // broches à la verticale pour tenir à côté du XT60
+      bal.position.set(0.125, yPort, -0.792 + 0.02);
       bal.add(new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.065, 0.04), new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.6 })));
-      const volet = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.13, 0.008), accent);
-      volet.position.set(0, bot + 0.1 - 0.085, -0.81);
-      volet.rotation.x = -1.2; // volet ouvert vers le bas
-      cassette.add(port, xtC, bal, volet);
+      cassette.add(niche, xtC, bal);
       load(["assets/models/xt60e_f.glb"], (m) => replaceContent(xtC, m, "battery"));
       load(["assets/models/jst_xh7.glb"], (m) => replaceContent(bal, m, "battery"));
       // dans la cassette : du XT60 du pack, le long du flanc droit, jusqu'à la languette
       const lead = (pts, c) => new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.01, 6), new THREE.MeshStandardMaterial({ color: c, roughness: 0.55 }));
       [[0xc0262a, 0.03], [0x17181b, -0.03]].forEach(([c, dx]) => {
         cassette.add(lead([V(0.222, -0.163, -0.22), V(0.245, -0.12, 0.0), V(0.245, -0.07, 0.2), V(0.1 + dx, CARTE_Y, 0.258), V(0.05 + dx, CARTE_Y, 0.262)], c));
-      });
-      // poignées : deux creux sombres sur les flancs
-      [-1, 1].forEach((sx) => {
-        const creux = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.07, 0.22), accent);
-        creux.position.set(sx * 0.286, (top + bot) / 2, -0.27);
-        cassette.add(creux);
       });
       cassette.add(bouton);
       batGroup.add(cassette);
@@ -1413,40 +1499,43 @@ function initDrone3DViewer() {
       const body = angLoft(bodyKeys, shellMain(true), [glass, shellMain(true)]); // bouchons : arrière vitré, nez plein
       body.userData.isBody = true;
       // socle du LiDAR : assez haut pour que son plan de balayage passe au-dessus du radiateur
-      const socle = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.11, 0.06, 8), shellAccent());
+      const socle = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.112, 0.06, 48), shellAccent());
       socle.position.set(0, ROOF + 0.03, LIDAR_Z);
-      socle.rotation.y = Math.PI / 8;
-      // baie de la prise sous le fond de la coque : Molex EXTreme PowerEdge 45911-0001, fente vers l'arrière.
-      // Elle est vissée sur un petit circuit monté sur silentblocs (flottement ±0,5 mm) ; deux guides en V
-      // centrent la languette de la cassette dans les 10 derniers millimètres.
+      // Menton sous le nez, dessiné comme la coque : à l'arrière la prise Molex EXTreme PowerEdge 45911-0001
+      // (fente vers l'arrière, sur un petit circuit monté sur silentblocs, flottement ±0,5 mm), devant la caméra
+      // sol derrière une vitre. La languette de la cassette entre par l'ouverture de la face arrière.
       const yCarte = batGroup.position.y - 0.045;
       const prise = new THREE.Group();
+      const B1 = yCarte - 0.045, B2 = -0.112;
+      const mk = (z, B) => ({ z, W: 0.125, T: SHB + 0.012, B, ct: 0.01, cb: 0.028, uh: 0.02 });
+      const mentonKeys = [mk(0.29, B1), mk(0.41, B1), mk(0.48, B2), mk(0.67, B2)];
+      const menton = angLoft(mentonKeys, shellMain(true), [], {
+        rayon: 0.022, nez: 0.06, queue: 0.01, fNez: 0.55, fQueue: 0.97, stations: 50, sansBouchon: [true, false],
+        trou: (x, y, z) => z > 0.47 && z < 0.645 && y < B2 + 0.004 && Math.abs(x) < 0.1,
+      });
+      const vitre = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.003, 0.17), glass);
+      vitre.position.set(0, B2 + 0.002, 0.557);
+      // face arrière sombre, avec l'ouverture de la languette
+      const face = new THREE.Shape(sectionAt(mentonKeys, 0.29, { rayon: 0.022, nez: 0.06, queue: 0.01, fNez: 0.55, fQueue: 0.97 }).poly.map(([x, y]) => new THREE.Vector2(x, y)));
+      const fente = new THREE.Path();
+      fente.moveTo(-0.1, yCarte - 0.032); fente.lineTo(-0.1, yCarte + 0.032); fente.lineTo(0.1, yCarte + 0.032); fente.lineTo(0.1, yCarte - 0.032); fente.closePath();
+      face.holes.push(fente);
+      const faceG = new THREE.ShapeGeometry(face);
+      faceG.translate(0, 0, 0.29);
+      const faceM = new THREE.Mesh(faceG, shellAccent());
       const molex = new THREE.Group();
       molex.position.set(0, yCarte, 0.29 + 0.0645);
       molex.add(new THREE.Mesh(new THREE.BoxGeometry(0.182, 0.059, 0.129), new THREE.MeshStandardMaterial({ color: 0x1a1a1c, roughness: 0.6 })));
       load(["assets/models/molex_poweredge.glb"], (m) => replaceContent(molex, m, "coque"));
-      const pcbBaie = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.09, 0.01), new THREE.MeshStandardMaterial({ color: 0x1b5e3a, roughness: 0.5 }));
+      const pcbBaie = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.07, 0.01), new THREE.MeshStandardMaterial({ color: 0x1b5e3a, roughness: 0.5 }));
       pcbBaie.position.set(0, yCarte, 0.425);
-      const murs = shellMain();
-      const bas = yCarte - 0.04;
-      const hm = SHB - bas;
-      [[-0.118, 0.012, 0.13], [0.118, 0.012, 0.13]].forEach(([x, w, d]) => {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(w, hm, d), murs);
-        m.position.set(x, (SHB + bas) / 2, 0.36);
-        prise.add(m);
+      // rails sous la coque : la cassette y glisse par ses deux gorges, butée à l'avant
+      [-0.18, 0.18].forEach((x) => {
+        const rail = barreArrondie(0.032, 0.02, 1.0, 0.006, shellAccent());
+        rail.position.set(x, SHB - 0.011, -0.255);
+        prise.add(rail);
       });
-      const fond = new THREE.Mesh(new THREE.BoxGeometry(0.248, 0.012, 0.13), murs);
-      fond.position.set(0, bas, 0.36);
-      const avant = new THREE.Mesh(new THREE.BoxGeometry(0.248, hm, 0.012), murs);
-      avant.position.set(0, (SHB + bas) / 2, 0.432);
-      // guides en V : deux rampes de part et d'autre de l'entrée
-      [-1, 1].forEach((sx) => {
-        const guide = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.05, 0.05), shellAccent());
-        guide.position.set(sx * 0.1, yCarte, 0.298);
-        guide.rotation.y = sx * 0.5;
-        prise.add(guide);
-      });
-      prise.add(molex, pcbBaie, fond, avant);
+      prise.add(menton, vitre, faceM, molex, pcbBaie);
       // presse-étoupes : écrou hexagonal + dôme, le câble passe au centre
       const presse = (pos, axe) => {
         const g = new THREE.Group();
@@ -1486,7 +1575,7 @@ function initDrone3DViewer() {
         radiateur.add(ailette);
       }
       const pontMat = new THREE.MeshStandardMaterial({ color: 0x2a2c30, roughness: 0.45, metalness: 0.7 });
-      const piHaut = geo.deckTop + 0.13; // dessus du refroidisseur du Pi
+      const piHaut = geo.deckTop + 0.04 + 0.112; // dessus de l'Active Cooler (carte à 6 mm + 17 mm)
       const pont = new THREE.Mesh(new THREE.BoxGeometry(0.14, ROOF - 0.006 - piHaut, 0.14), pontMat);
       pont.position.set(0, (ROOF - 0.006 + piHaut) / 2, -0.02);
       const pad = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.006, 0.15), new THREE.MeshStandardMaterial({ color: 0x8f949a, roughness: 0.9 }));
