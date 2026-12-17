@@ -1359,11 +1359,12 @@ function initDrone3DViewer() {
 
     const legsPrinted = printedMat();
     if (etanche) legsPrinted.color.setHex(0x1c1d1f); // TPU noir, assorti à la coque
-    // Radiocommande posée au sol, devant à droite, tournée vers la personne qui regarde
+    // Radiocommande posée au sol devant à gauche, loin des hélices et sous le texte,
+    // façade tournée vers la vue par défaut (caméra en 3,35 ; 2,25 ; 3,55)
     const radioGroup = new THREE.Group();
-    radioGroup.position.set(1.05, -0.85, 1.2);
-    radioGroup.rotation.y = Math.PI / 4;
-    const radioBox = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.3, 0.8), mats.pcbDark);
+    radioGroup.position.set(-0.95, -0.85, 1.7);
+    radioGroup.rotation.y = Math.atan2(3.35 + 0.95, 3.55 - 1.7);
+    const radioBox = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.3, 0.75), mats.pcbDark);
     radioBox.position.y = 0.15;
     radioGroup.add(radioBox);
     registerPart(DRONE_PARTS.find((p) => p.id === "radio"), radioGroup);

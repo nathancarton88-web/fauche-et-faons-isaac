@@ -100,21 +100,81 @@ def convertir_rp3(chemin):
         print(f"[OK] {nom}.glb  {np.round(sc.extents, 3)} unités, {os.path.getsize(dest) // 1024} Ko")
 
 
-def convertir_pocket(chemin):
-    """RadioMaster Pocket (scan STL, sans couleurs) : allégé, redressé, posé sur y = 0"""
-    m = trimesh.load(chemin)
-    m = m.simplify_quadric_decimation(face_count=45000)
-    m.apply_scale(1 / 1000)
-    # dans le scan, les manches regardent vers -z : on retourne la radio, poignée vers l'arrière
-    _vers_site(m, [[-1, 0, 0], [0, 0, -1], [0, -1, 0]])
-    lo, hi = m.bounds
-    m.apply_translation([-(lo[0] + hi[0]) / 2, -lo[1], -(lo[2] + hi[2]) / 2])
-    m.visual = trimesh.visual.TextureVisuals(material=trimesh.visual.material.PBRMaterial(
-        name="plastique_radio", baseColorFactor=[0.13, 0.135, 0.145, 1.0], metallicFactor=0.0, roughnessFactor=0.6))
-    dest = os.path.join(DOSSIER, "radio_pocket.glb")
-    m.export(dest)
-    print(f"[OK] radio_pocket.glb  {np.round(m.extents, 3)} unités, {len(m.faces)} faces, {os.path.getsize(dest) // 1024} Ko")
+RADIO_COULEURS = {  # sRGB, métal, rugosité
+    "coque": ((40, 42, 46), 0.0, 0.62),       # gris anthracite
+    "dessus": ((58, 61, 66), 0.0, 0.55),      # façade un ton plus clair
+    "poignee": ((24, 25, 28), 0.0, 0.5),
+    "manche": ((14, 14, 16), 0.0, 0.85),      # embouts caoutchouc
+    "axe": ((176, 180, 186), 0.9, 0.3),       # axes et cardans métal
+    "puits": ((20, 21, 24), 0.0, 0.7),
+    "ecran": ((12, 26, 44), 0.2, 0.08),       # écran : noir bleuté brillant
+    "touches": ((120, 124, 130), 0.1, 0.45),  # boutons et inters
+    "accent": ((214, 120, 38), 0.0, 0.45),    # touche orange
+}
 
+
+def _lin(c):
+    """sRGB 0-255 -> linéaire, comme l'attend glTF"""
+    c = c / 255
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def convertir_pocket(chemin):
+    """RadioMaster Pocket (scan STL, sans couleurs) : allégé, mis à plat, manches alignés sur x,
+    poignée vers l'arrière (-z), posé sur y = 0, puis colorié zone par zone."""
+    m = trimesh.load(chemin)
+    m = m.simplify_quadric_decimation(face_count=60000)
+    # 1. à plat : l'axe principal le plus court est l'épaisseur ; les manches sont du côté -axe
+    v = m.vertices - m.vertices.mean(0)
+    _, V = np.linalg.eigh(np.cov(v.T))
+    ep, prof, larg = -V[:, 0], V[:, 1], V[:, 2]
+    if np.dot(np.cross(larg, ep), prof) < 0:
+        prof = -prof
+    R = np.eye(4)
+    R[:3, :3] = np.array([larg, ep, prof])
+    m.apply_translation(-m.vertices.mean(0))
+    m.apply_transform(R)
+    m.apply_scale(ECHELLE / 1000)
+    m.apply_translation([0, -m.bounds[0][1], 0])
+    # 2. la ligne des deux manches (points les plus hauts) devient l'axe x ; poignée vers -z
+    hi = m.vertices[m.vertices[:, 1] > m.vertices[:, 1].max() - 0.06]
+    d = hi[:, [0, 2]] - hi[:, [0, 2]].mean(0)
+    u = np.linalg.svd(d, full_matrices=False)[2][0]
+    a, b = hi[d @ u > 0].mean(0), hi[d @ u <= 0].mean(0)
+    phi = np.arctan2((a - b)[2], (a - b)[0])
+    m.apply_transform(trimesh.transformations.rotation_matrix(phi, [0, 1, 0]))
+    lo, hi2 = m.bounds
+    m.apply_translation([-(lo[0] + hi2[0]) / 2, 0, -(lo[2] + hi2[2]) / 2])
+    # avec cet angle, la poignée finit du côté -z (vérifié sur rendu)
+    # 3. zones de couleur (repères mesurés sur la carte des hauteurs du scan)
+    c = m.triangles_center
+    n = m.face_normals
+    x, y, z = c[:, 0], c[:, 1], c[:, 2]
+    cl = np.full(len(c), "coque", object)
+    cl[(n[:, 1] > 0.85) & (y > 0.33)] = "dessus"
+    cl[z < -0.28] = "poignee"
+    for sx in (-0.265, 0.255):
+        r = np.hypot(x - sx, z)
+        cl[(r < 0.13) & (y < 0.4) & (y > 0.25)] = "puits"
+        cl[(r < 0.1) & (y >= 0.4)] = "axe"
+        cl[(r < 0.1) & (y >= 0.47)] = "manche"
+    ecran = (np.abs(x + 0.01) < 0.12) & (z > -0.17) & (z < -0.02) & (y > 0.3) & (n[:, 1] > 0.5)
+    cl[ecran] = "ecran"
+    touches = (y > 0.395) & (cl == "dessus") | ((y > 0.4) & (cl == "coque"))
+    cl[touches] = "touches"
+    cl[(touches) & (np.abs(x - 0.06) < 0.07) & (z > 0.06) & (z < 0.16)] = "accent"
+    scene = trimesh.Scene()
+    for nom, (rgb, met, rug) in RADIO_COULEURS.items():
+        idx = np.where(cl == nom)[0]
+        if not len(idx):
+            continue
+        sous = m.submesh([idx], append=True)
+        sous.visual = trimesh.visual.TextureVisuals(material=trimesh.visual.material.PBRMaterial(
+            name=nom, baseColorFactor=[*[_lin(c) for c in rgb], 1.0], metallicFactor=met, roughnessFactor=rug))
+        scene.add_geometry(sous, geom_name=nom)
+    dest = os.path.join(DOSSIER, "radio_pocket.glb")
+    scene.export(dest)
+    print(f"[OK] radio_pocket.glb  {np.round(m.extents, 3)} unités, " + ", ".join(f"{k} {int((cl == k).sum())}" for k in RADIO_COULEURS))
 
 if __name__ == "__main__":
     for chemin in sys.argv[1:]:
