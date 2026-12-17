@@ -177,9 +177,41 @@ def convertir_pocket(chemin):
     scene.export(dest)
     print(f"[OK] radio_pocket.glb  {np.round(m.extents, 3)} unités, " + ", ".join(f"{k} {int((cl == k).sum())}" for k in RADIO_COULEURS))
 
+def convertir_duraswap(chemin, cote):
+    """Amphenol DuraSwap : AU10171110 côté batterie, AU10171111 côté drone.
+    Axe d'enfichage = y du fichier (face d'accouplement vers -y). On garde l'origine du fichier,
+    pour pouvoir placer les deux moitiés l'une contre l'autre sur le site.
+    Côté batterie : face d'accouplement vers +z (l'avant) ; côté drone : vers -z (l'arrière).
+    Les amorces de câble rouges sont retirées : les câbles sont redessinés sur le site."""
+    tmp = f"/tmp/ds_{cote}.glb"
+    cascadio.step_to_glb(chemin, tmp, tol_linear=0.03, tol_angular=0.3)
+    scene = trimesh.load(tmp)
+    axes = [[1, 0, 0], [0, 0, -1], [0, 1, 0]] if cote == "batterie" else [[-1, 0, 0], [0, 0, 1], [0, 1, 0]]
+    out = trimesh.Scene()
+    for i, n in enumerate(scene.graph.nodes_geometry):
+        T, g = scene.graph[n]
+        m = scene.geometry[g].copy()
+        m.apply_transform(T)
+        mat = getattr(m.visual, "material", None)
+        bc = getattr(mat, "baseColorFactor", None)
+        if bc is not None and bc[0] > 100 and bc[1] < 30:
+            continue  # amorce de câble
+        if mat is not None and getattr(mat, "roughnessFactor", None) in (None, 1.0):
+            mat.roughnessFactor = 0.5
+        out.add_geometry(_vers_site(m, axes), geom_name=f"{cote}_{i}")
+    nom = "duraswap_batterie" if cote == "batterie" else "duraswap_drone"
+    dest = os.path.join(DOSSIER, nom + ".glb")
+    out.export(dest)
+    lo, hi = out.bounds
+    print(f"[OK] {nom}.glb  de {np.round(lo, 3)} à {np.round(hi, 3)}, {os.path.getsize(dest) // 1024} Ko")
+
+
 if __name__ == "__main__":
     for chemin in sys.argv[1:]:
         bas = os.path.basename(chemin).lower()
+        if "au10171110" in bas or "au10171111" in bas:
+            convertir_duraswap(chemin, "batterie" if "au10171110" in bas else "drone")
+            continue
         if "rp3" in bas:
             convertir_rp3(chemin)
             continue
