@@ -107,8 +107,8 @@ RADIO_COULEURS = {  # sRGB, métal, rugosité
     "manche": ((14, 14, 16), 0.0, 0.85),      # embouts caoutchouc
     "axe": ((176, 180, 186), 0.9, 0.3),       # axes et cardans métal
     "puits": ((20, 21, 24), 0.0, 0.7),
-    "ecran": ((12, 26, 44), 0.2, 0.08),       # écran : noir bleuté brillant
-    "touches": ((120, 124, 130), 0.1, 0.45),  # boutons et inters
+    "ecran": ((20, 48, 86), 0.2, 0.08),       # écran : bleu nuit brillant (allumé)
+    "touches": ((150, 154, 160), 0.1, 0.45),  # boutons et inters
     "accent": ((214, 120, 38), 0.0, 0.45),    # touche orange
 }
 
@@ -170,7 +170,8 @@ def convertir_pocket(chemin):
             continue
         sous = m.submesh([idx], append=True)
         sous.visual = trimesh.visual.TextureVisuals(material=trimesh.visual.material.PBRMaterial(
-            name=nom, baseColorFactor=[*[_lin(c) for c in rgb], 1.0], metallicFactor=met, roughnessFactor=rug))
+            name=nom, baseColorFactor=[*[_lin(c) for c in rgb], 1.0], metallicFactor=met, roughnessFactor=rug,
+            emissiveFactor=[0.02, 0.07, 0.16] if nom == "ecran" else [0, 0, 0]))
         scene.add_geometry(sous, geom_name=nom)
     dest = os.path.join(DOSSIER, "radio_pocket.glb")
     scene.export(dest)

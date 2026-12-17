@@ -107,6 +107,9 @@ const BOM_CONFIGS = {
 // version fermée : la coque se pose avant le LiDAR (qui est sur son toit) et la cassette batterie
 const ORDER_FERME = ["frame", "propulsion", "stack", "pi5", "cam_nadir", "cam_rear", "gps", "elrs", "bec", "lora", "coque", "lidar", "battery", "legs"];
 
+// à changer quand un fichier .glb est mis à jour, sinon le navigateur garde l'ancien
+const MODELES_V = "2026-12-17b";
+
 const DRONE_PARTS = [
   {
     id: "frame",
@@ -716,7 +719,7 @@ function initDrone3DViewer() {
     if (!urls || urls.length === 0) return;
     const [first, ...rest] = urls;
     gltfLoader.load(
-      first,
+      `${first}?v=${MODELES_V}`, // change à chaque mise à jour des modèles : évite l'ancien fichier en cache
       (gltf) => onLoaded(gltf.scene),
       undefined,
       () => tryLoadGlbCandidates(rest, onLoaded)
