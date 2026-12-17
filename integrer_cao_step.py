@@ -57,9 +57,74 @@ def convertir(chemin, nom, cfg):
     print(f"[OK] {nom}.glb  {np.round(hi - lo, 3)} unités, {len(maillages)} sous-pièces, {os.path.getsize(dest) // 1024} Ko")
 
 
+def _vers_site(m, axes):
+    """applique la matrice de passage (colonnes = où vont x, y, z du fichier) et l'échelle du site"""
+    rot = np.eye(4)
+    rot[:3, :3] = np.array(axes, dtype=float).T
+    m.apply_transform(rot)
+    m.apply_scale(ECHELLE)
+    return m
+
+
+def convertir_rp3(chemin):
+    """RadioMaster RP3 V2 : la carte (avec ses prises IPEX) et une tête d'antenne en T, à part.
+    Les câbles coaxiaux sont redessinés sur le site, selon l'endroit où l'on fixe les antennes."""
+    tmp = "/tmp/rp3_brut.glb"
+    cascadio.step_to_glb(chemin, tmp, tol_linear=0.03, tol_angular=0.3)
+    scene = trimesh.load(tmp)
+    carte, tete = trimesh.Scene(), trimesh.Scene()
+    for i, n in enumerate(scene.graph.nodes_geometry):
+        T, g = scene.graph[n]
+        m = scene.geometry[g].copy()
+        m.apply_transform(T)
+        m.apply_scale(1000)  # en mm
+        if n.startswith("ANT2_Nils"):
+            # tête de l'antenne 2 : on tourne de 45° pour que le câble arrive selon +y, dipôle selon x,
+            # et on met le point d'entrée du câble (bout du coax, 48,1 ; 53,4 ; 2,45 mm) à l'origine
+            m.apply_translation([-48.1, -53.4, -2.45])
+            m.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 4, [0, 0, 1]))
+            m.apply_scale(1 / 1000)
+            tete.add_geometry(_vers_site(m, [[1, 0, 0], [0, 1, 0], [0, 0, 1]]), geom_name=f"tete_{i}")
+        elif not n.startswith("ANT"):
+            m.apply_scale(1 / 1000)
+            # carte à plat : y du fichier -> -z du site (prises IPEX vers l'arrière), z du fichier -> haut
+            carte.add_geometry(_vers_site(m, [[1, 0, 0], [0, 0, -1], [0, 1, 0]]), geom_name=f"carte_{i}")
+        elif "IPEX" in n:
+            m.apply_scale(1 / 1000)
+            carte.add_geometry(_vers_site(m, [[1, 0, 0], [0, 0, -1], [0, 1, 0]]), geom_name=f"ipex_{i}")
+    lo, hi = carte.bounds
+    carte.apply_translation([-(lo[0] + hi[0]) / 2, -lo[1], -(lo[2] + hi[2]) / 2])
+    for nom, sc in (("elrs_rp3", carte), ("elrs_rp3_antenne", tete)):
+        dest = os.path.join(DOSSIER, nom + ".glb")
+        sc.export(dest)
+        print(f"[OK] {nom}.glb  {np.round(sc.extents, 3)} unités, {os.path.getsize(dest) // 1024} Ko")
+
+
+def convertir_pocket(chemin):
+    """RadioMaster Pocket (scan STL, sans couleurs) : allégé, redressé, posé sur y = 0"""
+    m = trimesh.load(chemin)
+    m = m.simplify_quadric_decimation(face_count=45000)
+    m.apply_scale(1 / 1000)
+    # dans le scan, les manches regardent vers -z : on retourne la radio, poignée vers l'arrière
+    _vers_site(m, [[-1, 0, 0], [0, 0, -1], [0, -1, 0]])
+    lo, hi = m.bounds
+    m.apply_translation([-(lo[0] + hi[0]) / 2, -lo[1], -(lo[2] + hi[2]) / 2])
+    m.visual = trimesh.visual.TextureVisuals(material=trimesh.visual.material.PBRMaterial(
+        name="plastique_radio", baseColorFactor=[0.13, 0.135, 0.145, 1.0], metallicFactor=0.0, roughnessFactor=0.6))
+    dest = os.path.join(DOSSIER, "radio_pocket.glb")
+    m.export(dest)
+    print(f"[OK] radio_pocket.glb  {np.round(m.extents, 3)} unités, {len(m.faces)} faces, {os.path.getsize(dest) // 1024} Ko")
+
+
 if __name__ == "__main__":
     for chemin in sys.argv[1:]:
         bas = os.path.basename(chemin).lower()
+        if "rp3" in bas:
+            convertir_rp3(chemin)
+            continue
+        if "pocket" in bas:
+            convertir_pocket(chemin)
+            continue
         for nom, cfg in PIECES.items():
             if cfg["mot"] in bas.replace("_", "").replace("-", "") or cfg["mot"] in bas:
                 convertir(chemin, nom, cfg)

@@ -104,8 +104,8 @@ const BOM_CONFIGS = {
   }
 };
 
-// version anti-pluie : la coque se pose avant le LiDAR (qui est sur son toit) et la cassette batterie
-const ORDER_PLUIE = ["frame", "propulsion", "stack", "pi5", "cam_nadir", "cam_rear", "gps", "elrs", "bec", "lora", "coque", "lidar", "battery", "legs"];
+// version fermée : la coque se pose avant le LiDAR (qui est sur son toit) et la cassette batterie
+const ORDER_FERME = ["frame", "propulsion", "stack", "pi5", "cam_nadir", "cam_rear", "gps", "elrs", "bec", "lora", "coque", "lidar", "battery", "legs"];
 
 const DRONE_PARTS = [
   {
@@ -193,8 +193,16 @@ const DRONE_PARTS = [
     name: "Batterie Li-ion",
     specs7: "6S1P Molicel P42A, 4 200 mAh, environ 20 min",
     specs10: "6S2P Molicel P42A, 8 400 mAh, environ 32 min",
-    desc: "Sanglée sous le châssis, près du centre de gravité ; sur la version anti-pluie, elle est dans une cassette qui glisse sous la coque et se branche toute seule en fin de course. Elle se change en quelques secondes sur le toit du tracteur.",
+    desc: "Sanglée sous le châssis, près du centre de gravité, et branchée par sa prise XT60. Sur la version fermée, elle est dans une cassette : un XT60 de châssis sur le dessus s'enfiche tout seul dans celui de la coque quand on la pousse sur ses rails. Pour la charger, on la sort et on branche un chargeur Li-ion 6S classique sur le port arrière (XT60 et prise d'équilibrage), sous le volet en caoutchouc.",
     explodeOffset: [0, -0.7, 0]
+  },
+  {
+    id: "radio",
+    name: "Radiocommande du pilote",
+    specs7: "RadioMaster Pocket, ExpressLRS 2,4 GHz",
+    specs10: "RadioMaster Pocket, ExpressLRS 2,4 GHz",
+    desc: "Elle reste au sol ou dans la cabine. Le vol est automatique, mais le pilote de sécurité peut reprendre la main à tout moment : ses ordres arrivent au récepteur RP3 du drone.",
+    explodeOffset: [0, 0, 0]
   },
   {
     id: "lora",
@@ -214,10 +222,10 @@ const DRONE_PARTS = [
   },
   {
     id: "coque",
-    name: "Coque anti-pluie",
+    name: "Coque fermée",
     specs7: "",
     specs10: "ASA mat imprimé, parois de 1,6 mm : environ 330 g de plus, autonomie estimée à 25 min au lieu de 32",
-    desc: "Pour la rosée du matin et les averses, pas pour une forte pluie ni pour être plongée dans l'eau. La coque ferme toute l'électronique ; seuls les bras en sortent, par des passe-câbles. Le LiDAR (IP54) passe sur le toit, au-dessus de tout le reste, pour garder un tour d'horizon complet. La caméra arrière regarde à travers la vitre de la queue, la caméra sol à travers celle du menton. La batterie est dans une cassette qui glisse sous la coque et se verrouille par le bouton arrière. Les moteurs restent à l'air libre : vernis anticorrosion et séchage après le vol.",
+    desc: "Elle ferme toute l'électronique contre la poussière, la paille, la rosée et les averses ; ce n'est pas un drone étanche à l'immersion. Seuls les bras sortent, par des passe-bras en caoutchouc, et chaque câble traverse par un presse-étoupe. Le LiDAR (IP54) passe sur le toit, au-dessus de tout le reste. Les caméras regardent à travers des vitres. Le Raspberry Pi évacue sa chaleur par un bloc d'alu relié au radiateur du toit. La batterie est dans une cassette qui se branche toute seule en glissant.",
     explodeOffset: [0, 1.6, 0]
   }
 ];
@@ -990,7 +998,7 @@ function initDrone3DViewer() {
 
     // 5. LiDAR 360°
     const lidarGroup = new THREE.Group();
-    // version anti-pluie : sur le toit, au-dessus de tout le reste, pour garder un tour d'horizon complet
+    // version fermée : sur le toit, au-dessus de tout le reste, pour garder un tour d'horizon complet
     if (etanche) lidarGroup.position.set(0, ROOF + 0.06 + 0.089, LIDAR_Z);
     else lidarGroup.position.set(0, geo.deckTop + 0.089, 0.46);
     const lidarHolder = new THREE.Group();
@@ -1121,7 +1129,7 @@ function initDrone3DViewer() {
     gpsGroup.position.set(0, geo.deckTop, -0.66);
     const mastFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.034, 0.016, 20), mats.pcbDark);
     mastFoot.position.y = 0.008;
-    // version anti-pluie : mât court, le GPS capte à travers le toit en plastique
+    // version fermée : mât court, le GPS capte à travers le toit en plastique
     const mastH = etanche ? 0.1 : 0.27;
     const gpsMast = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, mastH, 12), mats.alu);
     gpsMast.position.y = 0.016 + mastH / 2;
@@ -1139,45 +1147,49 @@ function initDrone3DViewer() {
     // 9. Récepteur ExpressLRS entre les plaques, antennes en T sorties à l'arrière
     const elrsGroup = new THREE.Group();
     elrsGroup.position.set(0.075, geo.bellyY + 0.02, -0.47); // posé sur la plaque du bas
-    const rxMat = new THREE.MeshPhysicalMaterial({ color: 0x2a5d8f, roughness: 0.3, metalness: 0.1, clearcoat: 0.6 });
     const coaxMat = new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: 0.5, metalness: 0.1 });
-    const rxBody = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.028, 0.13), rxMat);
-    rxBody.position.y = 0.014;
-    const rxLed = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.004, 0.014), new THREE.MeshStandardMaterial({ color: 0x3fbf6a, emissive: 0x1d7a3e, roughness: 0.3 }));
-    rxLed.position.set(0.022, 0.029, 0.03);
+    // RadioMaster RP3 V2 : la carte (modèle du fabricant) ; fils vers le contrôleur de vol à l'avant
+    const rxHolder = new THREE.Group();
+    const rxBody = new THREE.Mesh(new THREE.BoxGeometry(0.086, 0.02, 0.145), mats.pcbDark);
+    rxBody.position.y = 0.01;
+    rxHolder.add(rxBody);
     const rxWires = new THREE.Group();
     [0xc0392b, 0x15161a, 0xe0c040, 0xf2f2f2].forEach((c, i) => {
-      const w = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.09, 6), new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 }));
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.06, 6), new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 }));
       w.rotation.x = Math.PI / 2;
-      w.position.set(-0.024 + i * 0.016, 0.008, 0.11);
+      w.position.set(-0.024 + i * 0.016, 0.006, 0.105);
       rxWires.add(w);
     });
-    elrsGroup.add(rxBody, rxLed, rxWires);
-    // câble coaxial du récepteur jusqu'au bout, puis le dipôle en T
-    const tube = (a, b, r, mat) => {
-      const d = new THREE.Vector3().subVectors(b, a);
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 8), mat);
-      m.position.copy(a).add(b).multiplyScalar(0.5);
-      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
-      return m;
-    };
-    // version anti-pluie : les antennes restent dans la queue (le plastique laisse passer le 2,4 GHz),
-    // de part et d'autre du support de la caméra arrière
+    elrsGroup.add(rxHolder, rxWires);
+    load(["assets/models/elrs_rp3.glb"], (model) => replaceContent(rxHolder, model, "elrs"));
+    // deux antennes en T : câbles coaxiaux depuis les prises IPEX, têtes orientées en diversité
     const elrsAnt = etanche
-      ? [[-0.022, V(-0.225, 0.014, -0.13), V(-0.225, 0.011, -0.28), V(0, 0, 1)],
-         [0.022, V(0.075, 0.02, -0.13), V(0.075, 0.044, -0.28), V(0, 1, 0)]]
-      : [[-0.022, null, V(-0.2, 0.03, -0.36), V(0, 1, 0)],
-         [0.022, null, V(0.08, 0.03, -0.38), V(1, 0, 0)]];
-    elrsAnt.forEach(([x0, via, end, dir]) => {
-      const start = new THREE.Vector3(x0, 0.014, -0.065);
-      if (via) elrsGroup.add(tube(start, via, 0.0045, coaxMat), tube(via, end, 0.0045, coaxMat));
-      else elrsGroup.add(tube(start, end, 0.0045, coaxMat));
-      const half = dir.clone().multiplyScalar(0.07);
-      elrsGroup.add(tube(end.clone().sub(half), end.clone().add(half), 0.006, coaxMat));
-      const knot = new THREE.Mesh(new THREE.SphereGeometry(0.011, 10, 8), coaxMat);
-      knot.position.copy(end);
-      elrsGroup.add(knot);
+      ? [ // version fermée : dans la queue (le plastique laisse passer le 2,4 GHz), de part et d'autre du support caméra
+          [-0.033, [V(-0.2, 0.03, -0.08), V(-0.265, 0.15, -0.12), V(-0.265, 0.169, -0.15)], V(-0.265, 0.169, -0.19), V(0, 1, 0)],
+          [0.033, [V(0.075, 0.049, -0.13), V(0.045, 0.269, -0.23), V(-0.07, 0.299, -0.27)], V(-0.075, 0.299, -0.32), V(1, 0, 0)],
+        ]
+      : [ // dehors, à l'arrière : une tête verticale, l'autre horizontale
+          [-0.033, [V(-0.12, 0.025, -0.2)], V(-0.2, 0.03, -0.36), V(0, 1, 0)],
+          [0.033, [V(0.06, 0.025, -0.2)], V(0.08, 0.03, -0.38), V(1, 0, 0)],
+        ];
+    const tetes = [];
+    elrsAnt.forEach(([x0, via, end, dip]) => {
+      const pts = [V(x0, 0.022, -0.068), ...via, end];
+      elrsGroup.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.0045, 6), coaxMat));
+      // repère de la tête : +y = sens d'arrivée du câble, x = dipôle
+      const yv = end.clone().sub(pts[pts.length - 2]).normalize();
+      const xv = dip.clone().addScaledVector(yv, -dip.dot(yv)).normalize();
+      const zv = new THREE.Vector3().crossVectors(xv, yv);
+      const tete = new THREE.Group();
+      tete.position.copy(end);
+      tete.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xv, yv, zv));
+      const repli = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.012, 0.012), coaxMat);
+      repli.position.y = 0.05;
+      tete.add(repli);
+      elrsGroup.add(tete);
+      tetes.push(tete);
     });
+    load(["assets/models/elrs_rp3_antenne.glb"], (model) => tetes.forEach((t) => replaceContent(t, model.clone(true), "elrs")));
     registerPart(DRONE_PARTS[8], elrsGroup);
 
     // 10. Convertisseur 5 V entre les plaques, à l'arrière gauche
@@ -1195,7 +1207,7 @@ function initDrone3DViewer() {
     const e = cadSize === 10 ? 1 : 0.5;
     const packH = 0.292 * e;
     const batGroup = new THREE.Group();
-    // 0,006 : l'épaisseur de la sangle ; version anti-pluie : 0,045 de plus pour le fond de coque et la cassette
+    // 0,006 : l'épaisseur de la sangle ; version fermée : 0,045 de plus pour le fond de coque et la cassette
     batGroup.position.set(0, geo.bellyY - 0.006 - (etanche ? 0.045 : 0), 0);
     const packHolder = new THREE.Group();
     const rows = cadSize === 10 ? 2 : 1;
@@ -1251,13 +1263,26 @@ function initDrone3DViewer() {
         cassette.add(rail);
       });
       const bouton = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 0.012), accent);
-      bouton.position.set(0, top - 0.06, -0.79);
-      // prise mâle à l'avant du dessus : elle s'enfiche toute seule dans la prise de la coque en fin de course
-      const contacts = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.012, 0.06), mats.pcbDark);
-      contacts.position.set(0.15, top + 0.006, 0.2);
-      const broches = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.004, 0.04), mats.copper);
-      broches.position.set(0.15, top + 0.014, 0.2);
-      cassette.add(broches);
+      bouton.position.set(0, top - 0.035, -0.79);
+      // XT60 de châssis (mâle) sur le dessus, à l'avant : guidé par les rails, il s'enfiche dans
+      // le XT60 femelle de la baie en fin de course. Plug-and-play, 60 A, sans câble à brancher.
+      const jaune = new THREE.MeshStandardMaterial({ color: 0xe0b21c, roughness: 0.5 });
+      const contacts = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.008, 0.07), mats.pcbDark);
+      contacts.position.set(0.15, top + 0.004, 0.2);
+      const xt = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, 0.105), jaune); // 7,8 x 15,8 mm
+      xt.position.set(0.15, top + 0.02, 0.2);
+      cassette.add(xt);
+      // port de charge à l'arrière, sous un volet caoutchouc : XT60 + équilibrage 7 broches
+      const port = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.09, 0.006), mats.pcbDark);
+      port.position.set(0, bot + 0.09, -0.79);
+      const xtC = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.05, 0.01), jaune);
+      xtC.position.set(-0.04, bot + 0.09, -0.795);
+      const bal = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.024, 0.01), new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.6 }));
+      bal.position.set(0.06, bot + 0.09, -0.795);
+      const volet = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.11, 0.008), accent);
+      volet.position.set(0, bot + 0.09 - 0.07, -0.81);
+      volet.rotation.x = -1.2; // volet ouvert vers le bas
+      cassette.add(port, xtC, bal, volet);
       // dans la cassette : du XT60 du pack à la prise du dessus
       const lead = (pts, c) => new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.01, 6), new THREE.MeshStandardMaterial({ color: c, roughness: 0.55 }));
       [[0xc0262a, 0], [0x17181b, 0.022]].forEach(([c, dz]) => {
@@ -1295,7 +1320,7 @@ function initDrone3DViewer() {
     loraBoard.position.y = 0.06;
     loraHolder.add(loraBoard);
     // antenne 868 MHz verticale, clipsée sur la plaque à l'arrière gauche
-    // version anti-pluie : antenne contre le flanc gauche de la coque (dessous du plan du LiDAR)
+    // version fermée : antenne contre le flanc gauche de la coque (dessous du plan du LiDAR)
     const antBase = etanche ? V(-0.23, 0.07 - geo.deckTop, -0.05) : V(-0.025, 0.02, -0.23);
     const antHolder = new THREE.Group();
     const antFallback = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.3, 12), mats.pcbDark);
@@ -1319,7 +1344,7 @@ function initDrone3DViewer() {
       bout.position.copy(antBase).add(V(0, 0.345, 0));
       loraGroup.add(radome, bout);
     }
-    registerPart(DRONE_PARTS[11], loraGroup);
+    registerPart(DRONE_PARTS.find((p) => p.id === "lora"), loraGroup);
     load(["assets/models/lora_heltec32.glb"], (model) => replaceContent(loraHolder, model, "lora"));
     load(["assets/models/antenne_lora.glb"], (model) => {
       // on garde le ressort et son manchon ; le câble coaxial est redessiné jusqu'à la carte
@@ -1334,6 +1359,16 @@ function initDrone3DViewer() {
 
     const legsPrinted = printedMat();
     if (etanche) legsPrinted.color.setHex(0x1c1d1f); // TPU noir, assorti à la coque
+    // Radiocommande posée au sol, devant à droite, tournée vers la personne qui regarde
+    const radioGroup = new THREE.Group();
+    radioGroup.position.set(1.05, -0.85, 1.2);
+    radioGroup.rotation.y = Math.PI / 4;
+    const radioBox = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.3, 0.8), mats.pcbDark);
+    radioBox.position.y = 0.15;
+    radioGroup.add(radioBox);
+    registerPart(DRONE_PARTS.find((p) => p.id === "radio"), radioGroup);
+    load(["assets/models/radio_pocket.glb"], (model) => replaceContent(radioGroup, model, "radio"));
+
     // 13. Pieds d'atterrissage imprimés en TPU, sous les moteurs
     const legsGroup = new THREE.Group();
     const armBottom = geo.armTop - (cadSize === 10 ? 0.04 : 0.033);
@@ -1349,9 +1384,9 @@ function initDrone3DViewer() {
       embase.position.set(m.x, armBottom - 0.006, m.z);
       legsGroup.add(leg, pied, embase);
     });
-    registerPart(DRONE_PARTS[12], legsGroup);
+    registerPart(DRONE_PARTS.find((p) => p.id === "legs"), legsGroup);
 
-    // 14. Coque anti-pluie anguleuse (version 10 pouces anti-pluie)
+    // 14. Coque fermée anguleuse (version 10 pouces anti-pluie)
     if (etanche) {
       const coque = new THREE.Group();
       // l'arrière est une vitre teintée : la caméra arrière regarde au travers
@@ -1362,8 +1397,8 @@ function initDrone3DViewer() {
       socle.position.set(0, ROOF + 0.03, LIDAR_Z);
       socle.rotation.y = Math.PI / 8;
       // prise femelle sous la coque : la cassette s'y branche en glissant (prise et joint intégrés)
-      const prise = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.016, 0.08), shellAccent());
-      prise.position.set(0.15, SHB - 0.002, 0.2);
+      const prise = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, 0.115), new THREE.MeshStandardMaterial({ color: 0xe0b21c, roughness: 0.5 }));
+      prise.position.set(0.15, SHB + 0.006, 0.2); // XT60 femelle fixe, noyé dans le fond de la coque
       // presse-étoupes : écrou hexagonal + dôme, le câble passe au centre
       const presse = (pos, axe) => {
         const g = new THREE.Group();
@@ -1383,10 +1418,13 @@ function initDrone3DViewer() {
       motorMounts.forEach((m) => {
         let t = 0.1;
         while (t < 1 && Math.abs(m.x * t) < keyAt(bodyKeys, m.z * t).W) t += 0.004;
-        const soufflet = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.07, 0.03), shellAccent());
-        soufflet.position.set(m.x * t, geo.armTop - 0.005, m.z * t);
-        soufflet.rotation.y = Math.atan2(m.x, m.z);
-        presses.push(soufflet);
+        // le bras traverse la paroi en biais : le passage est un ovale allongé selon z, la platine reste à plat sur la paroi
+        const zc = m.z * t;
+        const w = keyAt(bodyKeys, zc).W;
+        const allonge = 0.075 / Math.abs(Math.sin(Math.atan2(m.x, m.z)));
+        const platine = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.07, allonge + 0.03), shellAccent());
+        platine.position.set(Math.sign(m.x) * (w + 0.003), geo.armTop - 0.02, zc);
+        presses.push(platine);
       });
       // radiateur : le Pi y est relié par un bloc d'alu et un pad thermique, la chaleur sort sans ouvrir la coque
       const radiateur = new THREE.Group();
@@ -1409,7 +1447,7 @@ function initDrone3DViewer() {
       radiateur.position.z = 0.0;
       coque.add(prise, ...presses);
       coque.add(body, socle, radiateur);
-      registerPart(DRONE_PARTS[13], coque);
+      registerPart(DRONE_PARTS.find((p) => p.id === "coque"), coque);
     }
 
     load(["assets/models/battery_21700_6s2p.glb"], (model) => {
@@ -1502,7 +1540,8 @@ function initDrone3DViewer() {
     });
   }
 
-  const assemblyOrder = () => (etanche ? ORDER_PLUIE : DRONE_PARTS.map((p) => p.id)).filter((id) => partGroups[id]);
+  // la radiocommande reste au sol : elle ne fait pas partie du montage
+  const assemblyOrder = () => (etanche ? ORDER_FERME : DRONE_PARTS.map((p) => p.id)).filter((id) => partGroups[id] && id !== "radio");
 
   function applyExplodeState(factor) {
     const order = assemblyOrder();
@@ -1603,7 +1642,7 @@ function initDrone3DViewer() {
   document.getElementById("btn-shell-view")?.addEventListener("click", (e) => {
     shellSeeThrough = !shellSeeThrough;
     shellMats.forEach(applyShellView);
-    e.currentTarget.textContent = shellSeeThrough ? "Coque fermée" : "Voir l'intérieur";
+    e.currentTarget.textContent = shellSeeThrough ? "Coque opaque" : "Voir l'intérieur";
     e.currentTarget.setAttribute("aria-pressed", String(shellSeeThrough));
   });
 
