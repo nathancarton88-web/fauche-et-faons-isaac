@@ -34,12 +34,10 @@ REFERENCE = {
 # ---------------------------------------------------------------- coque anti-pluie
 # Surfaces mesurées sur le modèle 3D du site (somme des triangles des pièces de coque), en cm².
 COQUE = {
-    "coque principale (dessin façon DJI)": 687,
-    "boîtier batterie": 447,
-    "boîtier + visière caméra sol": 62,
-    "boîtier + visière caméra arrière": 64,
-    "dôme GPS": 23,
-    "chapeau anti-pluie du LiDAR": 28,
+    "coque anguleuse + socle du LiDAR": 769,
+    "cassette batterie amovible": 558,
+    "menton de la caméra sol": 40,
+    "chapeau anti-pluie du LiDAR": 24,
     "capot d'antenne LoRa": 15,
 }
 PAROI_CM = 0.16          # 1,6 mm : 4 périmètres de 0,4 mm, étanche sans remplissage
@@ -47,9 +45,9 @@ DENSITE = 1.07           # g/cm³ : ASA (tient au soleil et à la pluie) ; PETG 
 ACCESSOIRES = {
     "joints TPU": 15,
     "radiateur alu à ailettes": 27,
-    "vitres caméras (polycarbonate)": 4,
+    "vitres caméras (polycarbonate)": 6,
     "presse-étoupes (4)": 12,
-    "inserts et vis": 15,
+    "inserts, vis et verrou de cassette": 20,
     "vernis de tropicalisation": 5,
 }
 
