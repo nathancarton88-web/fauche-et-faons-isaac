@@ -19,6 +19,9 @@ PIECES = {
     "battery_21700_6s2p": {"mot": "6s2p", "axes": [[0, 1, 0], [0, 0, 1], [1, 0, 0]], "pose": "dessous"},
     "stack_mamba_f405":   {"mot": "mamba", "axes": [[1, 0, 0], [0, 0, -1], [0, 1, 0]], "pose": "dessus"},
     "bec12s_pro":         {"mot": "bec12s", "axes": [[1, 0, 0], [0, 1, 0], [0, 0, 1]], "pose": "dessus"},
+    # pas de couleurs dans ces deux fichiers : colorer_modeles_glb.py s'en charge ensuite
+    "lora_heltec32":      {"mot": "heltec", "axes": [[1, 0, 0], [0, 1, 0], [0, 0, 1]], "pose": "dessus"},
+    "antenne_lora":       {"mot": "antena", "axes": [[1, 0, 0], [0, 1, 0], [0, 0, 1]], "pose": "dessus"},
 }
 
 

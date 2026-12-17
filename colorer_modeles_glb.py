@@ -319,6 +319,39 @@ def faces_lidar(pos, faces):
     return np.where(y > lo + 0.5 * (hi - lo), "noir_brillant", "plastique_noir").astype(object)
 
 
+def faces_heltec(pos, faces):
+    """Heltec WiFi LoRa 32 (fichier STEP sans couleurs, un seul solide) : classement par hauteur.
+    Repères mesurés : picots sous 0,038 ; barrettes noires 0,038-0,053 ; PCB blanc 0,053-0,065 ;
+    écran OLED au-dessus de 0,084 ; ressort d'antenne (le plus haut) vers x = -0,09, z = -0,06."""
+    c = pos[faces].mean(1)
+    x, y, z = c[:, 0], c[:, 1], c[:, 2]
+    cl = np.full(len(faces), "puce", object)                       # composants par défaut
+    cl[y < 0.038] = "acier"                                        # picots
+    cl[(y >= 0.038) & (y < 0.0528)] = "plastique_noir"            # barrettes
+    cl[(y >= 0.0528) & (y <= 0.0656)] = "plastique_blanc"         # carte blanche
+    bord = (np.abs(z) > 0.068) & (y > 0.0656) & (y < 0.077)
+    cl[bord] = "acier"                                             # têtes des picots
+    usb = (x < -0.082) & (y > 0.0656) & (y < 0.085) & (z > -0.068) & (z < 0.024)
+    cl[usb] = "acier"
+    ecran = (x > -0.098) & (x < 0.137) & (z > -0.068) & (z < 0.012)
+    cl[ecran & (y > 0.0656) & (y < 0.0975)] = "plastique_blanc"   # cadre transparent de l'écran
+    cl[ecran & (y >= 0.0975)] = "noir_brillant"                    # dalle OLED
+    cl[(x > -0.1) & (x < -0.08) & (z > -0.07) & (z < -0.05) & (y > 0.066)] = "cuivre"
+    cl[(x > 0.12) & (y > 0.0656) & (y < 0.072) & (np.abs(z) < 0.04)] = "or"   # prise IPEX
+    return cl
+
+
+def faces_antenne(pos, faces):
+    """antenne 868 MHz : ressort, manchon, câble coaxial, prise IPEX au bout"""
+    c = pos[faces].mean(1)
+    cl = np.full(len(faces), "fil_noir", object)
+    cl[c[:, 0] < -0.1] = "gaine"
+    cl[c[:, 0] < -0.27] = "cuivre"
+    bout = np.argmax(np.where(c[:, 0] > 0, c[:, 2], -9))
+    cl[np.linalg.norm(c - c[bout], axis=1) < 0.02] = "or"
+    return cl
+
+
 REGLES = {
     "battery_6s1p": regle_batterie, "battery_6s2p": regle_batterie, "lora_heltec": regle_lora,
     "gps_m10": regle_gps, "camera_nadir": regle_camera, "camera_rear": regle_camera,
@@ -334,6 +367,10 @@ def colorer(nom):
         classes = np.full(len(faces), "helice", object)
     elif nom == "rplidar_c1":
         classes = faces_lidar(pos, faces)
+    elif nom == "lora_heltec32":
+        classes = faces_heltec(pos, faces)
+    elif nom == "antenne_lora":
+        classes = faces_antenne(pos, faces)
     else:
         regle = REGLES[nom]
         tous = elements(pos, faces)

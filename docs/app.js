@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 /* ==========================================================================
    FAUCHE & FAONS : défilement, mission, menu, matériel, drone 3D
@@ -196,10 +197,26 @@ const DRONE_PARTS = [
   {
     id: "lora",
     name: "Radio LoRa vers la cabine",
-    specs7: "Heltec LoRa 868 MHz",
-    specs10: "Heltec LoRa 868 MHz",
-    desc: "Quand un faon est repéré, il envoie l'alerte au module jumeau installé dans la cabine. Il est fixé sur l'arrière, au-dessus du carbone qui bloquerait les ondes, antenne tournée vers le tracteur.",
-    explodeOffset: [0.3, 0.55, -0.85]
+    specs7: "Heltec WiFi LoRa 32, 868 MHz, antenne ressort",
+    specs10: "Heltec WiFi LoRa 32, 868 MHz, antenne ressort",
+    desc: "Quand un faon est repéré, il envoie l'alerte au module jumeau installé dans la cabine. La carte est tenue dans un support imprimé à l'arrière ; l'antenne est verticale, comme celle de la cabine, ce qui donne la meilleure portée.",
+    explodeOffset: [-0.3, 0.6, -0.8]
+  },
+  {
+    id: "legs",
+    name: "Pieds d'atterrissage",
+    specs7: "4 pieds imprimés en TPU, sous les moteurs",
+    specs10: "4 pieds imprimés en TPU, sous les moteurs",
+    desc: "La batterie pend sous le châssis : sans pieds, le drone se poserait dessus. Le TPU est souple et amortit les atterrissages sur le toit du tracteur.",
+    explodeOffset: [0, -0.45, 0]
+  },
+  {
+    id: "coque",
+    name: "Coque étanche",
+    specs7: "",
+    specs10: "PETG imprimé, parois de 1,6 mm : environ 360 g de plus, autonomie estimée à 25 min au lieu de 32",
+    desc: "Version pour la rosée du matin et les averses. La coque ferme l'électronique ; le LiDAR (déjà IP54) reste dehors pour garder sa vue à 360°. Le dessus du Raspberry Pi touche une plaque à ailettes en aluminium, sinon il chaufferait dans la coque fermée. Elle est affichée translucide pour qu'on voie l'intérieur.",
+    explodeOffset: [0, 1.6, 0]
   }
 ];
 
@@ -622,10 +639,14 @@ function initDrone3DViewer() {
     prop: new THREE.MeshStandardMaterial({ color: 0x2f3136, roughness: 0.35, metalness: 0.18, transparent: true, opacity: 0.88 }),
     fovCone: new THREE.MeshBasicMaterial({ color: 0x1e5631, transparent: true, opacity: 0.09, side: THREE.DoubleSide, depthWrite: false }),
     lidarSweep: new THREE.MeshBasicMaterial({ color: 0x1e5631, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }),
+    printed: new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 0.78, metalness: 0.0 }), // PETG/TPU couleur faon
+    shell: new THREE.MeshPhysicalMaterial({ color: 0x8a5a2b, roughness: 0.7, transparent: true, opacity: 0.36, depthWrite: false, side: THREE.DoubleSide }),
+    window: new THREE.MeshPhysicalMaterial({ color: 0xcfe3ee, roughness: 0.05, transmission: 0.9, transparent: true, opacity: 0.35, depthWrite: false }),
     guideLine: new THREE.LineDashedMaterial({ color: 0x1e5631, dashSize: 0.06, gapSize: 0.04, transparent: true, opacity: 0.5 })
   };
 
   let cadSize = 7;
+  let etanche = false; // version 10 pouces avec coque imprimée
   let explodeFactor = 0;
   let targetExplode = 0;
   let selectedPartId = null;
@@ -737,6 +758,7 @@ function initDrone3DViewer() {
         ? [`assets/models/${name}_10.glb`, `assets/models/${name}_7.glb`]
         : [`assets/models/${name}_7.glb`];
 
+    const V = (x, y, z) => new THREE.Vector3(x, y, z);
     const motorMounts = [
       { sx: 1, sz: 1, dir: 1 },
       { sx: -1, sz: 1, dir: -1 },
@@ -854,7 +876,7 @@ function initDrone3DViewer() {
 
     // 5. LiDAR 360°
     const lidarGroup = new THREE.Group();
-    lidarGroup.position.set(0, geo.deckTop + 0.089, 0.46);
+    lidarGroup.position.set(0, geo.deckTop + 0.089 + (etanche ? 0.03 : 0), 0.46); // posé sur le toit de la coque
     const lidarHolder = new THREE.Group();
     const lidarBase = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.24), mats.carbon);
     lidarBase.position.y = -0.049;
@@ -885,7 +907,31 @@ function initDrone3DViewer() {
 
     nadirConeMesh = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.72, 24, 1, true), mats.fovCone);
     nadirConeMesh.position.y = -0.397;
-    nadirGroup.add(nadirCamHolder, nadirConeMesh);
+    nadirCamHolder.position.y = -0.01; // laisse la place au support
+    // support imprimé vissé sous la plaque du bas, caméra tenue par 4 vis M2
+    const nadirMount = new THREE.Group();
+    const nmPlate = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.014, 0.22), mats.printed);
+    nmPlate.position.y = 0.03;
+    nadirMount.add(nmPlate);
+    [-1, 1].forEach((sx) => {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.06, 0.22), mats.printed);
+      rail.position.set(sx * 0.097, 0.0, 0);
+      nadirMount.add(rail);
+      [-1, 1].forEach((sz) => {
+        const vis = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.07, 8), mats.alu);
+        vis.position.set(sx * 0.068, 0.0, sz * 0.07);
+        nadirMount.add(vis);
+      });
+    });
+    nadirGroup.add(nadirCamHolder, nadirMount, nadirConeMesh);
+    if (etanche) {
+      // boîtier fermé par une vitre en dessous
+      const box = new THREE.Mesh(new RoundedBoxGeometry(0.25, 0.1, 0.25, 3, 0.02), mats.shell);
+      box.position.y = 0.0;
+      const vitre = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.004, 0.15), mats.window);
+      vitre.position.y = -0.051;
+      nadirGroup.add(box, vitre);
+    }
     registerPart(DRONE_PARTS[5], nadirGroup);
     load(["assets/models/camera_nadir.glb"], (model) => {
       replaceContent(nadirCamHolder, model, "cam_nadir");
@@ -902,6 +948,39 @@ function initDrone3DViewer() {
     rearLens.position.set(0, -0.015, -0.035);
     rearCamHolder.add(rearMount, rearLens);
     rearGroup.add(rearCamHolder);
+    // support imprimé : deux joues serrées entre les plaques + une platine inclinée de 24° où la caméra est vissée
+    const plateLow = geo.bellyY + 0.02 - FRAME_Y;   // dessus de la plaque du bas
+    const plateHigh = geo.deckTop - 0.02 - FRAME_Y; // dessous de la plaque du haut
+    const rearBracket = new THREE.Group();
+    [-1, 1].forEach((sx) => {
+      const joue = new THREE.Mesh(new THREE.BoxGeometry(0.016, plateHigh - plateLow, 0.16), mats.printed);
+      joue.position.set(sx * 0.1, (plateHigh + plateLow) / 2, 0.06);
+      rearBracket.add(joue);
+    });
+    [plateLow + 0.007, plateHigh - 0.007].forEach((y) => {
+      const barre = new THREE.Mesh(new THREE.BoxGeometry(0.216, 0.014, 0.09), mats.printed);
+      barre.position.set(0, y, 0.095);
+      rearBracket.add(barre);
+    });
+    const tilt = new THREE.Group();
+    tilt.rotation.x = Math.PI / 2 - 0.42; // même inclinaison que la caméra
+    const platine = new THREE.Mesh(new THREE.BoxGeometry(0.216, 0.014, 0.2), mats.printed);
+    platine.position.y = 0.042;
+    tilt.add(platine);
+    [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => {
+      const vis = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.06, 8), mats.alu);
+      vis.position.set(sx * 0.068, 0.02, sz * 0.07);
+      tilt.add(vis);
+    }));
+    if (etanche) {
+      const box = new THREE.Mesh(new RoundedBoxGeometry(0.25, 0.1, 0.24, 3, 0.02), mats.shell);
+      box.position.y = 0.0;
+      const vitre = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.004, 0.15), mats.window);
+      vitre.position.y = -0.051;
+      tilt.add(box, vitre);
+    }
+    rearBracket.add(tilt);
+    rearGroup.add(rearBracket);
     registerPart(DRONE_PARTS[6], rearGroup);
     load(["assets/models/camera_nadir.glb"], (model) => {
       replaceContent(rearCamHolder, orient(model, [Math.PI / 2 - 0.42, 0, 0]), "cam_rear");
@@ -920,6 +999,11 @@ function initDrone3DViewer() {
     gpsHolder.position.y = 0.294 + 0.03; // le module est centré : sa demi-épaisseur au-dessus du plateau
     gpsHolder.add(new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.05, 0.14), mats.carbon));
     gpsGroup.add(mastFoot, gpsMast, gpsPlate, gpsHolder);
+    if (etanche) {
+      const dome = new THREE.Mesh(new RoundedBoxGeometry(0.19, 0.09, 0.18, 3, 0.035), mats.shell);
+      dome.position.y = 0.33;
+      gpsGroup.add(dome);
+    }
     registerPart(DRONE_PARTS[7], gpsGroup);
     load(["assets/models/gps_m10.glb"], (model) => {
       replaceContent(gpsHolder, orient(model, [-Math.PI / 2, 0, 0]), "gps"); // antenne vers le ciel
@@ -990,38 +1074,122 @@ function initDrone3DViewer() {
     }
 
     batGroup.add(packHolder);
+    // patin antidérapant + deux sangles qui passent par les fentes de la plaque du bas
+    const strapMat = new THREE.MeshStandardMaterial({ color: 0x1b1c1f, roughness: 0.8 });
+    const patin = new THREE.Mesh(new THREE.BoxGeometry(0.47, 0.006, 0.86), strapMat);
+    patin.position.set(0, 0.003, -0.104);
+    batGroup.add(patin);
+    const strapTop = geo.bellyY + 0.02 - batGroup.position.y; // dessus de la plaque du bas
+    const strapBot = -packH;
+    [-0.2, 0.2].forEach((z) => {
+      const t = 0.009;
+      const shape = new THREE.Shape();
+      shape.moveTo(-0.248, strapBot - t); shape.lineTo(0.248, strapBot - t);
+      shape.lineTo(0.248, strapTop + t); shape.lineTo(-0.248, strapTop + t); shape.closePath();
+      const hole = new THREE.Path();
+      hole.moveTo(-0.239, strapBot); hole.lineTo(-0.239, strapTop); hole.lineTo(0.239, strapTop); hole.lineTo(0.239, strapBot); hole.closePath();
+      shape.holes.push(hole);
+      const g = new THREE.ExtrudeGeometry(shape, { depth: 0.12, bevelEnabled: false });
+      g.translate(0, 0, -0.06);
+      const strap = new THREE.Mesh(g, strapMat);
+      strap.position.z = z;
+      const boucle = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.014, 0.13), mats.alu);
+      boucle.position.set(0.06, strapBot - t - 0.007, z);
+      batGroup.add(strap, boucle);
+    });
+    if (etanche) {
+      // boîtier batterie fermé, vissé sous la coque (le pack passe par une trappe)
+      const bx = new THREE.Mesh(new RoundedBoxGeometry(0.6, strapTop + packH + 0.04, 1.06, 3, 0.03), mats.shell);
+      bx.position.set(0.03, (strapTop - packH) / 2 - 0.01, -0.19); // s'arrête avant la caméra sol
+      batGroup.add(bx);
+    }
     registerPart(DRONE_PARTS[10], batGroup);
 
-    // 12. Radio LoRa à plat sur l'arrière de la plaque du haut, hors du carbone, antenne vers le tracteur
+    // 12. Radio LoRa : carte Heltec dans un support imprimé sur l'arrière de la plaque du haut, à gauche
     const loraGroup = new THREE.Group();
-    loraGroup.position.set(0.09, geo.deckTop + 0.021, -0.33);
+    loraGroup.position.set(-0.075, geo.deckTop, -0.45);
+    const loraTray = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.042, 0.36), mats.printed);
+    loraTray.position.y = 0.021; // les picots de la carte sont noyés dans le support
     const loraHolder = new THREE.Group();
-    const loraBoard = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.02, 0.132), mats.pcbDark);
-    loraBoard.position.z = -0.066;
-    const loraAntenna = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.04, 10), mats.copper);
-    loraAntenna.rotation.x = Math.PI / 2;
-    loraAntenna.position.z = -0.152;
-    loraHolder.add(loraBoard, loraAntenna);
-
-    loraGroup.add(loraHolder);
+    loraHolder.rotation.y = Math.PI / 2; // prise IPEX vers l'arrière, USB vers le Pi
+    loraHolder.position.y = 0.004;
+    const loraBoard = new THREE.Mesh(new THREE.BoxGeometry(0.342, 0.05, 0.167), new THREE.MeshStandardMaterial({ color: 0xe8e5dc, roughness: 0.6 }));
+    loraBoard.position.y = 0.06;
+    loraHolder.add(loraBoard);
+    // antenne 868 MHz verticale, clipsée sur la plaque à l'arrière gauche
+    const antBase = V(-0.025, 0.02, -0.23);
+    const antHolder = new THREE.Group();
+    const antFallback = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.3, 12), mats.pcbDark);
+    antFallback.position.copy(antBase).add(V(0, 0.15, 0));
+    antHolder.add(antFallback);
+    const antClip = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.05), mats.printed);
+    antClip.position.copy(antBase).add(V(0, 0.005, 0));
+    const ipex = V(0, 0.076, -0.13);
+    const coax = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3([ipex, V(-0.01, 0.07, -0.18), V(-0.025, 0.035, -0.215), antBase.clone().add(V(0, 0.02, 0))]), 24, 0.0055, 6),
+      new THREE.MeshStandardMaterial({ color: 0x2b2c30, roughness: 0.55 })
+    );
+    loraGroup.add(loraTray, loraHolder, antHolder, antClip, coax);
     registerPart(DRONE_PARTS[11], loraGroup);
+    load(["assets/models/lora_heltec32.glb"], (model) => replaceContent(loraHolder, model, "lora"));
+    load(["assets/models/antenne_lora.glb"], (model) => {
+      // on garde le ressort et son manchon ; le câble coaxial est redessiné jusqu'à la carte
+      const caches = [];
+      model.traverse((o) => { if (o.isMesh && ["fil_noir", "or"].includes(o.material.name)) caches.push(o); });
+      caches.forEach((o) => o.removeFromParent());
+      // modèle couché le long de x -> debout, ressort en haut
+      model.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0, -1, 0), V(1, 0, 0), V(0, 0, 1)));
+      model.position.copy(antBase).sub(V(0.023, 0.119, -0.19));
+      replaceContent(antHolder, model, "lora");
+    });
+
+    // 13. Pieds d'atterrissage imprimés en TPU, sous les moteurs
+    const legsGroup = new THREE.Group();
+    const armBottom = geo.armTop - (cadSize === 10 ? 0.04 : 0.033);
+    const legBottom = geo.bellyY - 0.006 - packH - (etanche ? 0.075 : 0.045);
+    motorMounts.forEach((m) => {
+      const h = armBottom - legBottom;
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.02, h, 16), mats.printed);
+      leg.position.set(m.x, legBottom + h / 2, m.z);
+      const pied = new THREE.Mesh(new THREE.SphereGeometry(0.032, 16, 10), mats.printed);
+      pied.scale.y = 0.55;
+      pied.position.set(m.x, legBottom + 0.006, m.z);
+      const embase = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.012, 20), mats.printed);
+      embase.position.set(m.x, armBottom - 0.006, m.z);
+      legsGroup.add(leg, pied, embase);
+    });
+    registerPart(DRONE_PARTS[12], legsGroup);
+
+    // 14. Coque étanche (version 10 pouces étanche)
+    if (etanche) {
+      const coque = new THREE.Group();
+      const yb = geo.bellyY - 0.014;
+      const top = 0.415;
+      const main = new THREE.Mesh(new RoundedBoxGeometry(0.47, top - yb, 1.08, 4, 0.05), mats.shell);
+      main.position.set(0, (top + yb) / 2, -0.22);
+      const front = new THREE.Mesh(new RoundedBoxGeometry(0.4, geo.deckTop + 0.03 - yb, 0.4, 4, 0.04), mats.shell);
+      front.position.set(0, (geo.deckTop + 0.03 + yb) / 2, 0.47);
+      // plaque à ailettes au-dessus du Pi : la chaleur sort sans ouvrir la coque
+      const radiateur = new THREE.Group();
+      const semelle = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.012, 0.42), mats.alu);
+      semelle.position.y = top + 0.004;
+      radiateur.add(semelle);
+      for (let i = 0; i < 9; i++) {
+        const ailette = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.045, 0.4), mats.alu);
+        ailette.position.set(-0.13 + i * 0.0325, top + 0.032, 0);
+        radiateur.add(ailette);
+      }
+      coque.add(main, front, radiateur);
+      registerPart(DRONE_PARTS[13], coque);
+    }
 
     load(["assets/models/battery_21700_6s2p.glb"], (model) => {
       model.scale.set(1, e, 1); // le haut du pack reste contre la sangle
       model.position.set(0.042, 0, -0.18); // boîtier centré, reculé pour laisser la place à la caméra sol
       replaceContent(packHolder, model, "battery");
     });
-    load(["assets/models/lora_heltec.glb"], (model) => {
-      // modèle debout (antenne vers le haut) -> couché : épaisseur vers le haut, antenne vers l'arrière
-      model.quaternion.setFromRotationMatrix(
-        new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(-1, 0, 0))
-      );
-      model.position.set(-0.0615, 0, -0.012);
-      replaceContent(loraHolder, model, "lora");
-    });
 
-    // 13. Câblage : visible seulement quand le drone est monté
-    const V = (x, y, z) => new THREE.Vector3(x, y, z);
+    // 15. Câblage : visible seulement quand le drone est monté
     const wireMats = {};
     const wireMat = (c) => (wireMats[c] ??= new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0.05 }));
     const wire = (pts, r, c) =>
@@ -1075,11 +1243,11 @@ function initDrone3DViewer() {
     cables.add(...bundle([V(0.075, belly + 0.028, -0.315), V(0.09, 0.07, -0.24), V(0.12, 0.15, -0.16), V(0.12, 0.165, -0.11)], 0.004, [RED, BLACK, YEL, WHITE], X));
     // caméras -> Raspberry Pi : nappes plates
     cables.add(ribbon([V(0, -0.02, 0.42), V(0, 0.05, 0.39), V(0, 0.17, 0.33), V(0.04, deck + 0.04, 0.29), V(0.05, deck + 0.085, 0.25)], 0.1));
-    cables.add(ribbon([V(0, 0.15, -0.74), V(0, 0.2, -0.62), V(0.02, deck + 0.03, -0.42), V(0.04, deck + 0.07, -0.31), V(0.04, deck + 0.085, -0.25)], 0.1));
+    cables.add(ribbon([V(0, 0.15, -0.74), V(0.03, 0.18, -0.64), V(0.075, deck - 0.03, -0.5), V(0.075, deck + 0.04, -0.36), V(0.06, deck + 0.085, -0.25)], 0.1));
     // télémètre laser -> USB du Pi
     cables.add(wire([V(0.1, deck + 0.05, 0.34), V(0.2, deck + 0.025, 0.24), V(0.205, deck + 0.02, -0.1), V(0.2, deck + 0.05, -0.36), V(0.06, deck + 0.1, -0.37), V(0.06, deck + 0.1, -0.3)], 0.009, BLACK));
     // radio LoRa -> USB du Pi
-    cables.add(wire([V(0.09, deck + 0.03, -0.33), V(0.06, deck + 0.05, -0.32), V(-0.02, deck + 0.08, -0.34), V(-0.06, deck + 0.1, -0.33), V(-0.06, deck + 0.1, -0.3)], 0.008, BLUE));
+    cables.add(wire([V(-0.097, deck + 0.075, -0.33), V(-0.09, deck + 0.095, -0.315), V(-0.06, deck + 0.1, -0.3)], 0.008, BLUE));
     cables.traverse((o) => { o.castShadow = true; });
     cablesGroup = cables;
     droneRoot.add(cables);
@@ -1150,7 +1318,7 @@ function initDrone3DViewer() {
 
   function renderPartsSidebar() {
     const listEl = document.getElementById("cad-parts-list");
-    listEl.innerHTML = DRONE_PARTS.map(
+    listEl.innerHTML = DRONE_PARTS.filter((p) => partGroups[p.id]).map(
       (p) => `<button type="button" data-part-id="${p.id}" class="${selectedPartId === p.id ? "active" : ""}">${p.name}</button>`
     ).join("");
     listEl.querySelectorAll("button").forEach((btn) => {
@@ -1179,6 +1347,7 @@ function initDrone3DViewer() {
   document.querySelectorAll(".cad-size-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       cadSize = Number(btn.dataset.cadSize);
+      etanche = btn.dataset.etanche === "1";
       document.querySelectorAll(".cad-size-btn").forEach((b) => b.classList.toggle("active", b === btn));
       buildDroneAssembly();
       selectPart(selectedPartId);
