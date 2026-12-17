@@ -217,8 +217,9 @@ PETITES_PIECES = {
     "xt60e_f": ("xt60e_f", [[-1, 0, 0], [0, 1, 0], [0, 0, -1]], None),
     # XT60 mâle à câble : face d'accouplement vers l'arrière (-z)
     "xt60_m": ("xt60_m", [[-1, 0, 0], [0, 1, 0], [0, 0, -1]], None),
-    # JST-XH 7 broches (équilibrage) : ouverture vers l'arrière (-z)
-    "jst-xh7": ("jst_xh7", [[-1, 0, 0], [0, 1, 0], [0, 0, -1]], None),
+    # JST-XH 7 broches à entrée latérale (équilibrage) : les 7 ouvertures sont sur la face +y du fichier,
+    # on les tourne vers l'arrière (-z), broches à l'horizontale
+    "jst-xh7": ("jst_xh7", [[-1, 0, 0], [0, 0, 1], [0, 1, 0]], None),
 }
 
 

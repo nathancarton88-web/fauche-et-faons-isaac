@@ -108,7 +108,7 @@ const BOM_CONFIGS = {
 const ORDER_FERME = ["frame", "propulsion", "stack", "pi5", "cam_nadir", "cam_rear", "gps", "elrs", "bec", "lora", "coque", "lidar", "battery", "legs"];
 
 // à changer quand un fichier .glb est mis à jour, sinon le navigateur garde l'ancien
-const MODELES_V = "2026-12-17e";
+const MODELES_V = "2026-12-17g";
 
 const DRONE_PARTS = [
   {
@@ -1389,8 +1389,8 @@ function initDrone3DViewer() {
       xtC.position.set(-0.085, yPort, -0.792 + 0.066); // face d'accouplement 5 mm en saillie
       xtC.add(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.1, 0.13), new THREE.MeshStandardMaterial({ color: 0xe0b21c, roughness: 0.5 })));
       const bal = new THREE.Group();
-      bal.position.set(0.125, yPort, -0.792 + 0.02);
-      bal.add(new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.065, 0.04), new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.6 })));
+      bal.position.set(0.125, yPort, -0.792 + 0.0335); // face des 7 ouvertures au ras de la niche
+      bal.add(new THREE.Mesh(new THREE.BoxGeometry(0.149, 0.04, 0.067), new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.6 })));
       cassette.add(niche, xtC, bal);
       load(["assets/models/xt60e_f.glb"], (m) => replaceContent(xtC, m, "battery"));
       load(["assets/models/jst_xh7.glb"], (m) => replaceContent(bal, m, "battery"));
