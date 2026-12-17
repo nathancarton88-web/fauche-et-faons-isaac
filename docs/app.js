@@ -155,19 +155,51 @@ const DRONE_PARTS = [
   },
   {
     id: "cam_rear",
-    name: "Caméra arrière et GPS",
-    specs7: "Caméra inclinée, module GPS M10",
-    specs10: "Caméra inclinée, module GPS M10",
-    desc: "La caméra arrière vise le marqueur fixé à l'avant du tracteur. Le GPS donne la position absolue du drone et sert au retour de sécurité.",
-    explodeOffset: [0, 0.72, -1.05]
+    name: "Caméra arrière",
+    specs7: "Sony IMX708, inclinée de 24°",
+    specs10: "Sony IMX708, inclinée de 24°",
+    desc: "Elle vise le marqueur fixé à l'avant du tracteur, ce qui permet au drone de garder sa place devant lui.",
+    explodeOffset: [0, 0.25, -0.9]
   },
   {
-    id: "battery_lora",
-    name: "Batterie et radio cabine",
-    specs7: "Pack 6S1P, environ 20 min, radio LoRa 868 MHz",
-    specs10: "Pack 6S2P, environ 32 min, radio LoRa 868 MHz",
-    desc: "Le pack est sanglé sous le châssis, pour être changé vite sur le toit du tracteur. Juste derrière, le module LoRa envoie l'alerte jusqu'à la cabine, antenne tournée vers l'arrière, côté tracteur.",
-    explodeOffset: [0, -0.5, -0.85]
+    id: "gps",
+    name: "Module GPS",
+    specs7: "GPS M10, multi-constellation",
+    specs10: "GPS M10, multi-constellation",
+    desc: "Monté sur un mât, loin des câbles de puissance qui brouillent la réception. Il donne la position absolue du drone et sert au retour de sécurité.",
+    explodeOffset: [0, 0.95, -0.45]
+  },
+  {
+    id: "elrs",
+    name: "Récepteur de radiocommande",
+    specs7: "ExpressLRS 2,4 GHz, deux antennes",
+    specs10: "ExpressLRS 2,4 GHz, deux antennes",
+    desc: "Il reçoit les ordres de la radiocommande : un pilote peut reprendre la main à tout moment. Ses antennes sortent à l'arrière, hors du carbone qui bloque les ondes.",
+    explodeOffset: [0.75, 0.35, -0.55]
+  },
+  {
+    id: "bec",
+    name: "Convertisseur 5 V",
+    specs7: "Matek BEC12S-PRO, 5,2 V, 5 A continus",
+    specs10: "Matek BEC12S-PRO, 5,2 V, 5 A continus",
+    desc: "Il abaisse la tension de la batterie (jusqu'à 25,2 V) à 5,2 V pour le Raspberry Pi, sur une alimentation séparée de celle des moteurs.",
+    explodeOffset: [-0.7, 0.2, -0.35]
+  },
+  {
+    id: "battery",
+    name: "Batterie Li-ion",
+    specs7: "6S1P Molicel P42A, 4 200 mAh, environ 20 min",
+    specs10: "6S2P Molicel P42A, 8 400 mAh, environ 32 min",
+    desc: "Sanglée sous le châssis, près du centre de gravité. Elle se change en quelques secondes sur le toit du tracteur.",
+    explodeOffset: [0, -0.7, 0]
+  },
+  {
+    id: "lora",
+    name: "Radio LoRa vers la cabine",
+    specs7: "Heltec LoRa 868 MHz",
+    specs10: "Heltec LoRa 868 MHz",
+    desc: "Quand un faon est repéré, il envoie l'alerte au module jumeau installé dans la cabine. Il est fixé sur l'arrière, au-dessus du carbone qui bloquerait les ondes, antenne tournée vers le tracteur.",
+    explodeOffset: [0.3, 0.55, -0.85]
   }
 ];
 
@@ -599,12 +631,13 @@ function initDrone3DViewer() {
   let selectedPartId = null;
   let hoveredPartId = null;
   let assemblyAnimActive = false;
-  let assemblyStepProgress = 8;
+  let assemblyStepProgress = DRONE_PARTS.length;
 
   const droneRoot = new THREE.Group();
   scene.add(droneRoot);
 
   const partGroups = {};
+  let cablesGroup = null;
   const propellers = [];
   const guideLines = [];
   const selectableMeshes = [];
@@ -802,8 +835,9 @@ function initDrone3DViewer() {
     fcBoard.position.y = 0.045;
     stackGroup.add(escBoard, fcBoard);
     registerPart(DRONE_PARTS[2], stackGroup);
-    load(["assets/models/stack_f405.glb"], (model) => {
-      replaceContent(stackGroup, orient(model, [0, 0, 0], [0, 0, -0.011]), "stack");
+    load(["assets/models/stack_mamba_f405.glb", "assets/models/stack_f405.glb"], (model) => {
+      // modèle CAO du fabricant, posé sur ses entretoises (bas du modèle à y = 0)
+      replaceContent(stackGroup, orient(model, [0, 0, 0], [0, 0.04 - stackGroup.position.y, 0]), "stack");
     });
 
     // 4. Raspberry Pi 5
@@ -857,10 +891,9 @@ function initDrone3DViewer() {
       replaceContent(nadirCamHolder, model, "cam_nadir");
     });
 
-    // 7. Caméra Arrière + GPS M10
+    // 7. Caméra arrière
     const rearGroup = new THREE.Group();
     rearGroup.position.set(0, FRAME_Y, -0.8);
-
     const rearCamHolder = new THREE.Group();
     const rearMount = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.04), mats.carbon);
     rearMount.rotation.x = -0.42;
@@ -868,44 +901,101 @@ function initDrone3DViewer() {
     rearLens.rotation.x = Math.PI / 2 - 0.42;
     rearLens.position.set(0, -0.015, -0.035);
     rearCamHolder.add(rearMount, rearLens);
-
-    const mastBase = geo.deckTop - FRAME_Y;
-    const gpsMast = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.28, 10), mats.alu);
-    gpsMast.position.set(0, mastBase + 0.14, 0.07);
-    const gpsHolder = new THREE.Group();
-    gpsHolder.position.set(0, mastBase + 0.31, 0.07);
-    gpsHolder.add(new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.05, 0.14), mats.carbon));
-
-    rearGroup.add(rearCamHolder, gpsMast, gpsHolder);
+    rearGroup.add(rearCamHolder);
     registerPart(DRONE_PARTS[6], rearGroup);
     load(["assets/models/camera_nadir.glb"], (model) => {
       replaceContent(rearCamHolder, orient(model, [Math.PI / 2 - 0.42, 0, 0]), "cam_rear");
     });
+
+    // 8. GPS sur son mât, vissé sur la partie pleine de la plaque du haut (z = -0,66)
+    const gpsGroup = new THREE.Group();
+    gpsGroup.position.set(0, geo.deckTop, -0.66);
+    const mastFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.034, 0.016, 20), mats.pcbDark);
+    mastFoot.position.y = 0.008;
+    const gpsMast = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.27, 12), mats.alu);
+    gpsMast.position.y = 0.016 + 0.135;
+    const gpsPlate = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.008, 0.1), mats.pcbDark);
+    gpsPlate.position.y = 0.29;
+    const gpsHolder = new THREE.Group();
+    gpsHolder.position.y = 0.294 + 0.03; // le module est centré : sa demi-épaisseur au-dessus du plateau
+    gpsHolder.add(new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.05, 0.14), mats.carbon));
+    gpsGroup.add(mastFoot, gpsMast, gpsPlate, gpsHolder);
+    registerPart(DRONE_PARTS[7], gpsGroup);
     load(["assets/models/gps_m10.glb"], (model) => {
-      replaceContent(gpsHolder, orient(model, [-Math.PI / 2, 0, 0]), "cam_rear"); // antenne vers le ciel
+      replaceContent(gpsHolder, orient(model, [-Math.PI / 2, 0, 0]), "gps"); // antenne vers le ciel
     });
 
-    // 8. Batterie sanglée sous le châssis, radio LoRa juste derrière
-    const batGroup = new THREE.Group();
-    batGroup.position.set(-0.05, geo.bellyY, -0.06); // décalé : les câbles sortent côté droit
+    // 9. Récepteur ExpressLRS entre les plaques, antennes en T sorties à l'arrière
+    const elrsGroup = new THREE.Group();
+    elrsGroup.position.set(0.075, geo.bellyY + 0.02, -0.47); // posé sur la plaque du bas
+    const rxMat = new THREE.MeshPhysicalMaterial({ color: 0x2a5d8f, roughness: 0.3, metalness: 0.1, clearcoat: 0.6 });
+    const coaxMat = new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: 0.5, metalness: 0.1 });
+    const rxBody = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.028, 0.13), rxMat);
+    rxBody.position.y = 0.014;
+    const rxLed = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.004, 0.014), new THREE.MeshStandardMaterial({ color: 0x3fbf6a, emissive: 0x1d7a3e, roughness: 0.3 }));
+    rxLed.position.set(0.022, 0.029, 0.03);
+    const rxWires = new THREE.Group();
+    [0xc0392b, 0x15161a, 0xe0c040, 0xf2f2f2].forEach((c, i) => {
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.09, 6), new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 }));
+      w.rotation.x = Math.PI / 2;
+      w.position.set(-0.024 + i * 0.016, 0.008, 0.11);
+      rxWires.add(w);
+    });
+    elrsGroup.add(rxBody, rxLed, rxWires);
+    // câble coaxial du récepteur jusqu'au bout, puis le dipôle en T
+    const tube = (a, b, r, mat) => {
+      const d = new THREE.Vector3().subVectors(b, a);
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 8), mat);
+      m.position.copy(a).add(b).multiplyScalar(0.5);
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+      return m;
+    };
+    [[-0.022, new THREE.Vector3(-0.2, 0.03, -0.36), new THREE.Vector3(0, 1, 0)],
+     [0.022, new THREE.Vector3(0.08, 0.03, -0.38), new THREE.Vector3(1, 0, 0)]].forEach(([x0, end, dir]) => {
+      const start = new THREE.Vector3(x0, 0.014, -0.065);
+      elrsGroup.add(tube(start, end, 0.0045, coaxMat));
+      const half = dir.clone().multiplyScalar(0.07);
+      elrsGroup.add(tube(end.clone().sub(half), end.clone().add(half), 0.006, coaxMat));
+      const knot = new THREE.Mesh(new THREE.SphereGeometry(0.011, 10, 8), coaxMat);
+      knot.position.copy(end);
+      elrsGroup.add(knot);
+    });
+    registerPart(DRONE_PARTS[8], elrsGroup);
 
-    // 6S2P : deux rangées de six cellules ; 6S1P : une seule rangée, deux fois moins épaisse
-    const packH = cadSize === 10 ? 0.124 : 0.062;
+    // 10. Convertisseur 5 V entre les plaques, à l'arrière gauche
+    const becGroup = new THREE.Group();
+    becGroup.position.set(-0.08, geo.bellyY + 0.02, -0.38);
+    becGroup.rotation.y = Math.PI / 2; // le grand côté dans l'axe du drone
+    const becBoard = new THREE.Mesh(new THREE.BoxGeometry(0.231, 0.012, 0.158), new THREE.MeshStandardMaterial({ color: 0x1030b0, roughness: 0.5 }));
+    becBoard.position.y = 0.006;
+    becGroup.add(becBoard);
+    registerPart(DRONE_PARTS[9], becGroup);
+    load(["assets/models/bec12s_pro.glb"], (model) => replaceContent(becGroup, model, "bec"));
+
+    // 11. Batterie sanglée sous le châssis
+    // modèle du pack 6S2P en 21700 (12 cellules) ; pour le 6S1P du 7 pouces on garde une seule épaisseur
+    const e = cadSize === 10 ? 1 : 0.5;
+    const packH = 0.292 * e;
+    const batGroup = new THREE.Group();
+    batGroup.position.set(0, geo.bellyY - 0.006, 0); // 0,006 : l'épaisseur de la sangle
     const packHolder = new THREE.Group();
-    packHolder.position.y = -0.006 - packH / 2; // l'épaisseur de la sangle
     const rows = cadSize === 10 ? 2 : 1;
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < 6; c++) {
-        const cell = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.031, 0.2, 14), mats.batteryCell);
+        const cell = new THREE.Mesh(new THREE.CylinderGeometry(0.071, 0.071, 0.46, 16), mats.batteryCell);
         cell.rotation.z = Math.PI / 2;
-        cell.position.set(0, (r - (rows - 1) / 2) * 0.062, (c - 2.5) * 0.062);
+        cell.position.set(0, -0.073 - r * 0.146, -0.47 + c * 0.142);
         packHolder.add(cell);
       }
     }
 
-    // Module à plat sous la plaque, antenne vers l'arrière (vers le tracteur)
+    batGroup.add(packHolder);
+    registerPart(DRONE_PARTS[10], batGroup);
+
+    // 12. Radio LoRa à plat sur l'arrière de la plaque du haut, hors du carbone, antenne vers le tracteur
+    const loraGroup = new THREE.Group();
+    loraGroup.position.set(0.09, geo.deckTop + 0.021, -0.33);
     const loraHolder = new THREE.Group();
-    loraHolder.position.set(0.05, -0.023, -0.26);
     const loraBoard = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.02, 0.132), mats.pcbDark);
     loraBoard.position.z = -0.066;
     const loraAntenna = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.04, 10), mats.copper);
@@ -913,14 +1003,13 @@ function initDrone3DViewer() {
     loraAntenna.position.z = -0.152;
     loraHolder.add(loraBoard, loraAntenna);
 
-    batGroup.add(packHolder, loraHolder);
-    registerPart(DRONE_PARTS[7], batGroup);
+    loraGroup.add(loraHolder);
+    registerPart(DRONE_PARTS[11], loraGroup);
 
-    load(["assets/models/battery_6s2p.glb"], (model) => {
-      // le modèle est un 6S2P : pour le 6S1P, on l'aplatit à une seule rangée de cellules
-      const e = packH / 0.124;
-      model.scale.set(1, e, 1);
-      replaceContent(packHolder, orient(model, [0, 0, 0], [0.083, 0.064 * e, -0.096]), "battery_lora");
+    load(["assets/models/battery_21700_6s2p.glb"], (model) => {
+      model.scale.set(1, e, 1); // le haut du pack reste contre la sangle
+      model.position.set(0.042, 0, -0.18); // boîtier centré, reculé pour laisser la place à la caméra sol
+      replaceContent(packHolder, model, "battery");
     });
     load(["assets/models/lora_heltec.glb"], (model) => {
       // modèle debout (antenne vers le haut) -> couché : épaisseur vers le haut, antenne vers l'arrière
@@ -928,8 +1017,72 @@ function initDrone3DViewer() {
         new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(-1, 0, 0))
       );
       model.position.set(-0.0615, 0, -0.012);
-      replaceContent(loraHolder, model, "battery_lora");
+      replaceContent(loraHolder, model, "lora");
     });
+
+    // 13. Câblage : visible seulement quand le drone est monté
+    const V = (x, y, z) => new THREE.Vector3(x, y, z);
+    const wireMats = {};
+    const wireMat = (c) => (wireMats[c] ??= new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0.05 }));
+    const wire = (pts, r, c) =>
+      new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), Math.max(24, pts.length * 14), r, 7), wireMat(c));
+    // plusieurs fils côte à côte, décalés selon "side"
+    const bundle = (pts, r, colors, side) => colors.map((c, i) => {
+      const k = (i - (colors.length - 1) / 2) * r * 2.1;
+      return wire(pts.map((p) => p.clone().addScaledVector(side, k)), r, c);
+    });
+    // nappe plate (caméras CSI) : largeur portée par "side", surface visible des deux côtés
+    const ribbonMat = new THREE.MeshStandardMaterial({ color: 0xe8e4d8, roughness: 0.6, side: THREE.DoubleSide });
+    const ribbon = (pts, width, side = V(1, 0, 0)) => {
+      const curve = new THREE.CatmullRomCurve3(pts);
+      const p = curve.getSpacedPoints(64);
+      const pos = [];
+      const idx = [];
+      p.forEach((q, i) => {
+        pos.push(...q.clone().addScaledVector(side, -width / 2).toArray(), ...q.clone().addScaledVector(side, width / 2).toArray());
+        if (i) idx.push(2 * i - 2, 2 * i - 1, 2 * i, 2 * i - 1, 2 * i + 1, 2 * i);
+      });
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      return new THREE.Mesh(g, ribbonMat);
+    };
+    const RED = 0xc0262a, BLACK = 0x17181b, YEL = 0xe3b23c, WHITE = 0xe9e9e4, BLUE = 0x2d5fa8, GREEN = 0x2f8a4b;
+    const deck = geo.deckTop;
+    const belly = geo.bellyY;
+    const xtY = belly - 0.006 - 0.163 * e; // prise XT60 du pack
+    const cables = new THREE.Group();
+    const X = V(1, 0, 0), Z = V(0, 0, 1);
+
+    // puissance : prise XT60 de la batterie -> variateur
+    cables.add(...bundle([V(0.264, xtY, -0.14), V(0.27, xtY + 0.02, -0.06), V(0.27, belly + 0.02, -0.03), V(0.24, 0.06, -0.06), V(0.15, 0.065, -0.1)], 0.011, [RED, BLACK], Z));
+    // variateur -> moteurs : trois fils le long de chaque bras
+    motorMounts.forEach((m) => {
+      const dir = V(m.x, 0, m.z).normalize();
+      const side = V(-dir.z, 0, dir.x);
+      const y = geo.armTop + 0.012;
+      cables.add(...bundle([V(m.sx * 0.15, 0.06, m.sz * 0.1), V(m.x * 0.3, y + 0.01, m.z * 0.3), V(m.x * 0.6, y, m.z * 0.6), V(m.x * 0.86, y, m.z * 0.86), V(m.x * 0.93, y + 0.02, m.z * 0.93)], 0.0055, [BLACK, BLACK, BLACK], side));
+    });
+    // variateur -> convertisseur 5 V -> Raspberry Pi (alimentation séparée)
+    cables.add(...bundle([V(0.12, 0.06, -0.12), V(0.02, 0.05, -0.2), V(-0.08, 0.035, -0.24), V(-0.08, belly + 0.034, -0.265)], 0.006, [RED, BLACK], X));
+    cables.add(...bundle([V(-0.1, belly + 0.034, -0.265), V(-0.18, 0.08, -0.24), V(-0.21, 0.19, -0.15), V(-0.205, deck + 0.1, -0.02), V(-0.16, deck + 0.1, 0.02)], 0.006, [RED, BLACK], Z));
+    // contrôleur de vol <-> Raspberry Pi (liaison série, consignes de vol)
+    cables.add(...bundle([V(-0.05, 0.17, 0.06), V(-0.14, 0.2, 0.1), V(-0.21, 0.21, 0.1), V(-0.205, deck + 0.1, 0.08), V(-0.16, deck + 0.1, 0.07)], 0.004, [YEL, GREEN, BLACK], Z));
+    // GPS -> contrôleur, le long du mât
+    cables.add(...bundle([V(0.022, deck + 0.29, -0.66), V(0.022, deck + 0.15, -0.66), V(0.022, deck + 0.02, -0.66), V(0.04, deck - 0.03, -0.58), V(0.07, 0.17, -0.3), V(0.09, 0.165, -0.12)], 0.004, [RED, BLACK, YEL, WHITE], Z));
+    // récepteur radiocommande -> contrôleur
+    cables.add(...bundle([V(0.075, belly + 0.028, -0.315), V(0.09, 0.07, -0.24), V(0.12, 0.15, -0.16), V(0.12, 0.165, -0.11)], 0.004, [RED, BLACK, YEL, WHITE], X));
+    // caméras -> Raspberry Pi : nappes plates
+    cables.add(ribbon([V(0, -0.02, 0.42), V(0, 0.05, 0.39), V(0, 0.17, 0.33), V(0.04, deck + 0.04, 0.29), V(0.05, deck + 0.085, 0.25)], 0.1));
+    cables.add(ribbon([V(0, 0.15, -0.74), V(0, 0.2, -0.62), V(0.02, deck + 0.03, -0.42), V(0.04, deck + 0.07, -0.31), V(0.04, deck + 0.085, -0.25)], 0.1));
+    // télémètre laser -> USB du Pi
+    cables.add(wire([V(0.1, deck + 0.05, 0.34), V(0.2, deck + 0.025, 0.24), V(0.205, deck + 0.02, -0.1), V(0.2, deck + 0.05, -0.36), V(0.06, deck + 0.1, -0.37), V(0.06, deck + 0.1, -0.3)], 0.009, BLACK));
+    // radio LoRa -> USB du Pi
+    cables.add(wire([V(0.09, deck + 0.03, -0.33), V(0.06, deck + 0.05, -0.32), V(-0.02, deck + 0.08, -0.34), V(-0.06, deck + 0.1, -0.33), V(-0.06, deck + 0.1, -0.3)], 0.008, BLUE));
+    cables.traverse((o) => { o.castShadow = true; });
+    cablesGroup = cables;
+    droneRoot.add(cables);
 
     applyExplodeState(explodeFactor);
     renderPartsSidebar();
@@ -952,6 +1105,8 @@ function initDrone3DViewer() {
     guideLines.forEach((line) => {
       line.visible = factor > 0.04 || assemblyAnimActive;
     });
+    // les câbles relient des pièces fixes : on ne les montre que drone monté
+    if (cablesGroup) cablesGroup.visible = factor < 0.02 && !assemblyAnimActive;
 
   }
 
