@@ -48,7 +48,7 @@ Deux configurations modulaires réutilisables par les étudiants de **Polytech G
 | **Calculateur & Capteurs** | Raspberry Pi 5 + dissipateur actif, 2× Sony IMX708 12 MP, Slamtec RPLiDAR C1, Stack GEPRC F405 60A, GPS M10, 2× Heltec LoRa `868 MHz`, ELRS `2,4 GHz` | Identique |
 | **Budget matériel (hors Pi 5)** | **634,60 € TTC** | **764,38 € TTC** |
 
-> **Option étanche (10 pouces)** : coque et boîtier batterie imprimés en PETG (parois de 1,6 mm, joints TPU, radiateur alu au-dessus du Pi 5), LiDAR IP54 laissé dehors. Environ **+360 g**, autonomie estimée à **~25 min** au lieu de 32 (voir `estimation_etanche.py`). Les modèles CAO fabricants se convertissent pour le site avec `integrer_cao_step.py`.
+> **Option anti-pluie (10 pouces)** : coque façon DJI et boîtier batterie imprimés en ASA gris (parois de 1,6 mm, joint TPU, radiateur alu au-dessus du Pi 5), chapeau anti-pluie sur le LiDAR IP54, visières sur les caméras, capot sur l'antenne LoRa. Prévue pour la rosée et les averses, pas pour une forte pluie ni l'immersion ; les moteurs restent à l'air (vernis anticorrosion, séchage après vol). Environ **+300 g**, autonomie estimée à **~25 min** au lieu de 32 (voir `estimation_etanche.py`). Les modèles CAO fabricants se convertissent pour le site avec `integrer_cao_step.py`.
 
 *(Avec le calculateur Raspberry Pi 5 inclus — `150 €` à `200 €` selon la version 4 Go ou 8 Go — l'ensemble revient entre `785 €` et `835 €` TTC en version 7", et entre `914 €` et `964 €` TTC en version 10".)*
 

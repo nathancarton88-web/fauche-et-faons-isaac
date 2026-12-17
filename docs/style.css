@@ -157,6 +157,8 @@ dialog { border: 0; padding: 0; color: inherit; }
 .drone-head p { margin-top: 0.8rem; }
 .drone-head .seg { margin-top: 1rem; }
 .drone-head .seg button { padding: 0 0.75rem; }
+.more-btn[hidden] { display: none; }
+#btn-shell-view { margin-left: 1.4rem; }
 .seg button { background: #fff; box-shadow: inset 0 0 0 1px rgba(20,20,19,0.18); }
 .seg button.active { box-shadow: none; }
 .drone-head .cad-step { min-height: 1.5em; margin: 0; font-size: 0.9rem; font-weight: 600; }

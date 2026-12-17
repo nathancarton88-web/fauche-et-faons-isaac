@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=23" />
+  <link rel="stylesheet" href="style.css?v=24" />
   <script type="importmap">
   {
     "imports": {
@@ -171,9 +171,10 @@
           <div class="seg" role="group" aria-label="Taille du châssis">
             <button type="button" class="cad-size-btn active" data-cad-size="7" title="Version d'essai">7 pouces</button>
             <button type="button" class="cad-size-btn" data-cad-size="10" title="Version complète">10 pouces</button>
-            <button type="button" class="cad-size-btn" data-cad-size="10" data-etanche="1" title="Version complète avec coque étanche">10 pouces étanche</button>
+            <button type="button" class="cad-size-btn" data-cad-size="10" data-etanche="1" title="Version complète avec coque anti-pluie">10 pouces anti-pluie</button>
           </div>
           <button type="button" class="more-btn" id="btn-3d-assemble">Voir le montage</button>
+          <button type="button" class="more-btn" id="btn-shell-view" aria-pressed="false" hidden>Voir l'intérieur</button>
           <p class="cad-step" id="cad-step-badge" aria-live="polite"></p>
         </div>
 
@@ -250,6 +251,6 @@
     <div id="yt-container"></div>
   </dialog>
 
-  <script type="module" src="app.js?v=25"></script>
+  <script type="module" src="app.js?v=26"></script>
 </body>
 </html>

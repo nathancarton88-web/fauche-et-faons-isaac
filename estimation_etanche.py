@@ -1,7 +1,7 @@
-"""Estimation de la perte d'autonomie de la version 10 pouces étanche.
+"""Estimation de la perte d'autonomie de la version 10 pouces anti-pluie.
 
-Les dimensions de la coque sont celles du modèle 3D du site (docs/app.js), converties en mm
-(1 unité du site = 1 / 0,0066 mm). La référence est l'autonomie du README : 32 min avec le
+Les surfaces de la coque sont mesurées sur le modèle 3D du site (docs/app.js),
+avec 1 unité du site = 1 / 0,0066 mm. La référence est l'autonomie du README : 32 min avec le
 pack 6S2P (186 Wh).
 
 En vol stationnaire, la puissance des hélices croît comme la masse puissance 1,5
@@ -31,24 +31,19 @@ REFERENCE = {
     "câbles, visserie, sangles, pieds, supports": 80,
 }
 
-# ---------------------------------------------------------------- coque (dimensions du site)
-def boite(lx, ly, lz):
-    """surface d'une boîte fermée, dimensions en unités du site -> cm²"""
-    x, y, z = lx * MM, ly * MM, lz * MM
-    return 2 * (x * y + x * z + y * z) / 100
-
-
-PACK_H, BAS_COQUE = 0.292, -0.019 - 0.014
+# ---------------------------------------------------------------- coque anti-pluie
+# Surfaces mesurées sur le modèle 3D du site (somme des triangles des pièces de coque), en cm².
 COQUE = {
-    "coque principale": boite(0.47, 0.415 - BAS_COQUE, 1.08),
-    "avant (sous le LiDAR)": boite(0.40, 0.26 - BAS_COQUE, 0.40) - 2 * (0.40 * MM) * ((0.26 - BAS_COQUE) * MM) / 100,
-    "boîtier batterie": boite(0.60, 0.026 + PACK_H + 0.04, 1.06),
-    "boîtier caméra sol": boite(0.25, 0.10, 0.25),
-    "boîtier caméra arrière": boite(0.25, 0.10, 0.24),
-    "dôme GPS": boite(0.19, 0.09, 0.18),
+    "coque principale (dessin façon DJI)": 687,
+    "boîtier batterie": 447,
+    "boîtier + visière caméra sol": 62,
+    "boîtier + visière caméra arrière": 64,
+    "dôme GPS": 23,
+    "chapeau anti-pluie du LiDAR": 28,
+    "capot d'antenne LoRa": 15,
 }
 PAROI_CM = 0.16          # 1,6 mm : 4 périmètres de 0,4 mm, étanche sans remplissage
-DENSITE_PETG = 1.27      # g/cm³
+DENSITE = 1.07           # g/cm³ : ASA (tient au soleil et à la pluie) ; PETG : 1,27
 ACCESSOIRES = {
     "joints TPU": 15,
     "radiateur alu à ailettes": 27,
@@ -68,7 +63,7 @@ P_ELEC_W = 8 + 1.15 + 3  # Pi 5 en charge, LiDAR (fiche Slamtec), FC/caméras/GP
 def main():
     m0 = sum(REFERENCE.values())
     surface = sum(COQUE.values())
-    m_coque = surface * PAROI_CM * DENSITE_PETG
+    m_coque = surface * PAROI_CM * DENSITE
     m_acc = sum(ACCESSOIRES.values())
     m1 = m0 + m_coque + m_acc
 
@@ -81,13 +76,13 @@ def main():
     print(f"Masse de référence      : {m0:5.0f} g")
     for k, v in COQUE.items():
         print(f"  {k:24s} {v:6.0f} cm²")
-    print(f"Coque PETG ({surface:.0f} cm², 1,6 mm) : {m_coque:5.0f} g")
+    print(f"Coque ASA ({surface:.0f} cm², 1,6 mm) : {m_coque:5.0f} g")
     print(f"Accessoires d'étanchéité : {m_acc:5.0f} g")
-    print(f"Masse version étanche   : {m1:5.0f} g  (+{m1 - m0:.0f} g, +{100 * (m1 / m0 - 1):.0f} %)")
+    print(f"Masse version anti-pluie: {m1:5.0f} g  (+{m1 - m0:.0f} g, +{100 * (m1 / m0 - 1):.0f} %)")
     print(f"Puissance en stationnaire : {p0:.0f} W -> {p1:.0f} W")
     print(f"Autonomie : {AUTONOMIE_REF_MIN} min -> {t1:.1f} min (-{AUTONOMIE_REF_MIN - t1:.1f} min, -{100 * (1 - t1 / AUTONOMIE_REF_MIN):.0f} %)")
     for paroi in (0.12, 0.2):
-        m = m0 + surface * paroi * DENSITE_PETG + m_acc
+        m = m0 + surface * paroi * DENSITE + m_acc
         t = e / (p_helices0 * (m / m0) ** 1.5 + P_ELEC_W) * 60
         print(f"  avec des parois de {paroi * 10:.1f} mm : {m - m0:.0f} g en plus, {t:.1f} min")
 
