@@ -166,8 +166,8 @@ const DRONE_PARTS = [
     name: "Batterie et radio cabine",
     specs7: "Pack 6S1P, environ 20 min, radio LoRa 868 MHz",
     specs10: "Pack 6S2P, environ 32 min, radio LoRa 868 MHz",
-    desc: "Le pack est amovible pour être changé sur le toit du tracteur. À côté, le module LoRa envoie l'alerte jusqu'à la cabine.",
-    explodeOffset: [0, 1.5, -0.45]
+    desc: "Le pack est sanglé sous le châssis, pour être changé vite sur le toit du tracteur. Juste derrière, le module LoRa envoie l'alerte jusqu'à la cabine, antenne tournée vers l'arrière, côté tracteur.",
+    explodeOffset: [0, -0.5, -0.85]
   }
 ];
 
@@ -882,46 +882,53 @@ function initDrone3DViewer() {
       replaceContent(rearCamHolder, orient(model, [Math.PI / 2 - 0.42, 0, 0]), "cam_rear");
     });
     load(["assets/models/gps_m10.glb"], (model) => {
-      replaceContent(gpsHolder, orient(model, [Math.PI / 2, 0, 0]), "cam_rear");
+      replaceContent(gpsHolder, orient(model, [-Math.PI / 2, 0, 0]), "cam_rear"); // antenne vers le ciel
     });
 
-    // 8. Pack Batterie 6S & Liaison LoRa
+    // 8. Batterie sanglée sous le châssis, radio LoRa juste derrière
     const batGroup = new THREE.Group();
-    batGroup.position.set(0, geo.deckTop, -0.5);
+    batGroup.position.set(-0.05, geo.bellyY, -0.06); // décalé : les câbles sortent côté droit
 
+    // 6S2P : deux rangées de six cellules ; 6S1P : une seule rangée, deux fois moins épaisse
+    const packH = cadSize === 10 ? 0.124 : 0.062;
     const packHolder = new THREE.Group();
-    packHolder.position.y = 0.062;
-    const cols = 6;
+    packHolder.position.y = -0.006 - packH / 2; // l'épaisseur de la sangle
     const rows = cadSize === 10 ? 2 : 1;
     for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
+      for (let c = 0; c < 6; c++) {
         const cell = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.031, 0.2, 14), mats.batteryCell);
         cell.rotation.z = Math.PI / 2;
-        cell.position.set(0, -0.031 + r * 0.062, (c - (cols - 1) / 2) * 0.062);
+        cell.position.set(0, (r - (rows - 1) / 2) * 0.062, (c - 2.5) * 0.062);
         packHolder.add(cell);
       }
     }
 
+    // Module à plat sous la plaque, antenne vers l'arrière (vers le tracteur)
     const loraHolder = new THREE.Group();
-    loraHolder.position.set(-0.17, FRAME_Y + 0.07 - geo.deckTop, 0.05);
-    const loraBoard = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.12, 0.07), mats.pcbDark);
-    const loraAntenna = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.1, 10), mats.carbon);
-    loraAntenna.position.y = 0.11;
+    loraHolder.position.set(0.05, -0.023, -0.26);
+    const loraBoard = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.02, 0.132), mats.pcbDark);
+    loraBoard.position.z = -0.066;
+    const loraAntenna = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.04, 10), mats.copper);
+    loraAntenna.rotation.x = Math.PI / 2;
+    loraAntenna.position.z = -0.152;
     loraHolder.add(loraBoard, loraAntenna);
 
     batGroup.add(packHolder, loraHolder);
     registerPart(DRONE_PARTS[7], batGroup);
 
-    const batGlbs =
-      cadSize === 10
-        ? ["assets/models/battery_6s2p.glb", "assets/models/battery_6s1p.glb", "assets/models/battery_lora.glb"]
-        : ["assets/models/battery_6s1p.glb", "assets/models/battery_6s2p.glb", "assets/models/battery_lora.glb"];
-
-    load(batGlbs, (model) => {
-      replaceContent(packHolder, orient(model, [0, 0, 0], [0.083, 0.064, -0.097]), "battery_lora");
+    load(["assets/models/battery_6s2p.glb"], (model) => {
+      // le modèle est un 6S2P : pour le 6S1P, on l'aplatit à une seule rangée de cellules
+      const e = packH / 0.124;
+      model.scale.set(1, e, 1);
+      replaceContent(packHolder, orient(model, [0, 0, 0], [0.083, 0.064 * e, -0.096]), "battery_lora");
     });
     load(["assets/models/lora_heltec.glb"], (model) => {
-      replaceContent(loraHolder, orient(model, [0, 0, 0], [0, -0.06, 0.062]), "battery_lora");
+      // modèle debout (antenne vers le haut) -> couché : épaisseur vers le haut, antenne vers l'arrière
+      model.quaternion.setFromRotationMatrix(
+        new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(-1, 0, 0))
+      );
+      model.position.set(-0.0615, 0, -0.012);
+      replaceContent(loraHolder, model, "battery_lora");
     });
 
     applyExplodeState(explodeFactor);
