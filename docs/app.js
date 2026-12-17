@@ -108,7 +108,7 @@ const BOM_CONFIGS = {
 const ORDER_FERME = ["frame", "propulsion", "stack", "pi5", "cam_nadir", "cam_rear", "gps", "elrs", "bec", "lora", "coque", "lidar", "battery", "legs"];
 
 // à changer quand un fichier .glb est mis à jour, sinon le navigateur garde l'ancien
-const MODELES_V = "2026-12-17b";
+const MODELES_V = "2026-12-17c";
 
 const DRONE_PARTS = [
   {
@@ -1036,7 +1036,8 @@ function initDrone3DViewer() {
     // 6. Caméra Nadir
     const nadirPrinted = printedMat();
     const nadirGroup = new THREE.Group();
-    nadirGroup.position.set(0, geo.bellyY - 0.037, 0.5); // assez en avant pour que la batterie reste hors du champ
+    // assez en avant pour que la batterie (et, version fermée, la prise de la cassette) reste hors du champ
+    nadirGroup.position.set(0, geo.bellyY - 0.037, etanche ? 0.54 : 0.5);
     const nadirCamHolder = new THREE.Group();
     const camBoard = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.018, 0.17), mats.pcbDark);
     const lensBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.03, 18), mats.lens);
@@ -1080,7 +1081,7 @@ function initDrone3DViewer() {
       nadirGroup.add(vitre);
     }
     registerPart(DRONE_PARTS[5], nadirGroup);
-    load(["assets/models/camera_nadir.glb"], (model) => {
+    load(["assets/models/camera_module3.glb", "assets/models/camera_nadir.glb"], (model) => {
       replaceContent(nadirCamHolder, model, "cam_nadir");
     });
 
@@ -1123,7 +1124,7 @@ function initDrone3DViewer() {
     rearBracket.add(tilt);
     rearGroup.add(rearBracket);
     registerPart(DRONE_PARTS[6], rearGroup);
-    load(["assets/models/camera_nadir.glb"], (model) => {
+    load(["assets/models/camera_module3.glb", "assets/models/camera_nadir.glb"], (model) => {
       replaceContent(rearCamHolder, orient(model, [Math.PI / 2 - 0.42, 0, 0]), "cam_rear");
     });
 
@@ -1267,29 +1268,44 @@ function initDrone3DViewer() {
       });
       const bouton = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 0.012), accent);
       bouton.position.set(0, top - 0.035, -0.79);
-      // XT60 de châssis (mâle) sur le dessus, à l'avant : guidé par les rails, il s'enfiche dans
-      // le XT60 femelle de la baie en fin de course. Plug-and-play, 60 A, sans câble à brancher.
-      const jaune = new THREE.MeshStandardMaterial({ color: 0xe0b21c, roughness: 0.5 });
-      const contacts = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.008, 0.07), mats.pcbDark);
-      contacts.position.set(0.15, top + 0.004, 0.2);
-      const xt = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, 0.105), jaune); // 7,8 x 15,8 mm
-      xt.position.set(0.15, top + 0.02, 0.2);
-      cassette.add(xt);
-      // port de charge à l'arrière, sous un volet caoutchouc : XT60 + équilibrage 7 broches
-      const port = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.09, 0.006), mats.pcbDark);
-      port.position.set(0, bot + 0.09, -0.79);
-      const xtC = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.05, 0.01), jaune);
-      xtC.position.set(-0.04, bot + 0.09, -0.795);
-      const bal = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.024, 0.01), new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.6 }));
-      bal.position.set(0.06, bot + 0.09, -0.795);
-      const volet = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.11, 0.008), accent);
-      volet.position.set(0, bot + 0.09 - 0.07, -0.81);
+      // Languette à contacts dorés (circuit imprimé de 1,57 mm) à l'avant de la cassette : en fin de course,
+      // elle entre dans la prise Molex EXTreme PowerEdge de la coque (2 puissances 40 A + 8 signaux).
+      const CARTE_Y = -0.045; // hauteur de la languette dans la cassette (repère de la batterie)
+      const carte = new THREE.Group();
+      const pcb = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.0104, 0.075), new THREE.MeshStandardMaterial({ color: 0x1b5e3a, roughness: 0.5 }));
+      pcb.position.z = 0.2975;
+      carte.add(pcb);
+      const or = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 1, roughness: 0.25 });
+      [[-0.052, 0.07], [0.052, 0.07], [0, 0.07]].forEach(([x, w], i) => {
+        // deux larges plages de puissance de chaque côté, et un peigne de signal au milieu (plus court : se branche en dernier)
+        [-1, 1].forEach((face) => {
+          const plage = new THREE.Mesh(new THREE.BoxGeometry(i === 2 ? 0.02 : w * 0.6, 0.002, i === 2 ? 0.028 : 0.04), or);
+          plage.position.set(x, face * 0.0062, i === 2 ? 0.316 : 0.31);
+          carte.add(plage);
+        });
+      });
+      carte.position.y = CARTE_Y;
+      cassette.add(carte);
+      // port de charge à l'arrière, sous un volet caoutchouc : XT60E-F (femelle, côté batterie) + équilibrage JST-XH 7 broches
+      const port = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 0.006), mats.pcbDark);
+      port.position.set(0, bot + 0.1, -0.79);
+      const xtC = new THREE.Group();
+      xtC.position.set(-0.05, bot + 0.1, -0.79 + 0.066 - 0.01);
+      xtC.add(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.1, 0.13), new THREE.MeshStandardMaterial({ color: 0xe0b21c, roughness: 0.5 })));
+      const bal = new THREE.Group();
+      bal.position.set(0.1, bot + 0.1, -0.79 + 0.02 - 0.006);
+      bal.rotation.z = Math.PI / 2; // broches à la verticale pour tenir à côté du XT60
+      bal.add(new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.065, 0.04), new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.6 })));
+      const volet = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.13, 0.008), accent);
+      volet.position.set(0, bot + 0.1 - 0.085, -0.81);
       volet.rotation.x = -1.2; // volet ouvert vers le bas
       cassette.add(port, xtC, bal, volet);
-      // dans la cassette : du XT60 du pack à la prise du dessus
+      load(["assets/models/xt60e_f.glb"], (m) => replaceContent(xtC, m, "battery"));
+      load(["assets/models/jst_xh7.glb"], (m) => replaceContent(bal, m, "battery"));
+      // dans la cassette : du XT60 du pack, le long du flanc droit, jusqu'à la languette
       const lead = (pts, c) => new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.01, 6), new THREE.MeshStandardMaterial({ color: c, roughness: 0.55 }));
-      [[0xc0262a, 0], [0x17181b, 0.022]].forEach(([c, dz]) => {
-        cassette.add(lead([V(0.222, -0.163, -0.22 + dz), V(0.245, -0.1, -0.05 + dz), V(0.215, -0.03, 0.1 + dz), V(0.15, top - 0.012, 0.18 + dz)], c));
+      [[0xc0262a, 0.03], [0x17181b, -0.03]].forEach(([c, dx]) => {
+        cassette.add(lead([V(0.222, -0.163, -0.22), V(0.245, -0.12, 0.0), V(0.245, -0.07, 0.2), V(0.1 + dx, CARTE_Y, 0.258), V(0.05 + dx, CARTE_Y, 0.262)], c));
       });
       // poignées : deux creux sombres sur les flancs
       [-1, 1].forEach((sx) => {
@@ -1297,7 +1313,7 @@ function initDrone3DViewer() {
         creux.position.set(sx * 0.286, (top + bot) / 2, -0.27);
         cassette.add(creux);
       });
-      cassette.add(bouton, contacts);
+      cassette.add(bouton);
       batGroup.add(cassette);
     }
     registerPart(DRONE_PARTS[10], batGroup);
@@ -1400,9 +1416,37 @@ function initDrone3DViewer() {
       const socle = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.11, 0.06, 8), shellAccent());
       socle.position.set(0, ROOF + 0.03, LIDAR_Z);
       socle.rotation.y = Math.PI / 8;
-      // prise femelle sous la coque : la cassette s'y branche en glissant (prise et joint intégrés)
-      const prise = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, 0.115), new THREE.MeshStandardMaterial({ color: 0xe0b21c, roughness: 0.5 }));
-      prise.position.set(0.15, SHB + 0.006, 0.2); // XT60 femelle fixe, noyé dans le fond de la coque
+      // baie de la prise sous le fond de la coque : Molex EXTreme PowerEdge 45911-0001, fente vers l'arrière.
+      // Elle est vissée sur un petit circuit monté sur silentblocs (flottement ±0,5 mm) ; deux guides en V
+      // centrent la languette de la cassette dans les 10 derniers millimètres.
+      const yCarte = batGroup.position.y - 0.045;
+      const prise = new THREE.Group();
+      const molex = new THREE.Group();
+      molex.position.set(0, yCarte, 0.29 + 0.0645);
+      molex.add(new THREE.Mesh(new THREE.BoxGeometry(0.182, 0.059, 0.129), new THREE.MeshStandardMaterial({ color: 0x1a1a1c, roughness: 0.6 })));
+      load(["assets/models/molex_poweredge.glb"], (m) => replaceContent(molex, m, "coque"));
+      const pcbBaie = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.09, 0.01), new THREE.MeshStandardMaterial({ color: 0x1b5e3a, roughness: 0.5 }));
+      pcbBaie.position.set(0, yCarte, 0.425);
+      const murs = shellMain();
+      const bas = yCarte - 0.04;
+      const hm = SHB - bas;
+      [[-0.118, 0.012, 0.13], [0.118, 0.012, 0.13]].forEach(([x, w, d]) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, hm, d), murs);
+        m.position.set(x, (SHB + bas) / 2, 0.36);
+        prise.add(m);
+      });
+      const fond = new THREE.Mesh(new THREE.BoxGeometry(0.248, 0.012, 0.13), murs);
+      fond.position.set(0, bas, 0.36);
+      const avant = new THREE.Mesh(new THREE.BoxGeometry(0.248, hm, 0.012), murs);
+      avant.position.set(0, (SHB + bas) / 2, 0.432);
+      // guides en V : deux rampes de part et d'autre de l'entrée
+      [-1, 1].forEach((sx) => {
+        const guide = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.05, 0.05), shellAccent());
+        guide.position.set(sx * 0.1, yCarte, 0.298);
+        guide.rotation.y = sx * 0.5;
+        prise.add(guide);
+      });
+      prise.add(molex, pcbBaie, fond, avant);
       // presse-étoupes : écrou hexagonal + dôme, le câble passe au centre
       const presse = (pos, axe) => {
         const g = new THREE.Group();
@@ -1497,11 +1541,18 @@ function initDrone3DViewer() {
 
     // puissance : prise XT60 de la batterie -> variateur
     if (etanche) {
-      // la prise de la cassette rejoint les contacts du dessus, puis le variateur
-      // de la prise de la coque au variateur
-      cables.add(...bundle([V(0.15, SHB + 0.006, 0.2), V(0.15, 0.0, 0.19), V(0.14, 0.05, 0.16), V(0.12, 0.07, 0.12)], 0.011, [RED, BLACK], X));
+      // de la carte de la prise Molex, par le fond de la coque, jusqu'au variateur
+      const yC = batGroup.position.y - 0.045;
+      cables.add(...bundle([V(0.04, yC, 0.43), V(0.05, yC + 0.05, 0.44), V(0.08, 0.0, 0.36), V(0.11, 0.05, 0.2), V(0.12, 0.07, 0.12)], 0.011, [RED, BLACK], X));
+      cables.add(...bundle([V(-0.05, yC, 0.43), V(-0.05, yC + 0.05, 0.44), V(-0.05, 0.02, 0.33), V(-0.05, 0.15, 0.12)], 0.004, [YEL, WHITE], X)); // signaux : présence batterie, anti-étincelle
     } else {
-      cables.add(...bundle([V(0.264, xtY, -0.21), V(0.25, xtY + 0.02, -0.13), V(0.27, belly + 0.02, -0.06), V(0.24, 0.06, -0.08), V(0.15, 0.065, -0.1)], 0.011, [RED, BLACK], Z));
+      // XT60 mâle du drone, enfiché sur le XT60 femelle du pack (côté source = femelle)
+      const xtM = new THREE.Group();
+      xtM.position.set(0.264, xtY, -0.228 + 0.0675);
+      xtM.add(new THREE.Mesh(new THREE.BoxGeometry(0.053, 0.108, 0.135), new THREE.MeshStandardMaterial({ color: 0xe0b21c, roughness: 0.5 })));
+      load(["assets/models/xt60_m.glb"], (m) => replaceContent(xtM, m, "battery"));
+      cables.add(xtM);
+      cables.add(...bundle([V(0.264, xtY, -0.09), V(0.26, xtY + 0.03, -0.02), V(0.27, belly + 0.02, 0.0), V(0.24, 0.06, -0.06), V(0.15, 0.065, -0.1)], 0.011, [RED, BLACK], Z));
     }
     // variateur -> moteurs : trois fils le long de chaque bras
     motorMounts.forEach((m) => {
@@ -1520,7 +1571,7 @@ function initDrone3DViewer() {
     // récepteur radiocommande -> contrôleur
     cables.add(...bundle([V(0.075, belly + 0.028, -0.315), V(0.09, 0.07, -0.24), V(0.12, 0.15, -0.16), V(0.12, 0.165, -0.11)], 0.004, [RED, BLACK, YEL, WHITE], X));
     // caméras -> Raspberry Pi : nappes plates
-    cables.add(ribbon([V(0, -0.02, 0.5), V(0, 0.05, 0.44), V(0, 0.17, 0.34), V(0.04, deck + 0.04, 0.29), V(0.05, deck + 0.085, 0.25)], 0.1));
+    cables.add(ribbon([V(0, -0.02, nadirGroup.position.z), V(0, 0.05, nadirGroup.position.z - 0.06), V(0, 0.17, 0.34), V(0.04, deck + 0.04, 0.29), V(0.05, deck + 0.085, 0.25)], 0.1));
     cables.add(ribbon([V(0, 0.15, -0.74), V(0.03, 0.18, -0.64), V(0.075, deck - 0.03, -0.5), V(0.075, deck + 0.04, -0.36), V(0.06, deck + 0.085, -0.25)], 0.1));
     // télémètre laser -> USB du Pi
     if (etanche) {

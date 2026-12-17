@@ -206,9 +206,56 @@ def convertir_duraswap(chemin, cote):
     print(f"[OK] {nom}.glb  de {np.round(lo, 3)} à {np.round(hi, 3)}, {os.path.getsize(dest) // 1024} Ko")
 
 
+# Petites pièces : mot-clé du nom de fichier -> (nom sur le site, axes, couleur par défaut si le STEP n'en a pas)
+# Après conversion, la pièce est centrée sur sa boîte englobante.
+PETITES_PIECES = {
+    # caméra : carte à plat, objectif vers le bas (-y), connecteur de nappe vers +z
+    "camera_module_3": ("camera_module3", [[1, 0, 0], [0, 0, 1], [0, -1, 0]], None),
+    # Molex EXTreme PowerEdge 45911-0001 : fente vers l'arrière (-z), la carte de la cassette y entre
+    "459110001": ("molex_poweredge", [[1, 0, 0], [0, 0, -1], [0, 1, 0]], (22, 22, 24)),
+    # XT60E-F (femelle de panneau) : face d'accouplement vers l'arrière (-z)
+    "xt60e_f": ("xt60e_f", [[-1, 0, 0], [0, 1, 0], [0, 0, -1]], None),
+    # XT60 mâle à câble : face d'accouplement vers l'arrière (-z)
+    "xt60_m": ("xt60_m", [[-1, 0, 0], [0, 1, 0], [0, 0, -1]], None),
+    # JST-XH 7 broches (équilibrage) : ouverture vers l'arrière (-z)
+    "jst-xh7": ("jst_xh7", [[-1, 0, 0], [0, 1, 0], [0, 0, -1]], None),
+}
+
+
+def convertir_petite_piece(chemin, nom, axes, couleur):
+    tmp = f"/tmp/{nom}_brut.glb"
+    cascadio.step_to_glb(chemin, tmp, tol_linear=0.02, tol_angular=0.3)
+    scene = trimesh.load(tmp)
+    out = trimesh.Scene()
+    for i, n in enumerate(scene.graph.nodes_geometry):
+        T, g = scene.graph[n]
+        m = scene.geometry[g]
+        if not isinstance(m, trimesh.Trimesh):
+            continue  # courbes de construction
+        m = m.copy()
+        m.apply_transform(T)
+        mat = getattr(m.visual, "material", None)
+        if couleur is not None or mat is None or getattr(mat, "baseColorFactor", None) is None:
+            rgb = couleur or (200, 200, 200)
+            m.visual = trimesh.visual.TextureVisuals(material=trimesh.visual.material.PBRMaterial(
+                name="matiere", baseColorFactor=[*[_lin(c) for c in rgb], 1.0], metallicFactor=0.0, roughnessFactor=0.5))
+        elif getattr(mat, "roughnessFactor", None) in (None, 1.0):
+            mat.roughnessFactor = 0.5
+        out.add_geometry(_vers_site(m, axes), geom_name=f"{nom}_{i}")
+    lo, hi = out.bounds
+    out.apply_translation(-(lo + hi) / 2)
+    dest = os.path.join(DOSSIER, nom + ".glb")
+    out.export(dest)
+    print(f"[OK] {nom}.glb  {np.round(out.extents, 3)} unités, {os.path.getsize(dest) // 1024} Ko")
+
+
 if __name__ == "__main__":
     for chemin in sys.argv[1:]:
         bas = os.path.basename(chemin).lower()
+        cle = next((k for k in PETITES_PIECES if k in bas.replace(" ", "_")), None)
+        if cle:
+            convertir_petite_piece(chemin, *PETITES_PIECES[cle])
+            continue
         if "au10171110" in bas or "au10171111" in bas:
             convertir_duraswap(chemin, "batterie" if "au10171110" in bas else "drone")
             continue
