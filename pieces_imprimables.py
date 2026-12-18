@@ -664,24 +664,66 @@ def rail():
     return r
 
 
-def socle_lidar():
-    s = mf.Manifold.cylinder(0.06, 0.112, 0.1, 64).rotate([-90, 0, 0])  # de y=0 à 0,06
-    s = s - cyl((0, 0.03, 0), 0.055, 0.04)  # évidé
+# télémètre Benewake TFmini-S (41,7 x 15 x 16 mm), lentilles vers l'avant (+z), prise sous l'arrière.
+# Repère des deux supports : origine au milieu du bas de la face arrière du capteur.
+TF_L, TF_H, TF_P = 41.7 * U, 15 * U, 16 * U
+TF_OREILLE_X, TF_OREILLE_Y = 18 * U, 7.5 * U      # trous des oreilles (axe z), au dos du capteur
+TF_JEU = 0.4 * U
+
+
+def _berceau(hauteur_flancs, capuche):
+    """parois autour du capteur : dos percé pour 2 vis dans les oreilles, flancs, capuche éventuelle"""
+    demi = TF_L / 2 + TF_JEU
+    e = 1.8 * U
+    h_dos = TF_H + (2.2 * U if capuche else 0.4 * U)
+    b = boite((0, h_dos / 2, -e / 2 - TF_JEU), (2 * demi + 2 * e, h_dos, e))                       # dos
+    for sx in (-1, 1):
+        b = b + boite((sx * (demi + e / 2), hauteur_flancs / 2, TF_P / 2), (e, hauteur_flancs, TF_P + 2 * TF_JEU))
+    if capuche:  # toit qui déborde de 4 mm devant les lentilles : la pluie et la rosée tombent devant
+        b = b + boite((0, TF_H + TF_JEU + e / 2, (TF_P + 4 * U - e) / 2), (2 * demi + 2 * e, e, TF_P + 4 * U + e + 2 * TF_JEU))
+    for sx in (-1, 1):  # vis autotaraudeuses 1,6 mm dans les oreilles, par l'arrière
+        b = b - cyl((sx * TF_OREILLE_X, TF_OREILLE_Y, -e), 0.9 * U, 3 * e, axe="z", seg=16)
+    return b
+
+
+def _passage_prise():
+    """logement de la prise, sous l'arrière du capteur (z 0 à 4,4 mm, x ±4,1 mm)"""
+    return boite((0, -0.03, 0.022), (0.07, 0.07, 0.05))
+
+
+def support_telemetre_toit():
+    """version fermée : sur le toit, à la place de l'ancien socle (mêmes 3 inserts M3 et même presse-étoupe).
+    Le faisceau passe 7 mm au-dessus des ailettes du radiateur."""
+    dy, dz = -0.13, 0.053                                   # toit -> repère du capteur
+    base = tronc(0.112, 0.1, 0, 0.05).translate([0, dy, dz])
+    base = base - cyl((0, dy + 0.026, dz), 0.055, 0.028)
     for k in range(3):  # inserts M3 posés par-dessous : 3 vis M3 x 6 par l'intérieur du capot
         a = 2 * np.pi * k / 3
-        s = s - cyl((0.075 * np.cos(a), 0.0215, 0.075 * np.sin(a)), 2.0 * U, 0.043, seg=16)
-    for k in range(4):  # fixation du RPLiDAR C1 (4 x M2,5)
-        a = np.pi / 4 + np.pi / 2 * k
-        s = s - cyl((0.095 * np.cos(a), 0.05, 0.095 * np.sin(a)), 1.4 * U, 0.03, seg=16)
+        base = base - cyl((0.075 * np.cos(a), dy + 0.0215, dz + 0.075 * np.sin(a)), 2.0 * U, 0.043, seg=16)
+    colonne = boite((0, dy + 0.09, dz), (0.2, 0.08, 0.1))
+    plateau = boite((0, -0.005, TF_P / 2), (TF_L + 2 * TF_JEU + 3.6 * U, 0.01, TF_P + 2 * TF_JEU))
+    s = base + colonne + plateau + _berceau(TF_H * 0.7, True)
+    s = s - _passage_prise()
+    s = s - boite((0.08, -0.045, 0.022), (0.16, 0.03, 0.03))   # sortie du câble vers le presse-étoupe (+x)
     return s
 
 
-def chapeau_lidar():
-    R = 0.4
-    calotte = mf.Manifold.sphere(R, 96) ^ boite((0, R * np.cos(0.5) + 0.5, 0), (2, 1, 2))
-    interieur = mf.Manifold.sphere(R - 1.6 * U, 96)
-    c = (calotte - interieur).scale([1, 0.3, 1])
-    return c.translate([0, -0.3 * R * np.cos(0.5), 0])
+# entretoises avant du 10 pouces, sur la plaque du haut
+TF_PLAQUE_Z = 0.62                                          # dos du capteur, version ouverte
+
+
+def support_telemetre_plaque():
+    """version ouverte : serré sur la plaque du haut par les vis des deux entretoises avant"""
+    e = 0.02
+    z_vis = ENTRETOISES_AV[0][1] - TF_PLAQUE_Z
+    z0, z1 = z_vis - 0.03, TF_P + TF_JEU
+    s = boite((0, -e / 2, (z0 + z1) / 2), (2 * abs(ENTRETOISES_AV[0][0]) + 0.06, e, z1 - z0))
+    s = s + _berceau(TF_H * 0.45, False)
+    for x, _ in ENTRETOISES_AV:
+        s = s - cyl((x, -e / 2, z_vis), 1.7 * U, 0.06, seg=16)
+    s = s - _passage_prise()
+    s = s - boite((0, -e + 0.006, -0.02), (0.05, 0.012, 0.1))   # rainure du câble sous la semelle, vers l'arrière
+    return s
 
 
 def exporter(nom, solide, couleur, orient=None, glb=True):
@@ -715,6 +757,7 @@ def supports_et_verrou(BLANC, NOIR, TPU, debout, renverse):
     exporter("support_camera_sol", support_camera_sol(), GRIS, renverse)
     exporter("support_camera_arriere", support_camera_arriere(), GRIS, debout)
     exporter("support_lora", support_lora(), GRIS, debout)
+    exporter("support_telemetre_plaque", support_telemetre_plaque(), GRIS, debout)
     exporter("mat_gps", mat_gps(0.27), GRIS, debout)
     exporter("mat_gps_court", mat_gps(0.1), GRIS, debout)
     # jambes : repère local (dessous du bras en y = 0) ; sol à -0,464 (fermé) ou -0,362 (ouvert), bras à 0,001
@@ -767,8 +810,7 @@ def pieces_coque(BLANC, NOIR, TPU, debout, renverse):
     exporter("cassette_bac", bac, BLANC, renverse)  # dessus (gorges) sur le plateau
     exporter("cassette_couvercle", couvercle, BLANC, debout)
     exporter("rail", rail(), NOIR, rot([0, 1, 0], 0) @ debout)
-    exporter("socle_lidar", socle_lidar(), NOIR, debout)
-    exporter("chapeau_lidar", chapeau_lidar(), BLANC, debout)
+    exporter("support_telemetre_toit", support_telemetre_toit(), NOIR, debout)
     exporter("bague_hublot_arriere", hb, NOIR)
     exporter("bague_hublot_sol", mb, NOIR)
     for i, pb in enumerate(passe_bras()):

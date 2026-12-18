@@ -22,6 +22,7 @@ Elles se fixent sur le châssis Mark4 10 pouces, par ses propres vis ou entretoi
 | `support_camera_sol.stl` | 1 | ASA ou PETG | Face d'appui sur le plateau, sans support. Ses deux oreilles se serrent sous la plaque du bas par les vis des entretoises avant ; la caméra sol se visse dessous par 4 vis M2. |
 | `support_camera_arriere.stl` | 1 | ASA ou PETG | Debout, supports arborescents sous la platine inclinée. Il se clipse sur les deux entretoises arrière ; la caméra tient par ses 2 vis M2 du haut, son bord bas posé dans une lèvre. |
 | `support_lora.stl` | 1 | ASA ou PETG | À plat, sans support. Collé sur la plaque du haut (adhésif 3M VHB) ; deux barrettes femelles 1 × 18 au pas de 2,54 reçoivent la carte Heltec, l'antenne passe dans l'anneau. |
+| `support_telemetre_plaque.stl` | 1 (ouverte) | ASA ou PETG | Semelle sur le plateau, sans support. Serré sur la plaque du haut par les vis des deux entretoises avant ; le télémètre y tient par 2 vis dans ses oreilles. |
 | `mat_gps.stl` (ouverte), `mat_gps_court.stl` (fermée) | 1 | ASA ou PETG | Bride sur le plateau, supports sous le plateau du GPS. Vissé dans les deux fentes M2,5 de la plaque du haut ; le câble descend dans le mât. |
 | `pied_10.stl` (ouverte), `pied_10_ferme.stl` (fermée) | 4 | ASA | Bride sur le plateau, sans support. 4 périmètres et 40 % de remplissage : les jambes encaissent les atterrissages. |
 | `patin_pied_10.stl`, `patin_pied_10_ferme.stl` | 4 | TPU 95A | Pointe sur le plateau, sans support. S'emboîte au bout de la jambe. |
@@ -41,8 +42,7 @@ Les jambes de la version fermée sont plus longues : la cassette de batterie des
 | `verrou_cassette.stl` | 1 | ASA ou PETG | Sur le flanc, sans support. Le loquet coulisse dans son logement, au fond de la cassette. |
 | `plaque_verrou.stl` | 1 | ASA ou PETG | À plat, sans support. Elle ferme le logement du loquet par-dessous et tient le ressort. |
 | `gache_verrou.stl` | 1 | ASA ou PETG | Rampe vers le haut, sans support. Vissée sous la queue du capot. |
-| `socle_lidar.stl` | 1 | ASA noir | À plat, sans support. Trois inserts M3 se posent par-dessous. |
-| `chapeau_lidar.stl` | 1 | ASA | Bord sur le plateau, sans support |
+| `support_telemetre_toit.stl` | 1 | ASA noir | Debout, base sur le plateau, supports sous la casquette. Trois inserts M3 se posent par-dessous. Le faisceau du télémètre passe 7 mm au-dessus des ailettes du radiateur. |
 | `bague_hublot_arriere.stl`, `bague_hublot_sol.stl` | 1 de chaque | ASA noir | À plat, sans support |
 | `passe_bras_N_haut.stl`, `passe_bras_N_bas.stl` | 4 + 4 | TPU 95A | Face de coupe sur le plateau. Chaque passe-bras entoure le bras et ses 3 fils moteur, avec une collerette de chaque côté de la paroi. |
 
@@ -78,20 +78,21 @@ Le radiateur fait environ 61 × 64 mm, avec 14 ailettes de 18 mm sur 48 mm de la
 
 | Pièce | Qté | Usage |
 |---|---|---|
-| Inserts laiton M3 (à chaud, L 5,7 mm au plus) | 6 + 6 + 4 + 4 + 4 + 3 | Joint capot/fond, rails, menton, couvercle de cassette, radiateur (toit), socle du LiDAR |
+| Inserts laiton M3 (à chaud, L 5,7 mm au plus) | 6 + 6 + 4 + 4 + 4 + 3 | Joint capot/fond, rails, menton, couvercle de cassette, radiateur (toit), support du télémètre |
 | Vis M3 × 14 | 16 | Moteurs : chaque vis traverse la jambe et le bras. Vérifiez la profondeur des trous du moteur : la vis ne doit pas toucher le bobinage. |
 | Vis M3 × 6 tête fraisée (ISO 10642) | 6 | Rails : la tête est noyée dans l'âme, rien ne dépasse sous le rail |
 | Vis M3 × 10 BHC | 14 | Capot/fond et pions (têtes dans les lamages du fond), menton, couvercle de cassette (par-dessous) |
-| Vis M3 × 6 BHC | 7 | Radiateur (4, par le dessus), socle du LiDAR (3, par l'intérieur du capot) |
+| Vis M3 × 6 BHC | 7 | Radiateur (4, par le dessus), support du télémètre (3, par l'intérieur du capot) |
 | Vis M2 × 5 | 6 | Caméra sol (4), caméra arrière (2) |
 | Vis M2 × 6 | 8 | Bagues des hublots (6), plaque du verrou (2) |
 | Vis M2 × 6 tête fraisée | 2 | Gâche du verrou, sous le capot |
-| Vis M2,5 × 6 + écrous | 4 + 2 | RPLiDAR C1 sur son socle, mât GPS |
+| Vis M2,5 × 6 + écrous | 2 + 2 | Mât GPS |
+| Vis autotaraudeuses 1,6 × 8 mm | 2 | Télémètre, dans ses oreilles, par le dos du support |
 | Ressort de compression Ø 5 × 10 mm | 1 | Verrou de la cassette |
 | Barrettes femelles 1 × 18, pas de 2,54 | 2 | Plateau de la radio LoRa |
 | Adhésif 3M VHB | 1 morceau | Plateau de la radio LoRa sur la plaque du haut |
 | Disques polycarbonate 2 mm | Ø 23 et Ø 22 | Hublots |
-| Presse-étoupe M12 (câble 3–6,5 mm) | 1 | Câble du LiDAR, dans le toit |
+| Presse-étoupe M12 (câble 3–6,5 mm) | 1 | Câble du télémètre, dans le toit |
 | Bouchons silicone XT60 + JST-XH | 1 + 1 | Port de charge de la cassette |
 | Molex EXTreme PowerEdge 45911-0001 | 1 | Prise de la cassette, dans le menton |
 | Radiateur, bloc d'alu, pad thermique 1,5 mm | 1 | Refroidissement du Pi 5 (voir plus haut) |
@@ -102,14 +103,14 @@ Les antennes des radios restent à l'intérieur de la coque : l'ASA laisse passe
 
 Le site montre chaque étape en 3D (bouton « Montage pièce par pièce »).
 
-1. Posez les inserts M3 au fer à souder (230 °C pour l'ASA) dans le capot (joint et toit), le fond, le bac de cassette, le menton et le socle du LiDAR.
+1. Posez les inserts M3 au fer à souder (230 °C pour l'ASA) dans le capot (joint et toit), le fond, le bac de cassette, le menton et le support du télémètre.
 2. Vissez les deux rails sous le fond, puis le menton avec sa prise Molex. Posez le disque et la bague du hublot sol.
 3. Montez les moteurs sur les bras avec les jambes par-dessous (4 vis M3 × 14 par moteur), puis les patins.
 4. Posez le châssis complet dans le fond, avec les bras dans leurs encoches. Placez les demi-passe-bras du bas sous chaque bras, puis ceux du haut par-dessus. Vissez les pions sur les entretoises du châssis.
 5. Montez l'électronique : caméra sol sur son support, support de la caméra arrière clipsé sur les entretoises, mât GPS, plateau de la radio LoRa collé.
-6. Dans le capot, vissez la gâche du verrou, posez le hublot arrière, le socle du LiDAR, le presse-étoupe et le radiateur. Passez le câble du LiDAR dans le presse-étoupe avant de serrer son écrou.
+6. Dans le capot, vissez la gâche du verrou, posez le hublot arrière, le support du télémètre, le presse-étoupe et le radiateur. Passez le câble du télémètre dans le presse-étoupe avant de serrer son écrou.
 7. Fermez le capot sur le fond : la lèvre du fond entre dans la feuillure du capot. Serrez les 6 vis M3 par-dessous, puis l'écrou du presse-étoupe.
-8. Fixez le LiDAR sur le socle, puis posez le chapeau.
+8. Glissez le télémètre par l'avant sous la casquette de son support et tenez-le par 2 vis dans ses oreilles.
 9. Retournez le bac : posez le loquet et son ressort, puis la plaque du verrou (2 vis M2). Glissez le pack par le dessous et vissez le couvercle (4 vis). Engagez la cassette sur les rails par l'arrière et poussez jusqu'au clic.
 
 ## Limites

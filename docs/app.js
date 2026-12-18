@@ -34,8 +34,8 @@ const STEPS = [
   {
     short: "Demi-tour",
     title: "Les arbres en bout de parcelle",
-    text: "Au demi-tour, près de la lisière, un télémètre laser qui tourne sur lui-même mesure la distance aux branches.",
-    more: "Le capteur est un Slamtec RPLiDAR C1. Dans la simulation, il est reproduit par des rayons lancés sur 3 nappes verticales ; le drone corrige sa trajectoire s'il s'approche trop d'un arbre.",
+    text: "Au demi-tour, près de la lisière, un télémètre laser pointé vers l'avant mesure la distance aux arbres.",
+    more: "Le capteur est un Benewake TFmini-S, pointé dans le sens d'avancement : le drone aborde la lisière de face, un seul faisceau suffit. Dans la simulation, il est encore représenté par un LiDAR 360° (rayons lancés sur 3 nappes verticales) ; le drone corrige sa trajectoire s'il s'approche trop d'un arbre.",
     ...media(3)
   },
   {
@@ -75,7 +75,7 @@ const BOM_CONFIGS = {
       ["Batterie (6S1P)", "6× Cellules Li-ion 21700 Molicel P42A 4200 mAh", "Pack 6S1P de 93 Wh, environ 20 min de vol", 6, "36,18 €"],
       ["Charge terrain", "Chargeur ToolkitRC M7 1-6S 15A 300W", "Recharger sur le terrain", 1, "45,90 €"],
       ["Radiocommande", "RadioMaster Pocket + Récepteur ELRS 2,4 GHz", "Reprendre la main en manuel", 1, "99,80 €"],
-      ["Télémètre laser", "Benewake TFmini Plus (12 m, IP65, 11 g)", "Mesurer la distance aux arbres devant le drone, même en plein soleil", 1, "42,91 €"],
+      ["Télémètre laser", "Benewake TFmini-S (12 m, 5 g)", "Mesurer la distance aux arbres devant le drone", 1, "37,75 €"],
       ["Identification à distance", "Balise Dronavia Beacon AM (norme DGAC)", "Signalement électronique, obligatoire au-dessus de 800 g", 1, "~40,00 €"],
       ["Caméras embarquées", "2× Module Caméra v3 Raspberry Pi (Sony IMX708 12 MP)", "Une vers le sol, une vers le tracteur", 2, "64,20 €"],
       ["Liaison radio cabine", "2× Heltec WiFi LoRa 32 V3 (868 MHz)", "Envoyer l'alerte du drone à la cabine", 2, "49,90 €"],
@@ -88,7 +88,7 @@ const BOM_CONFIGS = {
     ]
   },
   long10: {
-    autonomy: "~32 min",
+    autonomy: "~34 min",
     price: "~795,67 €",
     footnote:
       "Le pack 6S2P embarque deux fois plus d'énergie que la version d'essai. * Non compté dans le total : avec le Raspberry Pi 5, la version 10 pouces revient à 946 à 996 € TTC. Les prix précédés de « ~ » sont estimés.",
@@ -98,10 +98,10 @@ const BOM_CONFIGS = {
       ["Hélices", "Hélices tripales Gemfan 1050 (2 jeux)", "Hélices tripales, 2 jeux", 2, "14,40 €"],
       ["Contrôleur de vol", "Stack GEPRC Taker F405 BLS 60A V2", "Stabiliser le vol, piloter les 4 moteurs", 1, "94,90 €"],
       ["Navigation satellite", "Module GPS M10 avec compas magnétique", "Position et cap (compas intégré)", 1, "33,90 €"],
-      ["Batterie (6S2P)", "12× Cellules Li-ion 21700 Molicel P42A 4200 mAh", "Pack 6S2P de 186 Wh, environ 32 min de vol", 12, "72,36 €"],
+      ["Batterie (6S2P)", "12× Cellules Li-ion 21700 Molicel P42A 4200 mAh", "Pack 6S2P de 186 Wh, environ 34 min de vol", 12, "72,36 €"],
       ["Charge terrain", "Chargeur ToolkitRC M7 1-6S 15A 300W", "Recharger sur le terrain", 1, "45,90 €"],
       ["Radiocommande", "RadioMaster Pocket + Récepteur ELRS 2,4 GHz", "Reprendre la main en manuel", 1, "99,80 €"],
-      ["Télémètre laser", "Benewake TFmini Plus (12 m, IP65, 11 g)", "Mesurer la distance aux arbres devant le drone, même en plein soleil", 1, "42,91 €"],
+      ["Télémètre laser", "Benewake TFmini-S (12 m, 5 g)", "Mesurer la distance aux arbres devant le drone", 1, "37,75 €"],
       ["Identification à distance", "Balise Dronavia Beacon AM (norme DGAC)", "Signalement électronique, obligatoire au-dessus de 800 g", 1, "~40,00 €"],
       ["Caméras embarquées", "2× Module Caméra v3 Raspberry Pi (Sony IMX708 12 MP)", "Une vers le sol, une vers le tracteur", 2, "64,20 €"],
       ["Liaison radio cabine", "2× Heltec WiFi LoRa 32 V3 (868 MHz)", "Envoyer l'alerte du drone à la cabine", 2, "49,90 €"],
@@ -117,17 +117,17 @@ const BOM_CONFIGS = {
 
 // version fermée : la liste du 10 pouces, plus la coque imprimée et son petit matériel (« ~ » : prix estimé)
 BOM_CONFIGS.ferme10 = {
-  autonomy: "~25 min",
+  autonomy: "~26 min",
   price: "~868 €",
   footnote:
-    "La version fermée reprend la liste du 10 pouces et ajoute les pièces propres à la coque. Le filament et le petit matériel (vis, inserts, fils, gaine) viennent du stock de l'école. Les prix précédés de « ~ » sont estimés. Elle pèse environ 400 g de plus, d'où une autonomie d'environ 25 min (bilan détaillé : calculs/bilan_masse_thermique.md dans le dépôt). * Non compté dans le total : avec le Raspberry Pi 5, la version fermée revient à 1 018 à 1 068 € TTC.",
+    "La version fermée reprend la liste du 10 pouces et ajoute les pièces propres à la coque. Le filament et le petit matériel (vis, inserts, fils, gaine) viennent du stock de l'école. Les prix précédés de « ~ » sont estimés. Elle pèse environ 410 g de plus, d'où une autonomie d'environ 26 min (bilan détaillé : calculs/bilan_masse_thermique.md dans le dépôt). * Non compté dans le total : avec le Raspberry Pi 5, la version fermée revient à 1 018 à 1 068 € TTC.",
   rows: [
     ...BOM_CONFIGS.long10.rows.filter((r) => r[0] !== "Calculateur embarqué"),
     ["Prise de la cassette", "Molex EXTreme PowerEdge 45911-0001", "Branche la batterie toute seule (2 × 40 A + 8 signaux)", 1, "~8,00 €"],
     ["Languette de la cassette", "Circuit imprimé 1,6 mm à doigts dorés (5 ex., JLCPCB)", "Contacts de la cassette dans la prise", 1, "~20,00 €"],
     ["Port de charge", "XT60E-F + JST-XH 7 broches + bouchons silicone", "Charger la cassette hors du drone", 1, "~5,00 €"],
     ["Hublots", "Plaque de polycarbonate 2 mm (chute) + joint silicone", "Fenêtres des deux caméras", 1, "~10,00 €"],
-    ["Presse-étoupe", "RS PRO M12 nylon IP68 (lot de 5)", "Passage étanche du câble du LiDAR", 1, "6,04 €"],
+    ["Presse-étoupe", "RS PRO M12 nylon IP68 (lot de 5)", "Passage étanche du câble du télémètre", 1, "6,04 €"],
     ["Radiateur", "Dissipateur alu ~61 × 64 mm à ailettes de 18 mm (rebords latéraux pour les vis), bloc d'alu, pad thermique souple 1,5 mm", "Sortir la chaleur du Pi sans ouvrir la coque", 1, "~15,00 €"],
     ["Verrou de cassette", "Ressort de compression Ø 5 × 10 mm + 2 vis M2", "Le loquet qui retient la cassette", 1, "~3,00 €"],
     ["Fixation de la radio", "Adhésif 3M VHB + 2 barrettes femelles 1 × 18 au pas de 2,54", "Plateau de la radio LoRa", 1, "~5,00 €"],
@@ -146,7 +146,7 @@ const BOM_PIECES = {
 };
 
 // à changer quand un fichier .glb est mis à jour, sinon le navigateur garde l'ancien
-const MODELES_V = "2026-12-18d";
+const MODELES_V = "2026-12-18e";
 
 const DRONE_PARTS = [
   {
@@ -183,10 +183,10 @@ const DRONE_PARTS = [
   },
   {
     id: "lidar",
-    name: "Télémètre laser 360°",
-    specs7: "Slamtec RPLiDAR C1, portée 12 m",
-    specs10: "Slamtec RPLiDAR C1, portée 12 m",
-    desc: "Monté tout en haut pour que rien ne lui cache l'horizon. Il tourne sur lui-même et mesure la distance aux arbres autour du drone.",
+    name: "Télémètre laser",
+    specs7: "Benewake TFmini-S, portée 12 m, 5 g",
+    specs10: "Benewake TFmini-S, portée 12 m, 5 g",
+    desc: "Un faisceau laser pointé vers l'avant mesure la distance aux arbres de la lisière, jusqu'à 12 m. Il est glissé dans un support imprimé et tenu par 2 vis dans ses oreilles ; sur la version fermée, son support est sur le toit, avec une casquette contre la pluie, et le faisceau passe au-dessus du radiateur.",
     explodeOffset: [0, 1.85, 0]
   },
   {
@@ -233,7 +233,7 @@ const DRONE_PARTS = [
     id: "battery",
     name: "Batterie Li-ion",
     specs7: "6S1P Molicel P42A, 4 200 mAh, environ 20 min",
-    specs10: "6S2P Molicel P42A, 8 400 mAh, environ 32 min",
+    specs10: "6S2P Molicel P42A, 8 400 mAh, environ 34 min",
     desc: "Sanglée sous le châssis, près du centre de gravité, et branchée par sa prise XT60. Sur la version fermée, elle est dans une cassette imprimée qui glisse sur deux rails sous la coque : en fin de course, une languette de circuit imprimé entre dans la prise Molex du menton, et le loquet à ressort de la cassette passe la gâche de la coque avec un clic. Pour la sortir, on appuie sur le bouton arrière. Pour la charger, on la sort et on branche un chargeur Li-ion 6S classique sur le port arrière (XT60 et prise d'équilibrage), protégé par des bouchons en silicone.",
     explodeOffset: [0, -0.7, 0]
   },
@@ -273,8 +273,8 @@ const DRONE_PARTS = [
     id: "coque",
     name: "Coque fermée",
     specs7: "",
-    specs10: "ASA mat imprimé, parois de 1,6 mm : environ 400 g de plus, autonomie estimée à 25 min au lieu de 32",
-    desc: "Elle ferme toute l'électronique contre la poussière, la paille, la rosée et les averses ; ce n'est pas un drone étanche à l'immersion. Seuls les bras sortent, par des passe-bras en TPU ; le seul câble qui traverse, celui du LiDAR (IP54) posé sur le toit, passe par un presse-étoupe. Les antennes radio restent à l'intérieur : le plastique laisse passer les ondes. Les caméras regardent à travers des vitres. Le Raspberry Pi évacue sa chaleur par un bloc d'alu relié au radiateur du toit : avec des ailettes de 18 mm, il reste vers 62 °C en vol, en plein soleil à 30 °C. La batterie est dans une cassette qui se branche toute seule en glissant et se verrouille d'un clic.",
+    specs10: "ASA mat imprimé, parois de 1,6 mm : environ 410 g de plus, autonomie estimée à 26 min au lieu de 34",
+    desc: "Elle ferme toute l'électronique contre la poussière, la paille, la rosée et les averses ; ce n'est pas un drone étanche à l'immersion. Seuls les bras sortent, par des passe-bras en TPU ; le seul câble qui traverse, celui du télémètre posé sur le toit sous sa casquette, passe par un presse-étoupe. Les antennes radio restent à l'intérieur : le plastique laisse passer les ondes. Les caméras regardent à travers des vitres. Le Raspberry Pi évacue sa chaleur par un bloc d'alu relié au radiateur du toit : avec des ailettes de 18 mm, il reste vers 62 °C en vol, en plein soleil à 30 °C. La batterie est dans une cassette qui se branche toute seule en glissant et se verrouille d'un clic.",
     explodeOffset: [0, 1.6, 0]
   }
 ];
@@ -1197,42 +1197,35 @@ function initDrone3DViewer() {
       replaceContent(piHolder, model, "pi5");
     });
 
-    // 5. LiDAR 360°
+    // 5. Télémètre laser Benewake TFmini-S, pointé vers l'avant ; repère : milieu du bas de sa face arrière
     const lidarGroup = new THREE.Group();
-    // version fermée : sur le toit, au-dessus de tout le reste, pour garder un tour d'horizon complet
-    if (etanche) lidarGroup.position.set(0, ROOF + 0.06 + 0.089, LIDAR_Z);
-    else lidarGroup.position.set(0, geo.deckTop + 0.089, 0.46);
+    // fermée : sur le toit, faisceau 7 mm au-dessus des ailettes du radiateur ; ouverte : à l'avant de la plaque du haut
+    if (etanche) lidarGroup.position.set(0, ROOF + 0.13, LIDAR_Z - 0.053);
+    else lidarGroup.position.set(0, geo.deckTop + 0.02, C10 ? 0.62 : 0.5);
     const lidarHolder = new THREE.Group();
-    const lidarBase = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.24), mats.carbon);
-    lidarBase.position.y = -0.049;
-    const lidarTurret = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.085, 24), mats.accentForest);
-    lidarTurret.position.y = 0.035;
-    lidarHolder.add(lidarBase, lidarTurret);
-
-    const sweepGeom = new THREE.RingGeometry(0.14, 0.95, 24, 1, 0, Math.PI * 0.45);
-    sweepGeom.rotateX(-Math.PI / 2);
-    lidarBeamMesh = new THREE.Mesh(sweepGeom, mats.lidarSweep);
-    lidarBeamMesh.position.y = 0.045;
-
+    const lidarFb = new THREE.Mesh(new THREE.BoxGeometry(0.275, 0.099, 0.106), mats.carbon);
+    lidarFb.position.set(0, 0.0495, 0.053);
+    lidarHolder.add(lidarFb);
+    // faisceau : cône très fin dans l'axe des lentilles
+    const faisceau = new THREE.ConeGeometry(0.03, 1.1, 16, 1, true);
+    faisceau.rotateX(-Math.PI / 2);
+    lidarBeamMesh = new THREE.Mesh(faisceau, mats.lidarSweep);
+    lidarBeamMesh.position.set(0.06, 0.0495, 0.106 + 0.55);
     lidarGroup.add(lidarHolder);
     registerPart(DRONE_PARTS[4], lidarGroup);
     lidarGroup.add(lidarBeamMesh);
-    load(["assets/models/rplidar_c1.glb"], (model) => {
-      const haut = new THREE.Box3().setFromObject(model).max.y; // modèle pas encore placé : coordonnées locales
-      replaceContent(lidarHolder, model, "lidar");
-      if (etanche) {
-        // chapeau anti-pluie collé sur le dessus fixe du LiDAR : il déborde pour que l'eau tombe loin de la fenêtre
-        const R = 0.4; // bord du chapeau à 0,19 : il dépasse le LiDAR (0,14) tout autour
-        const chapeau = new THREE.Group();
-        // pièce imprimée : bord du dôme à y = 0 ; à 0,14 du centre, le dôme est 0,0071 plus haut que son bord
-        chapeau.position.y = haut - 0.3 * (Math.sqrt(R * R - 0.14 * 0.14) - R * Math.cos(0.5)) + 0.003;
-        lidarHolder.add(nommer(chapeau, "Chapeau du LiDAR"));
-        pieces.chapeau = chapeau;
-        const matChapeau = shellMain();
-        load(["assets/models/imp_chapeau_lidar.glb"], (m) => replaceContent(chapeau, habiller(m, matChapeau), "lidar"));
-        attachInteractiveMeshes(lidarHolder, "lidar");
-      }
-    });
+    load(["assets/models/tfmini_s.glb"], (model) => replaceContent(lidarHolder, model, "lidar"));
+    if (!etanche) {
+      // support imprimé, serré sur la plaque du haut par les vis des entretoises avant
+      const support = new THREE.Group();
+      const supFb = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.02, 0.18), mats.carbon);
+      supFb.position.set(0, -0.01, 0.01);
+      support.add(supFb);
+      lidarGroup.add(nommer(support, "Support du télémètre"));
+      if (C10) load(["assets/models/imp_support_telemetre_plaque.glb"], (m) => {
+        replaceContent(support, habiller(m, new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.7 })), "lidar");
+      });
+    }
 
     // 6. Caméra Nadir
     const nadirPrinted = printedMat();
@@ -1762,14 +1755,14 @@ function initDrone3DViewer() {
       pieces.hublotSol = imp("imp_hublot_sol", fondG, glass, "fond", null, "Hublot sol (polycarbonate 2 mm)");
       pieces.bagueSol = imp("imp_bague_hublot_sol", fondG, noir, "fond", null, "Bague du hublot sol");
       pieces.visSol = imp("imp_vis_hublot_sol", fondG, inox, "fond", null, "Vis M2 du hublot sol");
-      // socle du LiDAR : assez haut pour que son plan de balayage passe au-dessus du radiateur
+      // support du télémètre : haut de 20 mm pour que le faisceau passe au-dessus du radiateur, casquette contre la pluie
       const socle = new THREE.Group();
-      socle.position.set(0, ROOF, LIDAR_Z);
-      const socleFb = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.112, 0.06, 48), shellAccent());
-      socleFb.position.y = 0.03;
+      socle.position.set(0, ROOF + 0.13, LIDAR_Z - 0.053);
+      const socleFb = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.112, 0.05, 48), shellAccent());
+      socleFb.position.set(0, -0.105, 0.053);
       socle.add(socleFb);
-      load(["assets/models/imp_socle_lidar.glb"], (m) => replaceContent(socle, habiller(m, noir), "coque"));
-      pieces.socle = nommer(socle, "Socle du LiDAR");
+      load(["assets/models/imp_support_telemetre_toit.glb"], (m) => replaceContent(socle, habiller(m, noir), "coque"));
+      pieces.socle = nommer(socle, "Support du télémètre");
       // prise Molex de la cassette, dans le menton
       const yCarte = batGroup.position.y - 0.045;
       const molex = new THREE.Group();
@@ -1797,7 +1790,7 @@ function initDrone3DViewer() {
         g.quaternion.setFromUnitVectors(V(0, 1, 0), axe);
         return g;
       };
-      const presses = [presse(V(0.13, ROOF, LIDAR_Z + 0.11), V(0, 1, 0))]; // câble du LiDAR (M12)
+      const presses = [presse(V(0.13, ROOF, LIDAR_Z + 0.11), V(0, 1, 0))]; // câble du télémètre (M12)
       // radiateur : le Pi y est relié par un bloc d'alu et un pad thermique, la chaleur sort sans ouvrir la coque
       const radiateur = new THREE.Group();
       const alu = shellMat(new THREE.MeshStandardMaterial({ color: 0x222427, roughness: 0.5, metalness: 0.7 }));
@@ -1806,7 +1799,7 @@ function initDrone3DViewer() {
       semelle.position.y = ROOF + 0.006;
       radiateur.add(semelle);
       // ailettes de 18 mm : le Pi reste sous 80 °C en vol au soleil (bilan_masse_thermique.py) ;
-      // leur sommet (0,571) reste sous le plan de balayage du LiDAR (0,634)
+      // leur sommet (0,571) reste sous le faisceau du télémètre (0,62)
       for (let i = 0; i < 14; i++) {
         const ailette = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.119, 0.4), alu);
         ailette.position.set(-0.156 + i * 0.024, ROOF + 0.012 + 0.0595, 0);
@@ -1823,7 +1816,7 @@ function initDrone3DViewer() {
       pont.position.set(-0.025, (ROOF + ailettesCooler + 0.01) / 2, -0.04);
       radiateur.add(pont, pad);
       radiateur.position.z = 0.0;
-      presses.forEach((g) => nommer(g, "Presse-étoupe M12 (LiDAR)"));
+      presses.forEach((g) => nommer(g, "Presse-étoupe M12 (télémètre)"));
       pieces.presses = presses;
       pieces.radiateur = nommer(radiateur, "Radiateur");
       coque.add(...presses, socle, radiateur);
@@ -1952,11 +1945,13 @@ function initDrone3DViewer() {
     }
     // télémètre laser -> USB du Pi
     if (etanche) {
-      // du LiDAR sur le toit au port USB du Pi, à travers un presse-étoupe du toit
-      // sort du LiDAR, descend dans le presse-étoupe (à l'abri du chapeau), puis va à l'USB du Pi
-      cables.add(wire([V(0.07, ROOF + 0.075, LIDAR_Z + 0.08), V(0.115, ROOF + 0.06, LIDAR_Z + 0.105), V(0.13, ROOF + 0.03, LIDAR_Z + 0.11), V(0.13, ROOF - 0.012, LIDAR_Z + 0.11), V(0.07, ROOF - 0.018, LIDAR_Z + 0.11), V(0.03, ROOF - 0.03, -0.33), V(0.03, deck + 0.12, -0.33), V(0.06, deck + 0.1, -0.3)], 0.009, BLACK));
+      // de la prise du télémètre, sous son dos, dans la colonne du support, puis au presse-étoupe du toit et à l'USB du Pi
+      const zT = LIDAR_Z - 0.053;
+      cables.add(wire([V(0, ROOF + 0.13, zT + 0.02), V(0, ROOF + 0.09, zT + 0.022), V(0.1, ROOF + 0.085, zT + 0.022), V(0.16, ROOF + 0.07, zT + 0.05), V(0.14, ROOF + 0.035, LIDAR_Z + 0.105), V(0.13, ROOF - 0.012, LIDAR_Z + 0.11), V(0.07, ROOF - 0.018, LIDAR_Z + 0.11), V(0.03, ROOF - 0.03, -0.33), V(0.03, deck + 0.12, -0.33), V(0.06, deck + 0.1, -0.3)], 0.009, BLACK));
     } else {
-      cables.add(wire([V(0.1, deck + 0.05, 0.34), V(0.2, deck + 0.025, 0.24), V(0.205, deck + 0.02, -0.1), V(0.2, deck + 0.05, -0.31), V(0.1, deck + 0.1, -0.33), V(0.06, deck + 0.1, -0.3)], 0.009, BLACK));
+      // sous la semelle du support, vers l'arrière, puis le long de la plaque jusqu'à l'USB du Pi
+      const zT = lidarGroup.position.z;
+      cables.add(wire([V(0, deck + 0.02, zT + 0.02), V(0, deck + 0.008, zT - 0.02), V(0.03, deck + 0.008, zT - 0.09), V(0.2, deck + 0.025, 0.24), V(0.205, deck + 0.02, -0.1), V(0.2, deck + 0.05, -0.31), V(0.1, deck + 0.1, -0.33), V(0.06, deck + 0.1, -0.3)], 0.009, BLACK));
     }
     // radio LoRa -> USB du Pi
     cables.add(wire([V(-0.17, deck + 0.105, -0.44), V(-0.205, deck + 0.12, -0.4), V(-0.16, deck + 0.125, -0.34), V(-0.08, deck + 0.105, -0.32), V(-0.075, deck + 0.1, -0.3)], 0.008, BLUE));
@@ -1965,7 +1960,7 @@ function initDrone3DViewer() {
     droneRoot.add(cables);
 
     // ---------- montage pièce par pièce : ordre réel, trajectoire, fixation ----------
-    // construit au lancement du montage : certaines pièces (chapeau du LiDAR) n'existent qu'une fois leur modèle chargé
+    // construit au lancement du montage : certaines pièces n'existent qu'une fois leur modèle chargé
     constructeurEtapes = () => {
       const pg = partGroups;
       const bas = V(0, -1, 0), haut = V(0, 1, 0);
@@ -2013,10 +2008,13 @@ function initDrone3DViewer() {
       // Raspberry Pi : 4 vis M2,5 sur les entretoises laiton, tête sur le dessus de la carte
       const visPi = () => vis([[3.5, 3.5], [61.5, 3.5], [3.5, 52.5], [61.5, 52.5]].map(([bx, by]) =>
         V(-(by - 28) * 0.0066, pg.pi5.position.y + PI_PCB + 0.0106, -(bx - 42.5) * 0.0066)), haut, 2.5, 0.04);
+      // 2 vis autotaraudeuses de 1,6 mm dans les oreilles du télémètre, par le dos du support
+      const arriere = V(0, 0, -1);
       const visLidar = () => {
-        const b = boiteDans(pg.lidar, droneRoot), c = b.getCenter(V(0, 0, 0));
-        return vis([0, 1, 2, 3].map((k) => V(c.x + 0.095 * Math.cos(Math.PI / 4 + k * Math.PI / 2), b.min.y, c.z + 0.095 * Math.sin(Math.PI / 4 + k * Math.PI / 2))), bas, 2.5, 0.04);
+        const g = pg.lidar.position;
+        return vis([-1, 1].map((sx) => V(sx * 0.1188, g.y + 0.0495, g.z - 0.0145)), arriere, 1.6, 0.05);
       };
+      const visSupportTelemetre = () => vis([[-0.1307, 0.5744], [0.1307, 0.5744]].map(([x, z]) => V(x, pg.lidar.position.y, z)), haut, 3, 0.05);
       // moteurs + jambes : en 10 pouces, les 4 vis de chaque moteur traversent la semelle de la jambe et le bras
       const yVisMoteur = C10 ? 0.001 - 0.02 : null;
       const visMot = C10 ? vis(visMoteurs.map((p) => V(p.x, yVisMoteur, p.z)), bas, 3, 0.093) : vis(visMoteurs, bas, 3, 0.04);
@@ -2064,15 +2062,14 @@ function initDrone3DViewer() {
         const vueArriere = V(0.55, 0.1, -1);
         etape("Hublot arrière", "disque de polycarbonate posé sur son joint", [sous(P.hublotAr, axeAr.clone().multiplyScalar(0.3))], { vue: vueArriere });
         etape("Bague du hublot arrière", "serrée par 3 vis M2", [sous(P.bagueAr, axeAr.clone().multiplyScalar(0.42)), sous(P.visAr, axeAr.clone().multiplyScalar(0.25), { retard: 0.5 })], { vue: vueArriere });
-        etape("Presse-étoupe", "vissé dans le toit (M12), câble du LiDAR passé", (P.presses || []).map((g) => sous(g, V(0, 0.3, 0), { tourner: true })));
-        etape("Socle du LiDAR", "3 vis M3 par l'intérieur du capot, dans les inserts du socle", [sous(P.socle, V(0, 0.35, 0))],
+        etape("Presse-étoupe", "vissé dans le toit (M12), câble du télémètre passé", (P.presses || []).map((g) => sous(g, V(0, 0.3, 0), { tourner: true })));
+        etape("Support du télémètre", "3 vis M3 par l'intérieur du capot, dans les inserts du support", [sous(P.socle, V(0, 0.35, 0))],
           { vis: vis([0, 1, 2].map((k) => V(0.075 * Math.cos(2 * Math.PI * k / 3), ROOF - 0.0106, LIDAR_Z + 0.075 * Math.sin(2 * Math.PI * k / 3))), bas, 3, 0.04), repere: pg.coque });
         etape("Radiateur", "4 vis M3 dans les inserts du toit ; son bloc d'alu appuie sur l'Active Cooler du Pi à travers un pad thermique", [sous(P.radiateur, V(0, 0.4, 0))],
           { vis: vis(RAD_VIS.map(([x, z]) => V(x, ROOF + 0.012, z)), haut, 3, 0.04), repere: pg.coque });
         etape("Capot fermé", "la lèvre du fond entre dans la feuillure, 6 vis M3 par-dessous", [{ o: pg.coque }],
           { vis: vis([-0.62, -0.05, 0.6].flatMap((z) => [-1, 1].map((sx) => V(sx * (W(z) - 0.034), SHB + 0.022, z))), bas, 3, 0.09) });
-        etape("LiDAR", "vissé sur son socle (4 vis M2,5)", [bloc("lidar", V(0, 0.6, 0))], { vis: visLidar, elev: 0.4 });
-        etape("Chapeau du LiDAR", "clipsé au-dessus", [sous(P.chapeau, V(0, 0.35, 0))], { clip: true });
+        etape("Télémètre", "glissé par l'avant sous la casquette, tenu par 2 vis dans ses oreilles", [bloc("lidar", V(0, 0, 0.5))], { vis: visLidar, elev: 0.4 });
         etape("Cassette", "bac préparé à côté, retourné", [{ o: pg.battery, off: batterySwapOffset(1) }], { parque: true });
         etape("Verrou de cassette", "loquet, ressort, puis plaque de retenue (2 vis M2), par le dessous",
           [sous(P.verrou, V(0, -0.3, 0)), sous(P.ressort, V(0, -0.3, 0), { retard: 0.35 }), sous(P.plaqueVerrou, V(0, -0.3, 0), { retard: 0.7 })],
@@ -2086,7 +2083,7 @@ function initDrone3DViewer() {
         etapeMoteurs();
         etape("Contrôleur de vol", "empilé sur les entretoises, serré par 4 vis M3", [bloc("stack")], { vis: visStack });
         etape("Raspberry Pi 5", "vissé sur ses entretoises laiton (4 vis M2,5)", [bloc("pi5")], { vis: visPi });
-        etape("LiDAR", "vissé sur la plaque (4 vis M2,5)", [bloc("lidar")], { vis: visLidar });
+        etape("Télémètre", C10 ? "support serré par les vis des entretoises avant, capteur tenu par 2 vis dans ses oreilles" : "vissé à l'avant de la plaque", [bloc("lidar")], { vis: C10 ? () => visSupportTelemetre().concat(visLidar()) : visLidar });
         etape("Caméra sol", "vissée sous sa platine (4 vis M2)", [bloc("cam_nadir"), sous(P.visNadir, V(0, -0.2, 0), { retard: D.trajet })], { vis: visOreilles });
         etape("Caméra arrière", C10 ? "support clipsé sur les entretoises arrière, caméra tenue par 2 vis M2 en haut, le bas posé dans une lèvre" : "vissée sur sa platine inclinée (4 vis M2)", [bloc("cam_rear"), sous(P.visArr, V(0, -0.2, 0), { retard: D.trajet })], { vue: V(0.6, 0.5, -1) });
         etape("Module GPS", C10 ? "mât vissé sur la plaque (2 vis M2,5), module collé" : "mât vissé sur la plaque, module collé", [bloc("gps")], C10 ? { vis: visGps } : { clip: true });
@@ -2706,7 +2703,7 @@ function initDrone3DViewer() {
     });
 
     if (lidarBeamMesh) {
-      lidarBeamMesh.rotation.y += 4.2 * dt;
+      lidarBeamMesh.material.opacity = 0.1 + 0.08 * (0.5 + 0.5 * Math.sin(performance.now() / 180));
       lidarBeamMesh.visible = explodeFactor < 0.25;
     }
 

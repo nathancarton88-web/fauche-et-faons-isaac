@@ -6,12 +6,12 @@ Généré par `bilan_masse_thermique.py`. Les pièces imprimées sont pesées d'
 
 | Version | Masse au décollage | Centre de gravité |
 |---|---:|---|
-| 10 pouces ouvert | **2021 g** | 15 mm en arrière du centre, 3 mm sur le côté, 5 mm sous le dessus des bras |
-| 10 pouces fermé | **2429 g** (+408 g) | 21 mm en arrière du centre, centré en largeur, 5 mm sous le dessus des bras |
+| 10 pouces ouvert | **1921 g** | 19 mm en arrière du centre, 3 mm sur le côté, 7 mm sous le dessus des bras |
+| 10 pouces fermé | **2331 g** (+410 g) | 20 mm en arrière du centre, centré en largeur, 8 mm sous le dessus des bras |
 
 Le centre de poussée des quatre hélices est au centre du châssis. Le contrôleur de vol compense un centre de gravité décalé, mais les moteurs du côté lourd travaillent plus : sur la version fermée, les deux moteurs arrière portent environ 56 % du poids.
 
-Filament des pièces imprimées, sans les supports d'impression : 35 g d'ASA et 3 g de TPU pour la version ouverte, 291 g d'ASA et 17 g de TPU pour la version fermée.
+Filament des pièces imprimées, sans les supports d'impression : 41 g d'ASA et 3 g de TPU pour la version ouverte, 298 g d'ASA et 17 g de TPU pour la version fermée.
 
 ### Version ouverte
 | Élément | Masse (g) | Source |
@@ -19,7 +19,6 @@ Filament des pièces imprimées, sans les supports d'impression : 35 g d'ASA et 
 | 12 cellules Molicel P42A | 816 | 67 à 70 g par cellule (70 g max. sur la fiche) |
 | 4 moteurs 3115 900 kV | 472 | 3115 900 kV du marché : 111 à 125 g pièce, fils compris |
 | Châssis Mark4 10 pouces avec entretoises | 255 | revendeurs : 240 à 270 g selon la marque |
-| RPLiDAR C1 | 110 | fiche Slamtec : 110 g |
 | 4 hélices Gemfan 1050 tripales | 68 | 16,8 à 17 g pièce |
 | Raspberry Pi 5 | 46 | fiche Raspberry Pi |
 | Pack : nickel, fils d'équilibrage, gaine | 45 | estimation |
@@ -34,6 +33,8 @@ Filament des pièces imprimées, sans les supports d'impression : 35 g d'ASA et 
 | Caméra sol (Camera Module 3 + nappe) | 7 | estimation |
 | Caméra arrière (Camera Module 3 + nappe) | 7 | estimation |
 | Récepteur ELRS RP3 + 2 antennes | 6 | estimation |
+| Support du télémètre | 6 | STL |
+| Télémètre Benewake TFmini-S | 5 | fiche Benewake : 5 g |
 | Convertisseur BEC12S-PRO | 5 | fiche Matek : 5 g |
 | Plateau de la radio LoRa | 5 | STL |
 | Mât GPS | 5 | STL |
@@ -47,7 +48,6 @@ Filament des pièces imprimées, sans les supports d'impression : 35 g d'ASA et 
 | 12 cellules Molicel P42A | 816 | 67 à 70 g par cellule (70 g max. sur la fiche) |
 | 4 moteurs 3115 900 kV | 472 | 3115 900 kV du marché : 111 à 125 g pièce, fils compris |
 | Châssis Mark4 10 pouces avec entretoises | 255 | revendeurs : 240 à 270 g selon la marque |
-| RPLiDAR C1 | 110 | fiche Slamtec : 110 g |
 | Capot | 85 | STL |
 | Cassette : bac | 77 | STL |
 | 4 hélices Gemfan 1050 tripales | 68 | 16,8 à 17 g pièce |
@@ -64,6 +64,7 @@ Filament des pièces imprimées, sans les supports d'impression : 35 g d'ASA et 
 | Heltec WiFi LoRa 32 V3 + antenne | 20 | Heltec annonce 35 g emballé ; 20 g estimés |
 | Bloc d'alu entre l'Active Cooler et le radiateur, pad | 20 | calculé |
 | Contrôleur de vol + variateur 4-en-1 60 A | 15 | GEPRC Taker F405 BLS 60A V2 : 14,9 g |
+| Support du télémètre | 15 | STL |
 | 8 demi-passe-bras | 14 | STL |
 | GPS M10 avec compas | 12 | estimation |
 | Prise Molex 45911 + languette de circuit imprimé | 12 | estimation |
@@ -71,10 +72,10 @@ Filament des pièces imprimées, sans les supports d'impression : 35 g d'ASA et 
 | Visserie des composants | 10 | estimation |
 | Inserts laiton M3 (27) | 9 | estimation |
 | Menton | 9 | STL |
-| Socle et chapeau du LiDAR | 7 | STL |
 | Caméra sol (Camera Module 3 + nappe) | 7 | estimation |
 | Caméra arrière (Camera Module 3 + nappe) | 7 | estimation |
 | Récepteur ELRS RP3 + 2 antennes | 6 | estimation |
+| Télémètre Benewake TFmini-S | 5 | fiche Benewake : 5 g |
 | Convertisseur BEC12S-PRO | 5 | fiche Matek : 5 g |
 | Ressort, joints, bouchons silicone | 5 | estimation |
 | Plateau de la radio LoRa | 5 | STL |
@@ -87,18 +88,18 @@ Filament des pièces imprimées, sans les supports d'impression : 35 g d'ASA et 
 | Support de la caméra sol | 1 | STL |
 | Verrou : loquet, plaque, gâche | 1 | STL |
 
-Avec l'ancien radiateur (ailettes de 6 mm), la version fermée pèserait 2404 g.
+Avec l'ancien radiateur (ailettes de 6 mm), la version fermée pèserait 2306 g.
 
 ## Autonomie
 
-Puissance en vol stationnaire d'après la théorie de Froude : quatre disques de 10 pouces (0,203 m²), figure de mérite 0,65, rendement moteurs et variateur 0,80, électronique 12,4 W. Énergie du pack 6S2P : 186 Wh (15,5 Wh par cellule d'après la fiche Molicel), dont 85 % utilisés (réserve à l'atterrissage).
+Puissance en vol stationnaire d'après la théorie de Froude : quatre disques de 10 pouces (0,203 m²), figure de mérite 0,65, rendement moteurs et variateur 0,80, électronique 11,9 W. Énergie du pack 6S2P : 186 Wh (15,5 Wh par cellule d'après la fiche Molicel), dont 85 % utilisés (réserve à l'atterrissage).
 
-| Version | Puissance | Autonomie calculée | Fourchette (figure de mérite 0,58 à 0,70, rendement 0,78 à 0,82) | Rapportée aux 32 min annoncés pour l'ouvert |
+| Version | Puissance | Autonomie calculée | Fourchette (figure de mérite 0,58 à 0,70, rendement 0,78 à 0,82) | Rapportée aux 32 min de l'ancienne version ouverte |
 |---|---:|---:|---:|---:|
-| Ouvert | 253 W | 37,5 min | 33 à 41 min | 32 min |
-| Fermé | 330 W | 28,8 min | 25 à 32 min | **25 min** |
+| Ouvert | 235 W | 40,3 min | 35 à 44 min | **34 min** |
+| Fermé | 310 W | 30,6 min | 27 à 34 min | **26 min** |
 
-Les 32 min annoncés sur le site correspondent à une figure de mérite de 0,57 avec un rendement de 0,78, une valeur prudente pour des hélices tripales : c'est ce chiffre qui sert de référence. La coque coûte 23 % d'autonomie. Ces durées valent pour du vol stationnaire sans vent ; le vent et les manœuvres les réduisent.
+Les 32 min annoncés au départ pour la version ouverte, avec le RPLiDAR C1 de 110 g (2021 g au décollage), correspondent à une figure de mérite de 0,56 avec un rendement de 0,78, une valeur prudente pour des hélices tripales : ce chiffre sert de référence, et les autonomies de la dernière colonne en sont déduites. La coque coûte 24 % d'autonomie. Ces durées valent pour du vol stationnaire sans vent ; le vent et les manœuvres les réduisent.
 
 ## Thermique
 
@@ -118,16 +119,16 @@ Température de la puce du Pi / de l'air dans la coque, en régime établi :
 
 En vol stationnaire au soleil, toute la chaleur du Pi part par le radiateur, qui récupère même 0,3 W de l'air de la coque grâce au ventilateur de l'Active Cooler.
 
-Batterie dans la cassette fermée : 7,6 A par cellule en vol stationnaire, soit 14 W de chaleur dans les cellules. Au bout de 25 min de vol à 30 °C, les cellules atteignent environ 51 °C, pour une limite de décharge de 60 °C (fiche Molicel P42A) : la cassette fermée n'est pas un problème, mais il vaut mieux ne pas enchaîner deux vols avec la même batterie sans la laisser refroidir.
+Batterie dans la cassette fermée : 7,2 A par cellule en vol stationnaire, soit 12 W de chaleur dans les cellules. Au bout de 26 min de vol à 30 °C, les cellules atteignent environ 50 °C, pour une limite de décharge de 60 °C (fiche Molicel P42A) : la cassette fermée n'est pas un problème, mais il vaut mieux ne pas enchaîner deux vols avec la même batterie sans la laisser refroidir.
 
 ## Ce qu'il faut en retenir
 
-- La coque fermée ajoute 408 g : l'autonomie passe d'environ 32 à 25 min.
-- Les moteurs 3115 pèsent plus lourd que dans la première estimation (environ 118 g pièce au lieu de 75 g) : le drone dépasse 2 kg même en version ouverte.
-- Radiateur : avec des ailettes de 6 mm, le Pi atteindrait 74 °C en vol au soleil à 30 °C. Avec des ailettes de 18 mm, il reste vers 62 °C, pour 25 g de plus : c'est la solution retenue sur la maquette. Leur sommet reste sous le plan de balayage du LiDAR. Une entrée d'air n'est pas nécessaire en vol.
+- Le télémètre TFmini-S à la place du RPLiDAR C1 allège le drone d'environ 105 g : la version ouverte passe à 1921 g et environ 34 min.
+- La coque fermée ajoute 410 g : l'autonomie passe d'environ 34 à 26 min.
+- Les moteurs 3115 pèsent plus lourd que dans la première estimation (environ 118 g pièce au lieu de 75 g) : c'est le premier poste après la batterie.
+- Radiateur : avec des ailettes de 6 mm, le Pi atteindrait 74 °C en vol au soleil à 30 °C. Avec des ailettes de 18 mm, il reste vers 62 °C, pour 25 g de plus : c'est la solution retenue sur la maquette. Leur sommet reste 7 mm sous le faisceau du télémètre. Une entrée d'air n'est pas nécessaire en vol.
 - Le point sensible est le contact entre le bloc d'alu et les ailettes de l'Active Cooler : s'il est médiocre (2 K/W), le Pi monte à 67 °C. Il faut un pad souple bien écrasé ; à défaut, remplacer l'Active Cooler par un bloc posé directement sur la puce.
 - Coque blanche plutôt que noire : en noir, l'air de la coque prend 3 °C de plus en vol au soleil.
 - Au sol, moteurs coupés et en plein soleil, il n'y a plus de flux d'air : avec la détection en marche, le Pi monterait vers 95 °C et ralentirait. Il faut garder le Pi au repos avant le décollage (environ 68 °C) et ne lancer la détection qu'en vol.
-- Le LiDAR C1 est donné pour 40 °C au plus : au soleil sur le toit, il compte sur son chapeau blanc. À surveiller par forte chaleur.
-- Le centre de gravité est 21 mm en arrière du centre sur la version fermée (15 mm sur l'ouverte). La batterie et sa cassette en expliquent 79 % (elles sont reculées pour dégager la caméra sol), le LiDAR, sur l'arrière du toit, 15 %. Les moteurs arrière portent environ 56 % du poids au lieu de 50 %, ce que le contrôleur de vol compense sans difficulté.
+- Le centre de gravité est 20 mm en arrière du centre sur la version fermée (19 mm sur l'ouverte). La batterie et sa cassette en expliquent 89 % : elles sont reculées pour dégager la caméra sol. Les moteurs arrière portent environ 56 % du poids au lieu de 50 %, ce que le contrôleur de vol compense sans difficulté.
 - Au premier essai : peser le drone, puis mesurer la température du Pi (`vcgencmd measure_temp`) et celle des cellules après un vol complet.

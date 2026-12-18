@@ -18,7 +18,7 @@ Chaque printemps, la fauche mécanique des prairies représente une cause majeur
 
 1. **Détection précoce** devant une barre de fauche frontale de **8,0 m** grâce à un drone volant à **6,5 m** d'altitude et **9,5 m** en avant du tracteur (permettant l'arrêt complet en **~6,4 m** à **12 km/h**, soit **+3,1 m** de marge de sécurité avant le faon).
 2. **Suivi visuel relatif sans GPS centimétrique** via deux marqueurs **ArUco (`DICT_4X4_50`)** fixés sur le tracteur (ID `1` à l'avant pour le suivi en patrouille, ID `0` sur le toit pour l'atterrissage de précision).
-3. **Évitement d'obstacles 3D** par **LiDAR 360°** (Slamtec RPLiDAR C1, portée `12 m`, raycast PhysX sur 3 nappes verticales en simulation) le long des lisières boisées.
+3. **Évitement d'obstacles** par **télémètre laser** pointé vers l'avant (Benewake TFmini-S, portée `12 m`) le long des lisières boisées ; la simulation modélise encore un LiDAR 360° (raycast PhysX sur 3 nappes verticales).
 4. **Sauvetage sans contact humain** : alerte cabine par liaison radio **LoRa 868 MHz**, arrêt du tracteur, stationnaire de guidage à `4,6 m` au-dessus du faon et mise en caisse aérée par l'agriculteur (sans dépôt d'odeur humaine).
 5. **Continuité de chantier** grâce à un **relais batterie autonome** sur la plateforme du toit de cabine (`72 cm`) lorsque la batterie atteint un seuil critique.
 
@@ -44,12 +44,12 @@ Deux configurations modulaires réutilisables par les étudiants de **Polytech G
 | **Châssis** | Carbone 7 pouces (type Mark4 7") | Carbone 10 pouces Mark4 (`473 mm`) |
 | **Propulsion** | 4× Brushless `2806.5` + hélices 7" | 4× RCinpower EX `3115` 900Kv + tripales Gemfan `1050` |
 | **Batterie Li-ion** | Pack `6S1P` Molicel P42A (`4 200 mAh` / `93 Wh`) | Pack `6S2P` Molicel P42A (`8 400 mAh` / `186 Wh`) |
-| **Autonomie estimée** | **~20 min** | **~32 min** |
-| **Calculateur & Capteurs** | Raspberry Pi 5 + dissipateur actif, 2× Sony IMX708 12 MP, Slamtec RPLiDAR C1, Stack GEPRC F405 60A, GPS M10, 2× Heltec LoRa `868 MHz`, ELRS `2,4 GHz` | Identique |
-| **Masse au décollage (calculée)** | — | **≈ 2,0 kg** (fermée : ≈ 2,4 kg) |
+| **Autonomie estimée** | **~20 min** | **~34 min** |
+| **Calculateur & Capteurs** | Raspberry Pi 5 + dissipateur actif, 2× Sony IMX708 12 MP, télémètre Benewake TFmini-S, Stack GEPRC F405 60A, GPS M10, 2× Heltec LoRa `868 MHz`, ELRS `2,4 GHz` | Identique |
+| **Masse au décollage (calculée)** | — | **≈ 1,9 kg** (fermée : ≈ 2,3 kg) |
 | **Budget matériel (hors Pi 5)** | **≈ 666 € TTC** | **≈ 796 € TTC** (fermée : ≈ 868 €) |
 
-> **Option fermée (10 pouces)** : coque anguleuse en ASA mat (blanc ou noir, parois de 1,6 mm), bras qui sortent par des passe-bras en TPU, un seul presse-étoupe (câble du LiDAR), antennes radio à l'intérieur. Radiateur alu à ailettes de 18 mm sur le toit, relié à l'Active Cooler du Pi 5 par un bloc d'alu : le Pi reste vers 62 °C en vol en plein soleil à 30 °C. LiDAR IP54 sur le toit avec chapeau, caméras derrière des hublots en polycarbonate. Batterie dans une cassette à rails : une languette de circuit imprimé s'enfiche seule dans une prise Molex EXTreme PowerEdge, un loquet à ressort la verrouille d'un clic, port de charge XT60 + équilibrage à l'arrière sous des bouchons silicone. Protège de la poussière, de la rosée et des averses, pas de l'immersion ; les moteurs restent à l'air. Environ **+400 g**, autonomie estimée à **~25 min** au lieu de 32 (bilan complet : `calculs/bilan_masse_thermique.md`). Toutes les pièces imprimées, supports et jambes compris, sont dans `impression/`. Récepteur RadioMaster RP3 V2, radiocommande RadioMaster Pocket. Les modèles CAO fabricants se convertissent pour le site avec `integrer_cao_step.py`.
+> **Option fermée (10 pouces)** : coque anguleuse en ASA mat (blanc ou noir, parois de 1,6 mm), bras qui sortent par des passe-bras en TPU, un seul presse-étoupe (câble du télémètre), antennes radio à l'intérieur. Radiateur alu à ailettes de 18 mm sur le toit, relié à l'Active Cooler du Pi 5 par un bloc d'alu : le Pi reste vers 62 °C en vol en plein soleil à 30 °C. télémètre sur le toit sous une casquette imprimée, caméras derrière des hublots en polycarbonate. Batterie dans une cassette à rails : une languette de circuit imprimé s'enfiche seule dans une prise Molex EXTreme PowerEdge, un loquet à ressort la verrouille d'un clic, port de charge XT60 + équilibrage à l'arrière sous des bouchons silicone. Protège de la poussière, de la rosée et des averses, pas de l'immersion ; les moteurs restent à l'air. Environ **+410 g**, autonomie estimée à **~26 min** au lieu de 34 (bilan complet : `calculs/bilan_masse_thermique.md`). Toutes les pièces imprimées, supports et jambes compris, sont dans `impression/`. Récepteur RadioMaster RP3 V2, radiocommande RadioMaster Pocket. Les modèles CAO fabricants se convertissent pour le site avec `integrer_cao_step.py`.
 
 *(Avec le calculateur Raspberry Pi 5 inclus — `150 €` à `200 €` selon la version 4 Go ou 8 Go — l'ensemble revient entre `816 €` et `866 €` TTC en version 7", entre `946 €` et `996 €` TTC en version 10", et entre `1 018 €` et `1 068 €` TTC en version 10" fermée.)*
 
