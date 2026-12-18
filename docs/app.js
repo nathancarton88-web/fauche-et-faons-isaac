@@ -166,9 +166,9 @@ const DRONE_PARTS = [
   {
     id: "stack",
     name: "Contrôleur de vol",
-    specs7: "Carte F405 et variateur 4-en-1 60 A",
-    specs10: "Carte F405 et variateur 4-en-1 60 A",
-    desc: "Deux cartes empilées au centre : le contrôleur de vol garde le drone stable, le variateur alimente les moteurs. Le contrôleur suit les consignes de déplacement envoyées par le Raspberry Pi.",
+    specs7: "GEPRC Taker F405 BLS 60A V2 : carte F405 et variateur 4-en-1 60 A",
+    specs10: "GEPRC Taker F405 BLS 60A V2 : carte F405 et variateur 4-en-1 60 A",
+    desc: "Deux cartes empilées au centre : le contrôleur de vol garde le drone stable, le variateur alimente les moteurs. Le contrôleur suit les consignes de déplacement envoyées par le Raspberry Pi. GEPRC ne publie pas de modèle 3D de ce stack : la maquette montre un stack F405 de même format (30,5 × 30,5 mm, mêmes fixations).",
     explodeOffset: [0, 0.55, 0]
   },
   {
@@ -1167,7 +1167,7 @@ function initDrone3DViewer() {
     stackGroup.add(escBoard, fcBoard);
     registerPart(DRONE_PARTS[2], stackGroup);
     load(["assets/models/stack_mamba_f405.glb", "assets/models/stack_f405.glb"], (model) => {
-      // modèle CAO du fabricant, posé sur ses entretoises (bas du modèle à y = 0)
+      // stack F405 de même format que le GEPRC Taker (30,5 mm), dont le modèle n'est pas publié ; posé sur ses entretoises (bas du modèle à y = 0)
       replaceContent(stackGroup, orient(model, [0, 0, 0], [0, 0.04 - stackGroup.position.y, 0]), "stack");
     });
 
