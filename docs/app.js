@@ -105,10 +105,10 @@ const BOM_CONFIGS = {
 };
 
 // version fermée : la coque se pose avant le LiDAR (qui est sur son toit) et la cassette batterie
-const ORDER_FERME = ["frame", "propulsion", "stack", "pi5", "cam_nadir", "cam_rear", "gps", "elrs", "bec", "lora", "coque", "lidar", "battery", "legs"];
+const ORDER_FERME = ["fond", "frame", "propulsion", "stack", "pi5", "cam_nadir", "cam_rear", "gps", "elrs", "bec", "lora", "coque", "lidar", "battery", "legs"];
 
 // à changer quand un fichier .glb est mis à jour, sinon le navigateur garde l'ancien
-const MODELES_V = "2026-12-17g";
+const MODELES_V = "2026-12-18a";
 
 const DRONE_PARTS = [
   {
@@ -196,7 +196,7 @@ const DRONE_PARTS = [
     name: "Batterie Li-ion",
     specs7: "6S1P Molicel P42A, 4 200 mAh, environ 20 min",
     specs10: "6S2P Molicel P42A, 8 400 mAh, environ 32 min",
-    desc: "Sanglée sous le châssis, près du centre de gravité, et branchée par sa prise XT60. Sur la version fermée, elle est dans une cassette : un XT60 de châssis sur le dessus s'enfiche tout seul dans celui de la coque quand on la pousse sur ses rails. Pour la charger, on la sort et on branche un chargeur Li-ion 6S classique sur le port arrière (XT60 et prise d'équilibrage), sous le volet en caoutchouc.",
+    desc: "Sanglée sous le châssis, près du centre de gravité, et branchée par sa prise XT60. Sur la version fermée, elle est dans une cassette imprimée qui glisse sur deux rails sous la coque : en fin de course, une languette de circuit imprimé entre dans la prise Molex du menton. Pour la charger, on la sort et on branche un chargeur Li-ion 6S classique sur le port arrière (XT60 et prise d'équilibrage), protégé par des bouchons en silicone.",
     explodeOffset: [0, -0.7, 0]
   },
   {
@@ -222,6 +222,14 @@ const DRONE_PARTS = [
     specs10: "4 pieds imprimés en TPU, sous les moteurs",
     desc: "La batterie pend sous le châssis : sans pieds, le drone se poserait dessus. Le TPU est souple et amortit les atterrissages sur le toit du tracteur.",
     explodeOffset: [0, -0.45, 0]
+  },
+  {
+    id: "fond",
+    name: "Fond de coque",
+    specs7: "",
+    specs10: "ASA noir imprimé : fond, menton, rails, passe-bras en TPU",
+    desc: "La moitié basse de la coque, coupée à mi-hauteur des bras : on pose le châssis dedans, les bras dans leurs encoches garnies de passe-bras en TPU, puis on visse le capot par-dessous (6 vis M3 dans des inserts). Sous le fond : le menton qui porte la prise de la cassette et le hublot de la caméra sol, et les deux rails de la cassette.",
+    explodeOffset: [0, -0.35, 0]
   },
   {
     id: "coque",
@@ -962,6 +970,11 @@ function initDrone3DViewer() {
       g.translate(0, 0, -long / 2);
       return new THREE.Mesh(g, mat);
     };
+    // les pièces imprimées arrivent en GLB : on leur met les matériaux du site (couleur, transparence)
+    const habiller = (model, mat) => {
+      model.traverse((o) => { if (o.isMesh) o.material = mat; });
+      return model;
+    };
     const shellAccent = () => shellMat(new THREE.MeshStandardMaterial({ color: 0x1c1d1f, roughness: 0.85, metalness: 0, side: THREE.DoubleSide }));
     const glass = new THREE.MeshStandardMaterial({ color: 0x1c252c, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide });
     // profil de la coque : contient les plaques (z -0,83 à 0,73), le Pi, la carte LoRa, le GPS et la caméra arrière
@@ -1131,10 +1144,12 @@ function initDrone3DViewer() {
       if (etanche) {
         // chapeau anti-pluie collé sur le dessus fixe du LiDAR : il déborde pour que l'eau tombe loin de la fenêtre
         const R = 0.4; // bord du chapeau à 0,19 : il dépasse le LiDAR (0,14) tout autour
-        const chapeau = new THREE.Mesh(new THREE.SphereGeometry(R, 64, 8, 0, Math.PI * 2, 0, 0.5), shellMain());
-        chapeau.scale.y = 0.3;
-        chapeau.position.y = haut - 0.3 * Math.sqrt(R * R - 0.14 * 0.14) + 0.003; // le dôme repose sur le bord du LiDAR
+        const chapeau = new THREE.Group();
+        // pièce imprimée : bord du dôme à y = 0 ; à 0,14 du centre, le dôme est 0,0071 plus haut que son bord
+        chapeau.position.y = haut - 0.3 * (Math.sqrt(R * R - 0.14 * 0.14) - R * Math.cos(0.5)) + 0.003;
         lidarHolder.add(chapeau);
+        const matChapeau = shellMain();
+        load(["assets/models/imp_chapeau_lidar.glb"], (m) => replaceContent(chapeau, habiller(m, matChapeau), "lidar"));
         attachInteractiveMeshes(lidarHolder, "lidar");
       }
     });
@@ -1344,15 +1359,20 @@ function initDrone3DViewer() {
       const top = SHB - 0.02 - batGroup.position.y, bot = -packH - 0.02; // 0,02 sous la coque : la hauteur des rails
       const k = (z, d = 0) => ({ z, W: 0.285, T: top - d, B: bot + d, ct: 0.014, cb: 0.03, uh: 0.04 });
       const casKeys = [k(-0.785, 0.012), k(-0.77), k(0.262), k(0.285, 0.03)]; // avant biseauté : hors du champ de la caméra sol
-      const cassette = angLoft(casKeys, shellMain(true), [], { rayon: 0.025, nez: 0.03, queue: 0.03, fNez: 0.8, fQueue: 0.8, stations: 60 });
-      cassette.userData.isCassette = true;
+      const cassette = new THREE.Group();
+      const casRef = angLoft(casKeys, shellMain(true), [], { rayon: 0.025, nez: 0.03, queue: 0.03, fNez: 0.8, fQueue: 0.8, stations: 60 });
+      casRef.userData.isCassette = true;
+      cassette.add(casRef);
+      // pièces imprimées : bac (debout) et couvercle (4 vis M3) ; dès qu'elles sont là, la forme du site sert aux contrôles
+      const casImp = new THREE.Group();
+      cassette.add(casImp);
+      const matCas = shellMain();
+      ["imp_cassette_bac", "imp_cassette_couvercle"].forEach((nom) => load([`assets/models/${nom}.glb`], (m) => {
+        casRef.children.forEach((c) => { c.visible = false; });
+        casImp.add(habiller(m, matCas));
+        attachInteractiveMeshes(casImp, "battery");
+      }));
       const accent = shellAccent();
-      // gorges du dessus : les rails de la coque s'y engagent
-      [-0.18, 0.18].forEach((x) => {
-        const gorge = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.003, 0.98), accent);
-        gorge.position.set(x, top - 0.0005, -0.26);
-        cassette.add(gorge);
-      });
       // bouton de déverrouillage à l'arrière
       const bouton = barreArrondie(0.1, 0.034, 0.012, 0.012, accent);
       bouton.position.set(0, top - 0.035, -0.79);
@@ -1494,75 +1514,76 @@ function initDrone3DViewer() {
 
     // 14. Coque fermée anguleuse (version 10 pouces anti-pluie)
     if (etanche) {
-      const coque = new THREE.Group();
-      // l'arrière est une vitre teintée : la caméra arrière regarde au travers
-      const body = angLoft(bodyKeys, shellMain(true), [glass, shellMain(true)]); // bouchons : arrière vitré, nez plein
+      const coque = new THREE.Group();   // capot
+      const fondG = new THREE.Group();   // fond, menton, rails, passe-bras du bas
+      // forme du site (gardée cachée) : sert aux contrôles de placement et en attendant les pièces imprimées
+      const body = angLoft(bodyKeys, shellMain(true), [glass, shellMain(true)]);
       body.userData.isBody = true;
-      // socle du LiDAR : assez haut pour que son plan de balayage passe au-dessus du radiateur
-      const socle = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.112, 0.06, 48), shellAccent());
-      socle.position.set(0, ROOF + 0.03, LIDAR_Z);
-      // Menton sous le nez, dessiné comme la coque : à l'arrière la prise Molex EXTreme PowerEdge 45911-0001
-      // (fente vers l'arrière, sur un petit circuit monté sur silentblocs, flottement ±0,5 mm), devant la caméra
-      // sol derrière une vitre. La languette de la cassette entre par l'ouverture de la face arrière.
-      const yCarte = batGroup.position.y - 0.045;
-      const prise = new THREE.Group();
-      const B1 = yCarte - 0.045, B2 = -0.112;
-      const mk = (z, B) => ({ z, W: 0.125, T: SHB + 0.012, B, ct: 0.01, cb: 0.028, uh: 0.02 });
-      const mentonKeys = [mk(0.29, B1), mk(0.41, B1), mk(0.48, B2), mk(0.67, B2)];
-      const menton = angLoft(mentonKeys, shellMain(true), [], {
-        rayon: 0.022, nez: 0.06, queue: 0.01, fNez: 0.55, fQueue: 0.97, stations: 50, sansBouchon: [true, false],
-        trou: (x, y, z) => z > 0.47 && z < 0.645 && y < B2 + 0.004 && Math.abs(x) < 0.1,
+      coque.add(body);
+      const imp = (nom, grp, mat, part, pos) => load([`assets/models/${nom}.glb`], (m) => {
+        const h = new THREE.Group();
+        if (pos) h.position.copy(pos);
+        h.add(habiller(m, mat));
+        grp.add(h);
+        attachInteractiveMeshes(grp, part);
+        return h;
       });
-      const vitre = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.003, 0.17), glass);
-      vitre.position.set(0, B2 + 0.002, 0.557);
-      // face arrière sombre, avec l'ouverture de la languette
-      const face = new THREE.Shape(sectionAt(mentonKeys, 0.29, { rayon: 0.022, nez: 0.06, queue: 0.01, fNez: 0.55, fQueue: 0.97 }).poly.map(([x, y]) => new THREE.Vector2(x, y)));
-      const fente = new THREE.Path();
-      fente.moveTo(-0.1, yCarte - 0.032); fente.lineTo(-0.1, yCarte + 0.032); fente.lineTo(0.1, yCarte + 0.032); fente.lineTo(0.1, yCarte - 0.032); fente.closePath();
-      face.holes.push(fente);
-      const faceG = new THREE.ShapeGeometry(face);
-      faceG.translate(0, 0, 0.29);
-      const faceM = new THREE.Mesh(faceG, shellAccent());
+      const matCapot = shellMain();
+      load(["assets/models/imp_capot.glb"], (m) => {
+        body.children.forEach((c) => { c.visible = false; });
+        coque.add(habiller(m, matCapot));
+        attachInteractiveMeshes(coque, "coque");
+      });
+      const noir = shellAccent();
+      imp("imp_fond", fondG, noir, "fond");
+      imp("imp_menton", fondG, noir, "fond");
+      [-0.18, 0.18].forEach((x) => imp("imp_rail", fondG, noir, "fond", V(x, SHB, -0.255)));
+      // passe-bras en TPU, en deux moitiés serrées entre capot et fond
+      const tpu = shellMat(new THREE.MeshStandardMaterial({ color: 0x121214, roughness: 0.85 }));
+      [0, 1, 2, 3].forEach((i) => {
+        imp(`imp_passe_bras_${i}_haut`, coque, tpu, "coque");
+        imp(`imp_passe_bras_${i}_bas`, fondG, tpu, "fond");
+      });
+      // hublots : disque de polycarbonate 2 mm, joint, bague vissée (3 vis M2)
+      imp("imp_hublot_arriere", coque, glass, "coque");
+      imp("imp_bague_hublot_arriere", coque, noir, "coque");
+      imp("imp_hublot_sol", fondG, glass, "fond");
+      imp("imp_bague_hublot_sol", fondG, noir, "fond");
+      imp("imp_vis_hublots", coque, new THREE.MeshStandardMaterial({ color: 0x9a9ea4, metalness: 0.9, roughness: 0.3 }), "coque");
+      // socle du LiDAR : assez haut pour que son plan de balayage passe au-dessus du radiateur
+      const socle = new THREE.Group();
+      socle.position.set(0, ROOF, LIDAR_Z);
+      const socleFb = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.112, 0.06, 48), shellAccent());
+      socleFb.position.y = 0.03;
+      socle.add(socleFb);
+      load(["assets/models/imp_socle_lidar.glb"], (m) => replaceContent(socle, habiller(m, noir), "coque"));
+      // prise Molex de la cassette, dans le menton
+      const yCarte = batGroup.position.y - 0.045;
       const molex = new THREE.Group();
       molex.position.set(0, yCarte, 0.29 + 0.0645);
       molex.add(new THREE.Mesh(new THREE.BoxGeometry(0.182, 0.059, 0.129), new THREE.MeshStandardMaterial({ color: 0x1a1a1c, roughness: 0.6 })));
-      load(["assets/models/molex_poweredge.glb"], (m) => replaceContent(molex, m, "coque"));
+      load(["assets/models/molex_poweredge.glb"], (m) => replaceContent(molex, m, "fond"));
       const pcbBaie = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.07, 0.01), new THREE.MeshStandardMaterial({ color: 0x1b5e3a, roughness: 0.5 }));
       pcbBaie.position.set(0, yCarte, 0.425);
-      // rails sous la coque : la cassette y glisse par ses deux gorges, butée à l'avant
-      [-0.18, 0.18].forEach((x) => {
-        const rail = barreArrondie(0.032, 0.02, 1.0, 0.006, shellAccent());
-        rail.position.set(x, SHB - 0.011, -0.255);
-        prise.add(rail);
-      });
-      prise.add(menton, vitre, faceM, molex, pcbBaie);
+      fondG.add(molex, pcbBaie);
+      registerPart(DRONE_PARTS.find((p) => p.id === "fond"), fondG);
       // presse-étoupes : écrou hexagonal + dôme, le câble passe au centre
-      const presse = (pos, axe) => {
+      const presse = (pos, axe, d = 12) => {
         const g = new THREE.Group();
         const m = shellAccent();
-        const ecrou = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.012, 6), m);
-        const dome = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.016, 0.018, 12), m);
-        dome.position.y = 0.015;
+        const s = d / 12; // presse-étoupe M12 : écrou de 15 mm sur plats
+        const ecrou = new THREE.Mesh(new THREE.CylinderGeometry(0.057 * s, 0.057 * s, 0.025 * s, 6), m);
+        ecrou.position.y = 0.0125 * s;
+        const dome = new THREE.Mesh(new THREE.CylinderGeometry(0.033 * s, 0.045 * s, 0.05 * s, 24), m);
+        dome.position.y = 0.05 * s;
         g.add(ecrou, dome);
         g.position.copy(pos);
         g.quaternion.setFromUnitVectors(V(0, 1, 0), axe);
         return g;
       };
-      const presses = [presse(V(0.13, ROOF + 0.006, LIDAR_Z + 0.11), V(0, 1, 0))]; // câble du LiDAR
+      const presses = [presse(V(0.13, ROOF, LIDAR_Z + 0.11), V(0, 1, 0))]; // câble du LiDAR (M12)
       const xFlanc = keyAt(bodyKeys, -0.5).W;
-      presses.push(presse(V(-xFlanc - 0.006, 0.13, -0.5), V(-1, 0, 0))); // câble d'antenne LoRa
-      // passe-bras en caoutchouc : les bras et les fils moteurs sortent de la coque par là
-      motorMounts.forEach((m) => {
-        let t = 0.1;
-        while (t < 1 && Math.abs(m.x * t) < keyAt(bodyKeys, m.z * t).W) t += 0.004;
-        // le bras traverse la paroi en biais : le passage est un ovale allongé selon z, la platine reste à plat sur la paroi
-        const zc = m.z * t;
-        const w = keyAt(bodyKeys, zc).W;
-        const allonge = 0.075 / Math.abs(Math.sin(Math.atan2(m.x, m.z)));
-        const platine = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.07, allonge + 0.03), shellAccent());
-        platine.position.set(Math.sign(m.x) * (w + 0.003), geo.armTop - 0.02, zc);
-        presses.push(platine);
-      });
+      presses.push(presse(V(-xFlanc, 0.13, -0.5), V(-1, 0, 0), 8)); // câble d'antenne LoRa (M8)
       // radiateur : le Pi y est relié par un bloc d'alu et un pad thermique, la chaleur sort sans ouvrir la coque
       const radiateur = new THREE.Group();
       const alu = shellMat(new THREE.MeshStandardMaterial({ color: 0x222427, roughness: 0.5, metalness: 0.7 }));
@@ -1582,8 +1603,7 @@ function initDrone3DViewer() {
       pad.position.set(0, piHaut + 0.003, -0.02);
       radiateur.add(pont, pad);
       radiateur.position.z = 0.0;
-      coque.add(prise, ...presses);
-      coque.add(body, socle, radiateur);
+      coque.add(...presses, socle, radiateur);
       registerPart(DRONE_PARTS.find((p) => p.id === "coque"), coque);
     }
 
