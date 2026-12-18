@@ -233,38 +233,57 @@ def bras():
     return out
 
 
-def encoches_bras(jeu=0.012):
-    """volume à retirer de la coque pour laisser passer chaque bras et son passe-bras TPU"""
+# section réelle des bras (relevée par lancer de rayons sur le modèle du châssis) : 108 mm de large, y 0,001..0,043,
+# et les 3 fils moteur posés à plat sur le dessus (jusqu'à y 0,055) : l'ouverture prend les deux
+OUV_U = 0.057                 # demi-largeur de l'ouverture (bras 0,054 + jeu)
+OUV_Y0, OUV_Y1 = -0.002, 0.061
+TPU = 0.012                   # épaisseur du passe-bras (1,8 mm)
+
+
+def _prisme(p0, d, t0, t1, du, y0, y1):
+    """prisme rectangulaire le long du bras, de t0 à t1, demi-largeur du, hauteur y0..y1"""
+    b = mf.Manifold.cube([2 * du, y1 - y0, t1 - t0], center=True)
+    b = b.rotate([0, np.degrees(np.arctan2(d[0], d[1])), 0])
+    c = np.array([p0[0], (y0 + y1) / 2, p0[1]]) + np.array([d[0], 0, d[1]]) * (t0 + t1) / 2
+    return b.translate(list(c))
+
+
+def traversee(p0, d):
+    """point où l'axe du bras coupe la face extérieure de la coque, et normale sortante de la paroi à cet endroit"""
+    t = 0.0
+    while t < 1.0:
+        x, z = p0 + d * t
+        if abs(x) >= key_at(BODY, z)["W"]:
+            break
+        t += 0.0005
+    x, z = p0 + d * t
+    dw = (key_at(BODY, z + 0.005)["W"] - key_at(BODY, z - 0.005)["W"]) / 0.01
+    n = np.array([np.sign(x), 0.0, -np.sign(x) * dw])
+    return t, np.array([x, (OUV_Y0 + OUV_Y1) / 2, z]), n / np.linalg.norm(n)
+
+
+def encoches_bras():
+    """trou dans la paroi pour chaque bras : la section extérieure du passe-bras, juste autour de la traversée"""
     vol = None
     for p0, d in bras():
-        cy = (0.008 + 0.043) / 2
-        b = mf.Manifold.cube([0.104 + 2 * jeu, 0.035 + 2 * jeu, 0.5], center=True)
-        b = b.rotate([0, np.degrees(np.arctan2(d[0], d[1])), 0])
-        c = np.array([p0[0], cy, p0[1]]) + np.array([d[0], 0, d[1]]) * 0.05
-        b = b.translate(list(c))
+        t, _, _ = traversee(p0, d)
+        b = _prisme(p0, d, t - 0.08, t + 0.08, OUV_U + TPU, OUV_Y0 - TPU, OUV_Y1 + TPU)
         vol = b if vol is None else vol + b
     return vol
 
 
 def passe_bras():
-    """passe-bras TPU : manchon autour du bras, à la traversée de la paroi, coupé au plan de joint"""
+    """passe-bras TPU : manchon autour du bras et des fils, avec une collerette de chaque côté de la paroi,
+    à plat contre elle (la paroi se loge dans la gorge entre les deux collerettes)"""
     pieces = []
     for p0, d in bras():
-        cy = (0.008 + 0.043) / 2
-        # point de traversée de la paroi
-        t = 0.0
-        while t < 1.0:
-            x, z = p0 + d * t
-            if abs(x) > key_at(BODY, z)["W"] - PAROI / 2:
-                break
-            t += 0.002
-        ext = mf.Manifold.cube([0.104 + 0.024, 0.035 + 0.024, 0.05], center=True)
-        trou = mf.Manifold.cube([0.104, 0.035, 0.06], center=True)
-        bride = mf.Manifold.cube([0.104 + 0.05, 0.035 + 0.05, 0.012], center=True).translate([0, 0, 0.019])
-        g = (ext + bride) - trou
-        g = g.rotate([0, np.degrees(np.arctan2(d[0], d[1])), 0])
-        c = np.array([p0[0] + d[0] * t, cy, p0[1] + d[1] * t])
-        pieces.append(g.translate(list(c)))
+        t, P, nw = traversee(p0, d)
+        manchon = _prisme(p0, d, t - 0.035, t + 0.035, OUV_U + TPU, OUV_Y0 - TPU, OUV_Y1 + TPU)
+        empreinte = _prisme(p0, d, t - 0.4, t + 0.4, OUV_U + TPU + 0.028, OUV_Y0 - TPU - 0.022, OUV_Y1 + TPU + 0.022)
+        dehors = (demi_espace(nw, P, +1) ^ demi_espace(nw, P + nw * TPU, -1)) ^ empreinte
+        dedans = (demi_espace(nw, P - nw * (PAROI + TPU), +1) ^ demi_espace(nw, P - nw * PAROI, -1)) ^ empreinte
+        trou = _prisme(p0, d, t - 0.5, t + 0.5, OUV_U, OUV_Y0, OUV_Y1)
+        pieces.append((manchon + dehors + dedans) - trou)
     return pieces
 
 
@@ -407,19 +426,23 @@ def cassette():
     ext = loft(keys, o, stations=60)
     inte = loft(keys, o, retrait=PAROI, z0=-0.785 + PAROI, z1=0.285 - PAROI, stations=60)
     peau = ext - inte
-    y_couv = top - 0.012
-    bac = peau - boite((0, y_couv + 0.5, 0), (2, 1, 2))
-    couvercle = peau ^ boite((0, y_couv + 0.5, 0), (2, 1, 2))
-    couvercle = couvercle + (ext ^ boite((0, y_couv + PAROI / 2, 0), (2, PAROI, 2)))
-    # gorges des rails
+    # le dessus (gorges des rails) fait partie du bac ; le couvercle ferme le dessous : ses vis ne gênent pas les rails
+    y_couv = bot + 0.012
+    # nervures sous les gorges : la gorge fait 1,2 mm de profondeur, il reste 2 mm de matière dessous
     for x in (-0.18, 0.18):
-        couvercle = couvercle - boite((x, top, -0.26), (0.042, 0.008, 1.2))
-    # bossages de fixation du couvercle (4 vis M3 + inserts dans le bac)
+        peau = peau + (boite((x, top - 0.012, -0.26), (0.075, 0.024, 1.2)) ^ ext)
+    bac = peau - boite((0, y_couv - 0.5, 0), (2, 1, 2))
+    couvercle = peau ^ boite((0, y_couv - 0.5, 0), (2, 1, 2))
+    couvercle = couvercle + (ext ^ boite((0, y_couv - PAROI / 2, 0), (2, PAROI, 2)))
+    # gorges des rails : l'âme (6 mm) y entre de 1 mm, avec 0,6 mm de jeu de chaque côté
+    for x in (-0.18, 0.18):
+        bac = bac - boite((x, top - 0.004, -0.26), (RAIL_AME[0] + 0.008, 0.008 + 0.0002, 1.2))
+    # bossages de fixation du couvercle (4 vis M3 par-dessous, inserts dans le bac)
     for x in (-0.24, 0.24):
         for z in (-0.68, 0.2):
-            bac = bac + (cyl((x, (bot + y_couv) / 2, z), 4 * U, y_couv - bot) ^ ext)
-            bac = bac - cyl((x, y_couv - 0.02, z), 2.0 * U, 0.05, seg=20)
-            couvercle = couvercle - cyl((x, top, z), 1.7 * U, 0.05, seg=16)
+            bac = bac + (cyl((x, (y_couv + top) / 2, z), 4 * U, top - y_couv) ^ ext)
+            bac = bac - cyl((x, y_couv + 0.012, z), 2.0 * U, 0.03, seg=20)
+            couvercle = couvercle - cyl((x, bot, z), 1.7 * U, 0.05, seg=16)
     # avant : fente de la languette ; arrière : XT60E-F, JST-XH, bouton de verrou
     bac = bac - boite((0, -0.045, 0.28), (0.18, 0.02, 0.06))
     y_port = bot + 0.085
@@ -432,13 +455,22 @@ def cassette():
 
 
 # ------------------------------------------------------------------ petites pièces
+RAIL_AME = (6.0 * U, 2.5 * U)  # largeur, hauteur de l'âme (elle entre de 1 mm dans la gorge de la cassette)
+
+
 def rail():
-    """rail en T : semelle 12 x 1,5 mm vissée sous le fond (3 vis M3 fraisées), âme 5 x 1,5 mm dans la gorge de la cassette"""
-    semelle = boite((0, -0.005, 0), (12 * U, 1.5 * U * 1.0, 1.0)).translate([0, 0.005 - 0.75 * U, 0])
-    ame = boite((0, -0.01 - 0.75 * U, 0), (5 * U, 1.5 * U, 0.98))
+    """rail en T : semelle 12 x 1,5 mm vissée sous le fond, âme 6 x 2,5 mm qui glisse dans la gorge de la cassette.
+    3 vis M3 fraisées : la tête est noyée dans l'âme, rien ne dépasse de la face qui frotte."""
+    ep = 1.5 * U
+    semelle = boite((0, -ep / 2, 0), (12 * U, ep, 1.0))
+    l, h = RAIL_AME
+    ame = boite((0, -ep - h / 2, 0), (l, h, 0.98))
     r = semelle + ame
+    bas = -ep - h
     for z in (-0.4, 0.0, 0.4):
-        r = r - cyl((0, 0, z), 1.7 * U, 0.05, seg=16) - cyl((0, -0.012, z), 3.1 * U, 0.01, seg=16)
+        # fraisure à 90° : Ø 5,8 mm sur la face de l'âme, Ø 3,2 mm à 1,3 mm de profondeur
+        fraisure = mf.Manifold.cylinder(1.3 * U + 0.0004, 2.9 * U + 0.0004, 1.6 * U, 32).rotate([-90, 0, 0]).translate([0, bas - 0.0004, z])
+        r = r - cyl((0, 0, z), 1.7 * U, 0.06, seg=16) - fraisure
     return r
 
 
@@ -502,8 +534,8 @@ def main():
     exporter("capot", capot, BLANC, debout)
     exporter("fond", fond, NOIR, debout)
     exporter("menton", mt, NOIR, renverse)
-    exporter("cassette_bac", bac, BLANC, debout)
-    exporter("cassette_couvercle", couvercle, BLANC, renverse)
+    exporter("cassette_bac", bac, BLANC, renverse)  # dessus (gorges) sur le plateau
+    exporter("cassette_couvercle", couvercle, BLANC, debout)
     exporter("rail", rail(), NOIR, rot([0, 1, 0], 0) @ debout)
     exporter("socle_lidar", socle_lidar(), NOIR, debout)
     exporter("chapeau_lidar", chapeau_lidar(), BLANC, debout)

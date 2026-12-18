@@ -107,7 +107,7 @@ const BOM_CONFIGS = {
 // version fermée : la coque se pose avant le LiDAR (qui est sur son toit) et la cassette batterie
 
 // à changer quand un fichier .glb est mis à jour, sinon le navigateur garde l'ancien
-const MODELES_V = "2026-12-18b";
+const MODELES_V = "2026-12-18c";
 
 const DRONE_PARTS = [
   {
@@ -542,6 +542,8 @@ function initBudget() {
    ========================================================================== */
 
 const FRAME_Y = 0.1;
+// trous de fixation du Camera Module 3 dans le repère de la caméra (relevés sur le modèle : 21 x 12,7 mm, côté objectif)
+const TROUS_CAM = [[-0.069, -0.018], [0.069, -0.018], [-0.069, 0.066], [0.069, 0.066]];
 const DRONE_GEOMETRY = {
   7: {
     motorX: 0.896, motorZ: 0.784,
@@ -1178,17 +1180,32 @@ function initDrone3DViewer() {
     nadirConeMesh.position.y = -0.397;
     nadirCamHolder.position.y = -0.004; // laisse la place au support
     // support imprimé : une plaque de 1,5 mm vissée sous la plaque du bas, caméra tenue par 4 vis M2
+    // platine imprimée qui porte une caméra, encochée au droit de la prise de nappe (bord z négatif de la carte)
+    function platineCamera(w, d, ep, mat) {
+      const f = new THREE.Shape();
+      const n = 0.072, zn = -0.036; // encoche : la prise fait 2 x 0,069 de large et finit à z = -0,039
+      f.moveTo(-w / 2, d / 2); f.lineTo(w / 2, d / 2); f.lineTo(w / 2, -d / 2); f.lineTo(n, -d / 2); f.lineTo(n, zn);
+      f.lineTo(-n, zn); f.lineTo(-n, -d / 2); f.lineTo(-w / 2, -d / 2); f.lineTo(-w / 2, d / 2);
+      const g = new THREE.ExtrudeGeometry(f, { depth: ep, bevelEnabled: false });
+      g.rotateX(Math.PI / 2); // forme (x, y) -> plan (x, z) ; épaisseur vers le bas
+      g.translate(0, ep / 2, 0);
+      return new THREE.Mesh(g, mat);
+    }
     const nadirMount = new THREE.Group();
-    const nmPlate = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.008, 0.165), nadirPrinted);
+    const nmPlate = platineCamera(0.18, 0.165, 0.008, nadirPrinted);
     nmPlate.position.y = 0.033;
     nadirMount.add(nmPlate);
-    [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => {
+    // 4 vis M2 par-dessous, dans les trous de la carte (côté objectif, pas sur la prise)
+    const nadirVis = nommer(new THREE.Group(), "Vis M2 de la caméra sol");
+    TROUS_CAM.forEach(([x, z]) => {
       const vis = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.03, 8), mats.alu);
-      vis.position.set(sx * 0.068, 0.022, sz * 0.062);
+      vis.position.set(x, 0.022, z);
       const tete = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.004, 12), mats.alu);
-      tete.position.set(sx * 0.068, 0.006, sz * 0.062);
-      nadirMount.add(vis, tete);
-    }));
+      tete.position.set(x, 0.006, z);
+      nadirVis.add(vis, tete);
+    });
+    pieces.visNadir = nadirVis;
+    nadirMount.add(nadirVis);
     nadirGroup.add(nadirCamHolder, nadirMount, nadirConeMesh);
     registerPart(DRONE_PARTS[5], nadirGroup);
     load(["assets/models/camera_module3.glb", "assets/models/camera_nadir.glb"], (model) => {
@@ -1223,14 +1240,19 @@ function initDrone3DViewer() {
     });
     const tilt = new THREE.Group();
     tilt.rotation.x = Math.PI / 2 - 0.42; // même inclinaison que la caméra
-    const platine = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.01, 0.17), rearPrinted);
+    const platine = platineCamera(0.18, 0.17, 0.01, rearPrinted);
     platine.position.y = 0.039;
     tilt.add(platine);
-    [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => {
+    const rearVis = nommer(new THREE.Group(), "Vis M2 de la caméra arrière");
+    TROUS_CAM.forEach(([x, z]) => {
       const vis = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.03, 8), mats.alu);
-      vis.position.set(sx * 0.068, 0.03, sz * 0.062);
-      tilt.add(vis);
-    }));
+      vis.position.set(x, 0.022, z);
+      const tete = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.004, 12), mats.alu);
+      tete.position.set(x, 0.006, z);
+      rearVis.add(vis, tete);
+    });
+    pieces.visArr = rearVis;
+    tilt.add(rearVis);
     rearBracket.add(tilt);
     rearGroup.add(rearBracket);
     registerPart(DRONE_PARTS[6], rearGroup);
@@ -1280,7 +1302,8 @@ function initDrone3DViewer() {
     const elrsAnt = etanche
       ? [ // version fermée : dans la queue (le plastique laisse passer le 2,4 GHz), de part et d'autre du support caméra
           [-0.033, [V(-0.2, 0.03, -0.08), V(-0.265, 0.15, -0.12), V(-0.265, 0.169, -0.15)], V(-0.265, 0.169, -0.19), V(0, 1, 0)],
-          [0.033, [V(0.075, 0.049, -0.13), V(0.045, 0.269, -0.23), V(-0.07, 0.299, -0.27)], V(-0.075, 0.299, -0.32), V(1, 0, 0)],
+          // la seconde tête, couchée le long du flanc droit : le haut de la queue est pris par la nappe de la caméra arrière
+          [0.033, [V(0.08, 0.03, -0.1), V(0.135, 0.05, -0.15)], V(0.135, 0.099, -0.15), V(0, 0, 1)],
         ]
       : [ // dehors, à l'arrière : une tête verticale, l'autre horizontale
           [-0.033, [V(-0.12, 0.025, -0.2)], V(-0.2, 0.03, -0.36), V(0, 1, 0)],
@@ -1654,15 +1677,25 @@ function initDrone3DViewer() {
     });
     // nappe plate (caméras CSI) : largeur portée par "side", surface visible des deux côtés
     const ribbonMat = new THREE.MeshStandardMaterial({ color: 0xe8e4d8, roughness: 0.6, side: THREE.DoubleSide });
-    const ribbon = (pts, width, side = V(1, 0, 0)) => {
-      const curve = new THREE.CatmullRomCurve3(pts);
-      const p = curve.getSpacedPoints(64);
-      const pos = [];
-      const idx = [];
-      p.forEach((q, i) => {
-        pos.push(...q.clone().addScaledVector(side, -width / 2).toArray(), ...q.clone().addScaledVector(side, width / 2).toArray());
+    // nappe le long de points, avec la normale du plat à chaque point (la largeur est dans le plan, perpendiculaire au trajet)
+    // et une largeur qui passe de w0 (côté Pi : 22 broches au pas de 0,5) à w1 (côté caméra : 15 broches au pas de 1)
+    const nappe = (pts, normales, w0, w1) => {
+      const curve = new THREE.CatmullRomCurve3(pts, false, "centripetal");
+      const N = 120;
+      const pos = [], idx = [];
+      let prev = null;
+      for (let i = 0; i <= N; i++) {
+        const u = i / N;
+        const q = curve.getPointAt(u), T = curve.getTangentAt(u);
+        const f = u * (normales.length - 1), k = Math.min(normales.length - 2, Math.floor(f));
+        const nrm = normales[k].clone().lerp(normales[k + 1], f - k).normalize();
+        const side = new THREE.Vector3().crossVectors(T, nrm).normalize();
+        if (prev && side.dot(prev) < 0) side.negate();
+        prev = side;
+        const w = (w0 + (w1 - w0) * u) / 2;
+        pos.push(...q.clone().addScaledVector(side, -w).toArray(), ...q.clone().addScaledVector(side, w).toArray());
         if (i) idx.push(2 * i - 2, 2 * i - 1, 2 * i, 2 * i - 1, 2 * i + 1, 2 * i);
-      });
+      }
       const g = new THREE.BufferGeometry();
       g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
       g.setIndex(idx);
@@ -1691,12 +1724,17 @@ function initDrone3DViewer() {
       cables.add(xtM);
       cables.add(...bundle([V(0.264, xtY, -0.09), V(0.26, xtY + 0.03, -0.02), V(0.27, belly + 0.02, 0.0), V(0.24, 0.06, -0.06), V(0.15, 0.065, -0.1)], 0.011, [RED, BLACK], Z));
     }
-    // variateur -> moteurs : trois fils le long de chaque bras
+    // variateur -> moteurs : trois fils à plat au milieu du dessus de chaque bras (l'axe du bras ne passe pas par le centre :
+    // il est relevé sur le modèle du châssis), ils traversent la coque dans le passe-bras avec lui
+    const brasZ = cadSize === 10 ? 0.3825 : 0.367;
     motorMounts.forEach((m) => {
-      const dir = V(m.x, 0, m.z).normalize();
+      const a = V(0.3 * m.sx, 0, brasZ * m.sz);
+      const dir = V(m.x, 0, m.z).sub(a).normalize();
       const side = V(-dir.z, 0, dir.x);
-      const y = geo.armTop + 0.012;
-      cables.add(...bundle([V(m.sx * 0.15, 0.06, m.sz * 0.1), V(m.x * 0.3, y + 0.01, m.z * 0.3), V(m.x * 0.6, y, m.z * 0.6), V(m.x * 0.86, y, m.z * 0.86), V(m.x * 0.93, y + 0.02, m.z * 0.93)], 0.0055, [BLACK, BLACK, BLACK], side));
+      const L = V(m.x, 0, m.z).sub(a).length();
+      const at = (t, y) => a.clone().addScaledVector(dir, t).setY(y);
+      const y = geo.armTop + 0.0058;
+      cables.add(...bundle([V(m.sx * 0.15, 0.06, m.sz * 0.1), at(-0.1, y + 0.012), at(0.02, y), at(L * 0.5, y), at(L - 0.16, y), at(L - 0.08, y + 0.025)], 0.0055, [BLACK, BLACK, BLACK], side));
     });
     // variateur -> convertisseur 5 V -> Raspberry Pi (alimentation séparée)
     cables.add(...bundle([V(0.12, 0.06, -0.12), V(0.02, 0.05, -0.2), V(-0.08, 0.035, -0.24), V(-0.08, belly + 0.034, -0.265)], 0.006, [RED, BLACK], X));
@@ -1708,13 +1746,40 @@ function initDrone3DViewer() {
     // récepteur radiocommande -> contrôleur
     cables.add(...bundle([V(0.075, belly + 0.028, -0.315), V(0.09, 0.07, -0.24), V(0.12, 0.15, -0.16), V(0.12, 0.165, -0.11)], 0.004, [RED, BLACK, YEL, WHITE], X));
     // caméras -> Raspberry Pi : nappes plates
-    cables.add(ribbon([V(0, -0.02, nadirGroup.position.z), V(0, 0.05, nadirGroup.position.z - 0.06), V(0, 0.17, 0.34), V(0.04, deck + 0.04, 0.29), V(0.05, deck + 0.085, 0.25)], 0.1));
-    cables.add(ribbon([V(0, 0.15, -0.74), V(0.03, 0.18, -0.64), V(0.075, deck - 0.03, -0.5), V(0.075, deck + 0.04, -0.36), V(0.06, deck + 0.085, -0.25)], 0.1));
+    // Pi 5 : deux prises MIPI à insertion verticale, côté HDMI, entre les ports HDMI et les USB (relevées sur le modèle officiel)
+    const fente = piGroup.position.y + 0.007, xF = 0.131;
+    const Zn = V(0, 0, 1), Yn = V(0, 1, 0);
+    // caméra sol (prise CAM/DISP 1) : monte de la prise, passe le bord de la carte, descend le long du Pi hors des plaques,
+    // file vers l'avant au-dessus des bras et des fils moteur, puis passe sous la plaque du bas jusqu'à la prise de la caméra
+    {
+      const zP = -0.04;
+      const yC = nadirGroup.position.y + 0.0254, zC = nadirGroup.position.z - 0.075;
+      cables.add(nappe([
+        V(xF, fente, zP), V(xF, fente + 0.03, zP), V(xF + 0.03, fente + 0.05, zP), V(0.2, fente + 0.035, zP),
+        V(0.205, deck - 0.06, zP + 0.01), V(0.2, 0.09, zP + 0.07), V(0.2, 0.078, 0.2), V(0.2, 0.07, zC - 0.12),
+        V(0.2, yC + 0.01, zC - 0.065), V(0.12, yC, zC - 0.06), V(0.03, yC, zC - 0.05), V(0, yC, zC - 0.02), V(0, yC, zC)
+      ], [Zn, Zn, Zn, Zn, Zn, V(0, 0.7, 0.7), Yn, Yn, Yn, Yn, Yn, Yn, Yn], 0.079, 0.106));
+    }
+    // caméra arrière (prise CAM/DISP 0) : sort par le haut de la carte, remonte sous le toit, file vers l'avant
+    // au-dessus du GPS (décalée sur la droite) et des ports USB, puis plonge dans la prise
+    {
+      const zP = -0.084;
+      const yC = rearGroup.position.y + 0.084, zC = rearGroup.position.z + 0.003;
+      const haut = Math.max(0.395, fente + 0.09);
+      const plat = V(0, 0.913, -0.408), nCam = V(0, -0.408, -0.913);
+      // elle se décale vers la droite derrière le GPS (z < -0,75), puis file à x = 0,14 : le GPS s'arrête à x = 0,08
+      const xR = 0.14;
+      cables.add(nappe([
+        V(0, yC, zC), V(0, yC, zC).addScaledVector(plat, 0.04), V(0.06, yC + 0.1, zC - 0.012), V(xR, yC + 0.17, zC - 0.005),
+        V(xR, haut - 0.01, zC + 0.04), V(xR, haut, zC + 0.12), V(xR, haut, zP - 0.12), V(xF, haut - 0.015, zP - 0.03),
+        V(xF, fente + 0.035, zP), V(xF, fente, zP)
+      ], [nCam, nCam, nCam, V(0, 0.3, -0.9), V(0, 0.7, -0.6), Yn, Yn, V(0, 0.6, -0.8), Zn, Zn], 0.106, 0.079));
+    }
     // télémètre laser -> USB du Pi
     if (etanche) {
       // du LiDAR sur le toit au port USB du Pi, à travers un presse-étoupe du toit
       // sort du LiDAR, descend dans le presse-étoupe (à l'abri du chapeau), puis va à l'USB du Pi
-      cables.add(wire([V(0.07, ROOF + 0.075, LIDAR_Z + 0.08), V(0.115, ROOF + 0.06, LIDAR_Z + 0.105), V(0.13, ROOF + 0.03, LIDAR_Z + 0.11), V(0.13, ROOF - 0.02, LIDAR_Z + 0.11), V(0.1, deck + 0.13, -0.31), V(0.06, deck + 0.1, -0.3)], 0.009, BLACK));
+      cables.add(wire([V(0.07, ROOF + 0.075, LIDAR_Z + 0.08), V(0.115, ROOF + 0.06, LIDAR_Z + 0.105), V(0.13, ROOF + 0.03, LIDAR_Z + 0.11), V(0.13, ROOF - 0.012, LIDAR_Z + 0.11), V(0.07, ROOF - 0.018, LIDAR_Z + 0.11), V(0.03, ROOF - 0.03, -0.33), V(0.03, deck + 0.12, -0.33), V(0.06, deck + 0.1, -0.3)], 0.009, BLACK));
     } else {
       cables.add(wire([V(0.1, deck + 0.05, 0.34), V(0.2, deck + 0.025, 0.24), V(0.205, deck + 0.02, -0.1), V(0.2, deck + 0.05, -0.36), V(0.06, deck + 0.1, -0.37), V(0.06, deck + 0.1, -0.3)], 0.009, BLACK));
     }
@@ -1729,7 +1794,17 @@ function initDrone3DViewer() {
     constructeurEtapes = () => {
       const pg = partGroups;
       const bas = V(0, -1, 0), haut = V(0, 1, 0);
-      const vis = (pts, n, d = 3, L = 0.06) => pts.map((p) => ({ p, n, d, L }));
+      const vis = (pts, n, d = 3, L = 0.06, type = "bombee") => pts.map((p) => ({ p, n, d, L, type }));
+      // dessous du châssis à la verticale d'un point (lancer de rayon sur le modèle chargé)
+      const rc = new THREE.Raycaster();
+      const basChassis = (x, z, defaut) => {
+        const M = [];
+        pg.frame.traverse((o) => { if (o.isMesh) M.push(o); });
+        pg.frame.updateMatrixWorld(true);
+        rc.set(new THREE.Vector3(x, -2, z), new THREE.Vector3(0, 1, 0));
+        const h = rc.intersectObjects(M, false).filter((k) => k.point.y < 0.2);
+        return h.length ? droneRoot.worldToLocal(h[0].point.clone()).y : defaut;
+      };
       // pièce entière : elle arrive le long de son décalage d'éclaté (raccourci s'il est grand)
       const bloc = (id, off) => {
         const g = pg[id];
@@ -1741,19 +1816,28 @@ function initDrone3DViewer() {
       };
       const sous = (obj, off, extra = {}) => (obj ? { o: obj, off, ...extra } : null);
       const armBottom = geo.armTop - (cadSize === 10 ? 0.04 : 0.033);
-      // 4 vis M3 sous chaque moteur (entraxe 16 mm)
+      // 4 vis M3 sous chaque moteur : trous du bras en croix à 11 mm du centre (relevés sur le châssis)
       const visMoteurs = [];
-      motorMounts.forEach((m) => [-1, 1].forEach((a) => [-1, 1].forEach((b) => visMoteurs.push(V(m.x + a * 0.053, armBottom, m.z + b * 0.053)))));
-      // vis calculées sur la pièce posée : 4 en carré sur le dessus, ou aux coins
-      const visCarre = (id, demi, d = 3) => () => {
-        const b = boiteDans(pg[id], droneRoot), c = b.getCenter(V(0, 0, 0));
-        return vis([[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([a, k]) => V(c.x + a * demi, b.max.y, c.z + k * demi)), haut, d, 0.05);
+      motorMounts.forEach((m) => {
+        const yb = basChassis(m.x + 0.035, m.z + 0.035, armBottom);
+        [[0.072, 0], [-0.072, 0], [0, 0.072], [0, -0.072]].forEach(([dx, dz]) => visMoteurs.push(V(m.x + dx, yb, m.z + dz)));
+      });
+      // contrôleur de vol : une vis M3 dans chaque silentbloc (les silentblocs du modèle donnent les trous)
+      const visStack = () => {
+        const out = [];
+        pg.stack.updateMatrixWorld(true);
+        pg.stack.traverse((o) => {
+          if (!o.isMesh || o.material.name !== "mat_9") return;
+          const b = new THREE.Box3().setFromObject(o);
+          const c = droneRoot.worldToLocal(b.getCenter(new THREE.Vector3()));
+          out.push(V(c.x, droneRoot.worldToLocal(b.max.clone()).y, c.z));
+        });
+        if (!out.length) [-1, 1].forEach((a) => [-1, 1].forEach((k) => out.push(V(a * 0.1, pg.stack.position.y + 0.1, k * 0.1))));
+        return vis(out, haut, 3, 0.05);
       };
-      const visCoins = (id, retrait, d = 3) => () => {
-        const b = boiteDans(pg[id], droneRoot);
-        return vis([[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([a, k]) => V(
-          a < 0 ? b.min.x + retrait : b.max.x - retrait, b.max.y, k < 0 ? b.min.z + retrait : b.max.z - retrait)), haut, d, 0.05);
-      };
+      // Raspberry Pi : 4 vis M2,5 sur les entretoises laiton, tête sur le dessus de la carte
+      const visPi = () => vis([[3.5, 3.5], [61.5, 3.5], [3.5, 52.5], [61.5, 52.5]].map(([bx, by]) =>
+        V(-(by - 28) * 0.0066, pg.pi5.position.y + PI_PCB + 0.0106, -(bx - 42.5) * 0.0066)), haut, 2.5, 0.04);
       const visLidar = () => {
         const b = boiteDans(pg.lidar, droneRoot), c = b.getCenter(V(0, 0, 0));
         return vis([0, 1, 2, 3].map((k) => V(c.x + 0.095 * Math.cos(Math.PI / 4 + k * Math.PI / 2), b.min.y, c.z + 0.095 * Math.sin(Math.PI / 4 + k * Math.PI / 2))), bas, 2.5, 0.04);
@@ -1768,58 +1852,59 @@ function initDrone3DViewer() {
         const W = (z) => keyAt(bodyKeys, z).W;
         const axeAr = V(0, -0.408, -0.913);
         etape("Fond de coque", "posé sur l'établi", [bloc("fond", V(0, -0.5, 0))]);
-        etape("Rails de la cassette", "vissés sous le fond (6 vis M3 fraisées)", P.rails.map((r) => sous(r, V(0, -0.35, 0))),
-          { vis: vis([-0.18, 0.18].flatMap((x) => [-0.655, -0.255, 0.145].map((z) => V(x, SHB - 0.02, z))), bas, 3, 0.05), repere: pg.fond });
+        // vis fraisées : la tête est noyée dans l'âme du rail, rien ne dépasse de la face où glisse la cassette
+        etape("Rails de la cassette", "vissés sous le fond (6 vis M3 fraisées, têtes noyées)", P.rails.map((r) => sous(r, V(0, -0.35, 0))),
+          { vis: vis([-0.18, 0.18].flatMap((x) => [-0.655, -0.255, 0.145].map((z) => V(x, SHB - 0.0264, z))), bas, 3, 0.04, "fraisee"), repere: pg.fond });
         etape("Menton", "vissé sous le fond (4 vis M3)", [sous(P.menton, V(0, -0.35, 0))],
           { vis: vis([-0.125, 0.125].flatMap((x) => [0.31, 0.63].map((z) => V(x, SHB - 0.015, z))), bas), repere: pg.fond });
         etape("Hublot sol", "disque de polycarbonate posé dans son logement, sur son joint", [sous(P.hublotSol, V(0, -0.3, 0))]);
-        etape("Bague du hublot sol", "serrée par 3 vis M2", [sous(P.bagueSol, V(0, -0.35, 0)), sous(P.visSol, V(0, -0.5, 0), { visser: true })]);
+        etape("Bague du hublot sol", "serrée par 3 vis M2", [sous(P.bagueSol, V(0, -0.35, 0)), sous(P.visSol, V(0, -0.25, 0), { retard: 0.5 })]);
         etape("Prise Molex", "clipsée dans le menton, par l'intérieur", [sous(P.prise, V(0, 0.4, 0))], { clip: true });
         etape("Passe-bras du bas (×4)", "posés dans les encoches du fond", P.pbBas.map((o) => sous(o, V(0, 0.3, 0))), { clip: true });
         etape("Châssis carbone", "posé dans le fond, vissé sur les 4 pions (M3)", [bloc("frame", V(0, 0.7, 0))],
-          { vis: vis([-0.1, 0.1].flatMap((x) => [-0.2, 0.2].map((z) => V(x, SHB, z))), bas, 3, 0.07) });
+          { vis: vis([-0.1, 0.1].flatMap((x) => [-0.2, 0.2].map((z) => V(x, SHB + 0.022, z))), bas, 3, 0.07) });
         etape("Moteurs", "vissés sous les bras (4 vis M3 chacun)", [bloc("propulsion")], { vis: vis(visMoteurs, bas, 3, 0.04) });
-        etape("Contrôleur de vol", "empilé sur les entretoises, serré par 4 vis M3", [bloc("stack", V(0, 0.6, 0))], { vis: visCarre("stack", 0.1) });
-        etape("Raspberry Pi 5", "vissé sur ses entretoises laiton (4 vis M2,5)", [bloc("pi5", V(0, 0.7, 0))], { vis: visCoins("pi5", 0.03, 2.5) });
-        etape("Caméra sol", "clipsée dans son support, nappe branchée", [bloc("cam_nadir", V(0, -0.5, 0.2))], { clip: true });
-        etape("Caméra arrière", "clipsée dans son support imprimé", [bloc("cam_rear", V(0, 0.2, -0.6))], { clip: true });
+        etape("Contrôleur de vol", "empilé sur les entretoises, serré par 4 vis M3", [bloc("stack", V(0, 0.6, 0))], { vis: visStack });
+        etape("Raspberry Pi 5", "vissé sur ses entretoises laiton (4 vis M2,5)", [bloc("pi5", V(0, 0.7, 0))], { vis: visPi });
+        etape("Caméra sol", "vissée sous sa platine (4 vis M2)", [bloc("cam_nadir", V(0, -0.5, 0.2)), sous(P.visNadir, V(0, -0.2, 0), { retard: D.trajet })]);
+        etape("Caméra arrière", "vissée sur sa platine inclinée (4 vis M2)", [bloc("cam_rear", V(0, 0.2, -0.6)), sous(P.visArr, V(0, -0.2, 0), { retard: D.trajet })], { vue: V(0.6, 0.5, -1) });
         etape("Module GPS", "clipsé sur son mât", [bloc("gps", V(0, 0.7, -0.3))], { clip: true });
         etape("Récepteur de radiocommande", "branché sur le contrôleur de vol", [bloc("elrs")], { clip: true });
         etape("Convertisseur 5 V", "collé sur la plaque (adhésif double face)", [bloc("bec")], { clip: true });
-        etape("Radio LoRa", "vissée sur ses entretoises (4 vis M2)", [bloc("lora")], { vis: visCoins("lora", 0.02, 2) });
+        etape("Radio LoRa", "carte enfichée dans les barrettes de son support imprimé", [bloc("lora")], { clip: true });
         etape("Câblage", "batterie, moteurs, caméras et radios branchés", [sous(cablesGroup, V(0, 0, 0))]);
         etape("Passe-bras du haut (×4)", "posés sur les bras", P.pbHaut.map((o) => sous(o, V(0, 0.3, 0))), { clip: true });
         etape("Capot", "préparé à côté, avant de le fermer", [bloc("coque", V(0, 1.0, 0))], { parque: true });
         const vueArriere = V(0.55, 0.1, -1);
         etape("Hublot arrière", "disque de polycarbonate posé sur son joint", [sous(P.hublotAr, axeAr.clone().multiplyScalar(0.3))], { vue: vueArriere });
-        etape("Bague du hublot arrière", "serrée par 3 vis M2", [sous(P.bagueAr, axeAr.clone().multiplyScalar(0.42)), sous(P.visAr, axeAr.clone().multiplyScalar(0.6), { visser: true })], { vue: vueArriere });
+        etape("Bague du hublot arrière", "serrée par 3 vis M2", [sous(P.bagueAr, axeAr.clone().multiplyScalar(0.42)), sous(P.visAr, axeAr.clone().multiplyScalar(0.25), { retard: 0.5 })], { vue: vueArriere });
         etape("Presse-étoupes", "vissés dans le toit (M12) et le flanc (M8)", (P.presses || []).map((g, i) => sous(g, i ? V(-0.3, 0, 0) : V(0, 0.3, 0), { tourner: true })));
         etape("Socle du LiDAR", "vissé par l'intérieur (3 vis M3)", [sous(P.socle, V(0, 0.35, 0))],
           { vis: vis([0, 1, 2].map((k) => V(0.075 * Math.cos(2 * Math.PI * k / 3), ROOF - 0.01, LIDAR_Z + 0.075 * Math.sin(2 * Math.PI * k / 3))), bas, 3, 0.05), repere: pg.coque });
         etape("Radiateur", "vissé sur le toit, pad thermique contre le Pi (4 vis M3)", [sous(P.radiateur, V(0, 0.4, 0))],
           { vis: vis([-0.15, 0.15].flatMap((x) => [-0.19, 0.19].map((z) => V(x, ROOF + 0.012, z))), haut, 3, 0.04), repere: pg.coque });
         etape("Capot fermé", "la lèvre du fond entre dans la feuillure, 6 vis M3 par-dessous", [{ o: pg.coque }],
-          { vis: vis([-0.62, -0.05, 0.6].flatMap((z) => [-1, 1].map((sx) => V(sx * (W(z) - 0.034), SHB, z))), bas, 3, 0.09) });
+          { vis: vis([-0.62, -0.05, 0.6].flatMap((z) => [-1, 1].map((sx) => V(sx * (W(z) - 0.034), SHB + 0.022, z))), bas, 3, 0.09) });
         etape("LiDAR", "vissé sur son socle (4 vis M2,5)", [bloc("lidar", V(0, 0.6, 0))], { vis: visLidar, elev: 0.4 });
         etape("Chapeau du LiDAR", "clipsé au-dessus", [sous(P.chapeau, V(0, 0.35, 0))], { clip: true });
         etape("Cassette", "bac préparé à côté", [{ o: pg.battery, off: batterySwapOffset(1) }], { parque: true });
-        etape("Pack 6S2P", "posé dans le bac, branché à la languette", [sous(P.pack, V(0, 0.45, 0)), sous(P.fils, V(0, 0.45, 0))]);
-        etape("Couvercle de cassette", "vissé (4 vis M3)", [sous(P.couvercle, V(0, 0.35, 0))],
-          { vis: vis([-0.24, 0.24].flatMap((x) => [-0.68, 0.2].map((z) => V(x, SHB - 0.02 - pg.battery.userData.basePos.y, z))), haut, 3, 0.04), repere: pg.battery });
+        etape("Pack 6S2P", "glissé dans le bac par dessous, branché à la languette", [sous(P.pack, V(0, -0.45, 0)), sous(P.fils, V(0, -0.45, 0))], { elev: -0.2 });
+        etape("Couvercle de cassette", "fermé par dessous (4 vis M3 dans des inserts)", [sous(P.couvercle, V(0, -0.35, 0))],
+          { vis: vis([-0.24, 0.24].flatMap((x) => [-0.68, 0.2].map((z) => V(x, -packH - 0.02, z))), bas, 3, 0.04), repere: pg.battery });
         etape("Cassette", "glissée sur les rails jusqu'au déclic de la prise", [{ o: pg.battery, via: [batterySwapOffset(0.55)] }], { clip: true, vue: V(1, 0.15, -0.6) });
         etape("Pieds d'atterrissage", "emboîtés sous les bras", [bloc("legs")], { clip: true });
       } else {
         etape("Châssis carbone", "plaques et bras assemblés", [bloc("frame", V(0, 0.5, 0))]);
         etape("Moteurs", "vissés sur les bras (4 vis M3 chacun)", [bloc("propulsion")], { vis: vis(visMoteurs, bas, 3, 0.04) });
-        etape("Contrôleur de vol", "empilé sur les entretoises, serré par 4 vis M3", [bloc("stack")], { vis: visCarre("stack", 0.1) });
-        etape("Raspberry Pi 5", "vissé sur ses entretoises laiton (4 vis M2,5)", [bloc("pi5")], { vis: visCoins("pi5", 0.03, 2.5) });
+        etape("Contrôleur de vol", "empilé sur les entretoises, serré par 4 vis M3", [bloc("stack")], { vis: visStack });
+        etape("Raspberry Pi 5", "vissé sur ses entretoises laiton (4 vis M2,5)", [bloc("pi5")], { vis: visPi });
         etape("LiDAR", "vissé sur la plaque (4 vis M2,5)", [bloc("lidar")], { vis: visLidar });
-        etape("Caméra sol", "clipsée dans son support", [bloc("cam_nadir")], { clip: true });
-        etape("Caméra arrière", "clipsée dans son support imprimé", [bloc("cam_rear")], { clip: true });
+        etape("Caméra sol", "vissée sous sa platine (4 vis M2)", [bloc("cam_nadir"), sous(P.visNadir, V(0, -0.2, 0), { retard: D.trajet })]);
+        etape("Caméra arrière", "vissée sur sa platine inclinée (4 vis M2)", [bloc("cam_rear"), sous(P.visArr, V(0, -0.2, 0), { retard: D.trajet })], { vue: V(0.6, 0.5, -1) });
         etape("Module GPS", "clipsé sur son mât", [bloc("gps")], { clip: true });
         etape("Récepteur de radiocommande", "branché sur le contrôleur de vol", [bloc("elrs")], { clip: true });
         etape("Convertisseur 5 V", "collé sur la plaque", [bloc("bec")], { clip: true });
-        etape("Radio LoRa", "vissée sur ses entretoises (4 vis M2)", [bloc("lora")], { vis: visCoins("lora", 0.02, 2) });
+        etape("Radio LoRa", "carte enfichée dans les barrettes de son support imprimé", [bloc("lora")], { clip: true });
         etape("Batterie", "sanglée sous le châssis", [bloc("battery"), strapRef && strapRef.children.length ? { o: strapRef, off: pg.battery.userData.explodeOffset.clone().setLength(Math.min(1.1, pg.battery.userData.explodeOffset.length())) } : null], { clip: true });
         etape("Câblage", "tout est branché", [sous(cablesGroup, V(0, 0, 0))]);
         etape("Pieds d'atterrissage", "emboîtés sous les bras", [bloc("legs")], { clip: true });
@@ -1881,9 +1966,20 @@ function initDrone3DViewer() {
     return box;
   }
 
-  function creerVis(d, L) {
+  function creerVis(d, L, type = "bombee") {
     const s = d / 3;
     const g = new THREE.Group();
+    if (type === "fraisee") {
+      // tête conique à 90° : sa face plate affleure au point de pose, le cône est noyé dans la pièce
+      const tete = new THREE.Mesh(new THREE.CylinderGeometry(0.0185 * s, 0.0098 * s, 0.0086 * s, 18), acier);
+      tete.position.y = -0.0043 * s;
+      const empreinte = new THREE.Mesh(new THREE.CylinderGeometry(0.008 * s, 0.008 * s, 0.003, 6), empreinteMat);
+      empreinte.position.y = 0.0006;
+      const tige = new THREE.Mesh(new THREE.CylinderGeometry(0.0098 * s, 0.0098 * s, L, 10), acier);
+      tige.position.y = -L / 2;
+      g.add(tete, empreinte, tige);
+      return g;
+    }
     const tete = new THREE.Mesh(new THREE.CylinderGeometry(0.018 * s, 0.018 * s, 0.02 * s, 18), acier);
     tete.position.y = 0.01 * s;
     const empreinte = new THREE.Mesh(new THREE.CylinderGeometry(0.008 * s, 0.008 * s, 0.003, 6), empreinteMat);
@@ -1912,6 +2008,8 @@ function initDrone3DViewer() {
   };
 
   function demarrerMontage() {
+    const sw = document.getElementById("btn-battery-swap");
+    if (sw) sw.textContent = "Retirer la batterie";
     etapesMontage = constructeurEtapes();
     if (!etapesMontage.length) return;
     selectPart(null);
@@ -1946,7 +2044,8 @@ function initDrone3DViewer() {
     majBoutonsMontage();
   }
 
-  const dureeEtape = (e) => (e.parque ? D.apparition + 0.5 : D.apparition + D.trajet + (e.visList && e.visList.length ? D.vis : e.clip ? D.clip : D.pose)) + D.pause;
+  const dureeEtape = (e) => (e.parque ? D.apparition + 0.5 : D.apparition + D.trajet + (e.visList && e.visList.length ? D.vis : e.clip ? D.clip : D.pose)) + D.pause
+    + Math.max(0, ...e.objs.map((s) => s.retard || 0));
 
   function initEtape(e) {
     const m = montage;
@@ -1976,7 +2075,7 @@ function initDrone3DViewer() {
     });
     const repere = e.repere || droneRoot;
     e.visObjs = e.visList.map((v) => {
-      const g = creerVis(v.d, v.L);
+      const g = creerVis(v.d, v.L, v.type);
       g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.n.clone().normalize());
       g.visible = false;
       g.userData.v = v;
@@ -1995,19 +2094,25 @@ function initDrone3DViewer() {
     const e = etapesMontage[m.i];
     if (!m.init) { initEtape(e); m.init = true; m.t = 0; }
     m.t += dt;
-    const tA = clamp01(m.t / D.apparition);
     const u = e.parque ? 0 : clamp01((m.t - D.apparition) / D.trajet);
-    const k = easeIO(u);
     e.objs.forEach((s) => {
       const st = m.etats.get(s.o);
-      if (s.pop) s.o.scale.copy(st.scale).multiplyScalar(Math.max(0.001, easeBack(tA)));
+      // une pièce peut partir en retard (les vis d'une caméra, après la caméra)
+      const tS = m.t - (s.retard || 0);
+      const tA = clamp01(tS / D.apparition);
+      const uS = e.parque ? 0 : clamp01((tS - D.apparition) / D.trajet);
+      const k = easeIO(uS);
+      if (s.pop) {
+        s.o.visible = tS > 0;
+        s.o.scale.copy(st.scale).multiplyScalar(Math.max(0.001, easeBack(tA)));
+      }
       const ch = s.chemin, S = ch.length - 1;
       const x = k * S, i = Math.min(S - 1, Math.floor(x)), f = x - i;
       _p.copy(ch[i]).lerp(ch[i + 1], f);
       // clipsage : la pièce dépasse un peu sa place et revient, comme quand ça fait « clic »
-      if (e.clip && u > 0.8 && S > 0) {
+      if (e.clip && uS > 0.8 && S > 0) {
         const dir = ch[S].clone().sub(ch[S - 1]);
-        if (dir.lengthSq() > 1e-6) _p.addScaledVector(dir.normalize(), -0.018 * Math.sin(Math.PI * (u - 0.8) / 0.2));
+        if (dir.lengthSq() > 1e-6) _p.addScaledVector(dir.normalize(), -0.018 * Math.sin(Math.PI * (uS - 0.8) / 0.2));
       }
       s.o.position.copy(st.pos).add(_p);
       if (s.tourner || s.visser) {
@@ -2121,11 +2226,6 @@ function initDrone3DViewer() {
     if (!part) return;
 
     document.getElementById("cad-part-title").textContent = part.name;
-    const swapBtn = document.getElementById("btn-battery-swap");
-    if (swapBtn) {
-      swapBtn.hidden = part.id !== "battery";
-      swapBtn.textContent = batterySwapTarget ? "Remettre la batterie" : "Retirer la batterie";
-    }
     document.getElementById("cad-part-specs").textContent = cadSize === 10 ? part.specs10 : part.specs7;
     document.getElementById("cad-part-desc").textContent = part.desc;
   }
@@ -2174,7 +2274,10 @@ function initDrone3DViewer() {
     e.currentTarget.setAttribute("aria-pressed", String(shellSeeThrough));
   });
 
+  // sur la vue d'ensemble : on voit la cassette (ou le pack) sortir du drone entier
   document.getElementById("btn-battery-swap")?.addEventListener("click", (e) => {
+    if (montage) finirMontage("");
+    if (selectedPartId) selectPart(null);
     batterySwapTarget = batterySwapTarget ? 0 : 1;
     targetExplode = 0; // on regarde le drone monté
     e.currentTarget.textContent = batterySwapTarget ? "Remettre la batterie" : "Retirer la batterie";
@@ -2191,6 +2294,8 @@ function initDrone3DViewer() {
       finirMontage("");
       cadSize = Number(btn.dataset.cadSize);
       batterySwap = batterySwapTarget = 0;
+      const sw = document.getElementById("btn-battery-swap");
+      if (sw) sw.textContent = "Retirer la batterie";
       etanche = btn.dataset.etanche === "1";
       document.querySelectorAll(".cad-size-btn").forEach((b) => b.classList.toggle("active", b === btn));
       buildDroneAssembly();
