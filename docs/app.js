@@ -64,9 +64,9 @@ const STEPS = [
 const BOM_CONFIGS = {
   test7: {
     autonomy: "~20 min",
-    price: "~664,10 €",
+    price: "~665,89 €",
     footnote:
-      "Cette version sert à valider les algorithmes en vol ; le matériel reste réutilisable par d'autres étudiants de Polytech. * Non compté dans le total : avec le Raspberry Pi 5, la version 7 pouces revient à 814 à 864 € TTC. Les prix précédés de « ~ » sont estimés.",
+      "Cette version sert à valider les algorithmes en vol ; le matériel reste réutilisable par d'autres étudiants de Polytech. * Non compté dans le total : avec le Raspberry Pi 5, la version 7 pouces revient à 816 à 866 € TTC. Les prix précédés de « ~ » sont estimés.",
     rows: [
       ["Châssis", "Châssis carbone 7 pouces (type Mark4 7\")", "Structure, réutilisable pour d'autres projets", 1, "26,90 €"],
       ["Propulsion", "4× Moteurs brushless 2806.5 + hélices 7\"", "Porter le drone et ses capteurs", 1, "79,80 €"],
@@ -75,7 +75,8 @@ const BOM_CONFIGS = {
       ["Batterie (6S1P)", "6× Cellules Li-ion 21700 Molicel P42A 4200 mAh", "Pack 6S1P de 93 Wh, environ 20 min de vol", 6, "36,18 €"],
       ["Charge terrain", "Chargeur ToolkitRC M7 1-6S 15A 300W", "Recharger sur le terrain", 1, "45,90 €"],
       ["Radiocommande", "RadioMaster Pocket + Récepteur ELRS 2,4 GHz", "Reprendre la main en manuel", 1, "99,80 €"],
-      ["Télémètre laser 360°", "Slamtec RPLiDAR C1", "Mesurer la distance aux arbres", 1, "81,12 €"],
+      ["Télémètre laser", "Benewake TFmini Plus (12 m, IP65, 11 g)", "Mesurer la distance aux arbres devant le drone, même en plein soleil", 1, "42,91 €"],
+      ["Identification à distance", "Balise Dronavia Beacon AM (norme DGAC)", "Signalement électronique, obligatoire au-dessus de 800 g", 1, "~40,00 €"],
       ["Caméras embarquées", "2× Module Caméra v3 Raspberry Pi (Sony IMX708 12 MP)", "Une vers le sol, une vers le tracteur", 2, "64,20 €"],
       ["Liaison radio cabine", "2× Heltec WiFi LoRa 32 V3 (868 MHz)", "Envoyer l'alerte du drone à la cabine", 2, "49,90 €"],
       ["Alimentation & alarme", "Régulateur BEC Matek 5V/5A + Buzzer 95 dB", "Alimenter le Pi 5, alarme en cabine", 1, "39,00 €"],
@@ -88,9 +89,9 @@ const BOM_CONFIGS = {
   },
   long10: {
     autonomy: "~32 min",
-    price: "~793,88 €",
+    price: "~795,67 €",
     footnote:
-      "Le pack 6S2P embarque deux fois plus d'énergie que la version d'essai. * Non compté dans le total : avec le Raspberry Pi 5, la version 10 pouces revient à 944 à 994 € TTC. Les prix précédés de « ~ » sont estimés.",
+      "Le pack 6S2P embarque deux fois plus d'énergie que la version d'essai. * Non compté dans le total : avec le Raspberry Pi 5, la version 10 pouces revient à 946 à 996 € TTC. Les prix précédés de « ~ » sont estimés.",
     rows: [
       ["Châssis", "Cadre Châssis Mark4 10 pouces (473 mm)", "Structure assez grande pour des hélices 10 pouces", 1, "44,90 €"],
       ["Propulsion", "4× Moteurs RCinpower EX 3115 Plus 900Kv", "Moteurs adaptés aux hélices 10 pouces", 4, "119,60 €"],
@@ -100,7 +101,8 @@ const BOM_CONFIGS = {
       ["Batterie (6S2P)", "12× Cellules Li-ion 21700 Molicel P42A 4200 mAh", "Pack 6S2P de 186 Wh, environ 32 min de vol", 12, "72,36 €"],
       ["Charge terrain", "Chargeur ToolkitRC M7 1-6S 15A 300W", "Recharger sur le terrain", 1, "45,90 €"],
       ["Radiocommande", "RadioMaster Pocket + Récepteur ELRS 2,4 GHz", "Reprendre la main en manuel", 1, "99,80 €"],
-      ["Télémètre laser 360°", "Slamtec RPLiDAR C1", "Mesurer la distance aux arbres", 1, "81,12 €"],
+      ["Télémètre laser", "Benewake TFmini Plus (12 m, IP65, 11 g)", "Mesurer la distance aux arbres devant le drone, même en plein soleil", 1, "42,91 €"],
+      ["Identification à distance", "Balise Dronavia Beacon AM (norme DGAC)", "Signalement électronique, obligatoire au-dessus de 800 g", 1, "~40,00 €"],
       ["Caméras embarquées", "2× Module Caméra v3 Raspberry Pi (Sony IMX708 12 MP)", "Une vers le sol, une vers le tracteur", 2, "64,20 €"],
       ["Liaison radio cabine", "2× Heltec WiFi LoRa 32 V3 (868 MHz)", "Envoyer l'alerte du drone à la cabine", 2, "49,90 €"],
       ["Alimentation & alarme", "Régulateur BEC Matek 5V/5A + Buzzer 95 dB", "Alimenter le Pi 5, alarme en cabine", 1, "43,40 €"],
@@ -116,9 +118,9 @@ const BOM_CONFIGS = {
 // version fermée : la liste du 10 pouces, plus la coque imprimée et son petit matériel (« ~ » : prix estimé)
 BOM_CONFIGS.ferme10 = {
   autonomy: "~25 min",
-  price: "~866 €",
+  price: "~868 €",
   footnote:
-    "La version fermée reprend la liste du 10 pouces et ajoute les pièces propres à la coque. Le filament et le petit matériel (vis, inserts, fils, gaine) viennent du stock de l'école. Les prix précédés de « ~ » sont estimés. Elle pèse environ 400 g de plus, d'où une autonomie d'environ 25 min (bilan détaillé : calculs/bilan_masse_thermique.md dans le dépôt). * Non compté dans le total : avec le Raspberry Pi 5, la version fermée revient à 1 016 à 1 066 € TTC.",
+    "La version fermée reprend la liste du 10 pouces et ajoute les pièces propres à la coque. Le filament et le petit matériel (vis, inserts, fils, gaine) viennent du stock de l'école. Les prix précédés de « ~ » sont estimés. Elle pèse environ 400 g de plus, d'où une autonomie d'environ 25 min (bilan détaillé : calculs/bilan_masse_thermique.md dans le dépôt). * Non compté dans le total : avec le Raspberry Pi 5, la version fermée revient à 1 018 à 1 068 € TTC.",
   rows: [
     ...BOM_CONFIGS.long10.rows.filter((r) => r[0] !== "Calculateur embarqué"),
     ["Prise de la cassette", "Molex EXTreme PowerEdge 45911-0001", "Branche la batterie toute seule (2 × 40 A + 8 signaux)", 1, "~8,00 €"],
@@ -136,7 +138,7 @@ BOM_CONFIGS.ferme10 = {
 const BOM_PIECES = {
   "Châssis": "frame", "Propulsion": "propulsion", "Hélices": "propulsion", "Contrôleur de vol": "stack",
   "Navigation satellite": "gps", "Batterie (6S1P)": "battery", "Batterie (6S2P)": "battery", "Radiocommande": "radio",
-  "Télémètre laser 360°": "lidar", "Caméras embarquées": "cam_nadir", "Liaison radio cabine": "lora",
+  "Télémètre laser": "lidar", "Caméras embarquées": "cam_nadir", "Liaison radio cabine": "lora",
   "Alimentation & alarme": "bec", "Calculateur embarqué": "pi5", "Impression 3D": "coque", "Prise de la cassette": "fond",
   "Languette de la cassette": "battery", "Port de charge": "battery", "Hublots": "coque", "Presse-étoupe": "coque",
   "Inserts": "fond", "Visserie": "fond", "Refroidissement du Pi": "pi5", "Nappes des caméras": "cam_nadir",
