@@ -64,9 +64,9 @@ const STEPS = [
 const BOM_CONFIGS = {
   test7: {
     autonomy: "~20 min",
-    price: "634,60 €",
+    price: "~723,10 €",
     footnote:
-      "Cette version sert à valider les algorithmes en vol ; le matériel reste réutilisable par d'autres étudiants de Polytech. * Non compté dans le total : avec le Raspberry Pi 5, la version 7 pouces revient à 785 à 835 € TTC.",
+      "Cette version sert à valider les algorithmes en vol ; le matériel reste réutilisable par d'autres étudiants de Polytech. * Non compté dans le total : avec le Raspberry Pi 5, la version 7 pouces revient à 873 à 923 € TTC. Les prix précédés de « ~ » sont estimés.",
     rows: [
       ["Châssis", "Châssis carbone 7 pouces (type Mark4 7\")", "Structure, réutilisable pour d'autres projets", 1, "26,90 €"],
       ["Propulsion", "4× Moteurs brushless 2806.5 + hélices 7\"", "Porter le drone et ses capteurs", 1, "79,80 €"],
@@ -79,14 +79,22 @@ const BOM_CONFIGS = {
       ["Caméras embarquées", "2× Module Caméra v3 Raspberry Pi (Sony IMX708 12 MP)", "Une vers le sol, une vers le tracteur", 2, "64,20 €"],
       ["Liaison radio cabine", "2× Heltec WiFi LoRa 32 V3 (868 MHz)", "Envoyer l'alerte du drone à la cabine", 2, "49,90 €"],
       ["Alimentation & alarme", "Régulateur BEC Matek 5V/5A + Buzzer 95 dB", "Alimenter le Pi 5, alarme en cabine", 1, "39,00 €"],
-      ["Calculateur embarqué", "Raspberry Pi 5 (4 Go ou 8 Go)", "Faire tourner la détection (déjà à l'école)", 1, "150–200 €*"]
+      ["Refroidissement du Pi", "Raspberry Pi Active Cooler", "Garder le Pi 5 sous 80 °C pendant la détection", 1, "~5,50 €"],
+      ["Nappes des caméras", "2× Câble caméra Raspberry Pi 5 (22 vers 15 broches, 300 mm)", "Le Pi 5 a des prises plus petites que les nappes livrées avec les caméras", 2, "~6,00 €"],
+      ["Montage du pack", "Bande nickel, XT60 mâle, câble silicone 12 AWG, gaine thermo, rondelles isolantes", "Assembler et protéger le pack de cellules", 1, "~15,00 €"],
+      ["Câblage", "Câble USB-C court, câble USB-C vers USB-A, fils Dupont", "Alimenter le Pi, relier la radio LoRa et le contrôleur de vol au Pi", 1, "~8,00 €"],
+      ["Pièces imprimées", "Filament ASA et TPU (fond de bobine)", "Impression des supports des caméras et pieds", 1, "~2,00 €"],
+      ["Visserie et fixations", "Assortiment : vis M2 et M3, serre-câbles, sangle et patin antidérapant de batterie", "Fixer les moteurs, les caméras et la batterie", 1, "~12,00 €"],
+      ["Batteries de la radiocommande", "2× Accus Li-ion 18650", "La RadioMaster Pocket est livrée sans accus", 2, "~10,00 €"],
+      ["Alimentation du chargeur", "Alimentation 24 V 15 A (ou câble à pinces sur batterie de voiture)", "Le ToolkitRC M7 se branche sur du courant continu, pas sur le secteur", 1, "~30,00 €"],
+      ["Calculateur embarqué", "Raspberry Pi 5 (4 Go ou 8 Go) et sa carte microSD", "Faire tourner la détection (déjà à l'école)", 1, "150–200 €*"]
     ]
   },
   long10: {
     autonomy: "~32 min",
-    price: "764,38 €",
+    price: "~852,88 €",
     footnote:
-      "Le pack 6S2P embarque deux fois plus d'énergie que la version d'essai. * Non compté dans le total : avec le Raspberry Pi 5, la version 10 pouces revient à 914 à 964 € TTC.",
+      "Le pack 6S2P embarque deux fois plus d'énergie que la version d'essai. * Non compté dans le total : avec le Raspberry Pi 5, la version 10 pouces revient à 1 003 à 1 053 € TTC. Les prix précédés de « ~ » sont estimés.",
     rows: [
       ["Châssis", "Cadre Châssis Mark4 10 pouces (473 mm)", "Structure assez grande pour des hélices 10 pouces", 1, "44,90 €"],
       ["Propulsion", "4× Moteurs RCinpower EX 3115 Plus 900Kv", "Moteurs adaptés aux hélices 10 pouces", 4, "119,60 €"],
@@ -100,7 +108,15 @@ const BOM_CONFIGS = {
       ["Caméras embarquées", "2× Module Caméra v3 Raspberry Pi (Sony IMX708 12 MP)", "Une vers le sol, une vers le tracteur", 2, "64,20 €"],
       ["Liaison radio cabine", "2× Heltec WiFi LoRa 32 V3 (868 MHz)", "Envoyer l'alerte du drone à la cabine", 2, "49,90 €"],
       ["Alimentation & alarme", "Régulateur BEC Matek 5V/5A + Buzzer 95 dB", "Alimenter le Pi 5, alarme en cabine", 1, "43,40 €"],
-      ["Calculateur embarqué", "Raspberry Pi 5 (4 Go ou 8 Go)", "Faire tourner la détection (déjà à l'école)", 1, "150–200 €*"]
+      ["Refroidissement du Pi", "Raspberry Pi Active Cooler", "Garder le Pi 5 sous 80 °C pendant la détection", 1, "~5,50 €"],
+      ["Nappes des caméras", "2× Câble caméra Raspberry Pi 5 (22 vers 15 broches, 300 mm)", "Le Pi 5 a des prises plus petites que les nappes livrées avec les caméras", 2, "~6,00 €"],
+      ["Montage du pack", "Bande nickel, XT60 mâle, câble silicone 12 AWG, gaine thermo, rondelles isolantes", "Assembler et protéger le pack de cellules", 1, "~15,00 €"],
+      ["Câblage", "Câble USB-C court, câble USB-C vers USB-A, fils Dupont", "Alimenter le Pi, relier la radio LoRa et le contrôleur de vol au Pi", 1, "~8,00 €"],
+      ["Pièces imprimées", "Filament ASA et TPU (fond de bobine)", "Impression des supports des caméras, plateau LoRa, mât GPS, jambes et patins (~35 g d'ASA, 3 g de TPU)", 1, "~2,00 €"],
+      ["Visserie et fixations", "Assortiment : vis M3 × 14 des jambes, M2 des caméras, M2,5 du mât GPS, serre-câbles, sangle et patin antidérapant de batterie", "Fixer les moteurs, les caméras et la batterie", 1, "~12,00 €"],
+      ["Batteries de la radiocommande", "2× Accus Li-ion 18650", "La RadioMaster Pocket est livrée sans accus", 2, "~10,00 €"],
+      ["Alimentation du chargeur", "Alimentation 24 V 15 A (ou câble à pinces sur batterie de voiture)", "Le ToolkitRC M7 se branche sur du courant continu, pas sur le secteur", 1, "~30,00 €"],
+      ["Calculateur embarqué", "Raspberry Pi 5 (4 Go ou 8 Go) et sa carte microSD", "Faire tourner la détection (déjà à l'école)", 1, "150–200 €*"]
     ]
   }
 };
@@ -108,11 +124,11 @@ const BOM_CONFIGS = {
 // version fermée : la liste du 10 pouces, plus la coque imprimée et son petit matériel (« ~ » : prix estimé)
 BOM_CONFIGS.ferme10 = {
   autonomy: "~25 min",
-  price: "~905 €",
+  price: "~979 €",
   footnote:
-    "La version fermée reprend la liste du 10 pouces et ajoute l'impression, la coque et son petit matériel. Les prix précédés de « ~ » sont estimés. Elle pèse environ 400 g de plus, d'où une autonomie d'environ 25 min (bilan détaillé : calculs/bilan_masse_thermique.md dans le dépôt). * Non compté dans le total : avec le Raspberry Pi 5, la version fermée revient à 1 055 à 1 105 € TTC.",
+    "La version fermée reprend la liste du 10 pouces et ajoute l'impression, la coque et son petit matériel. Les prix précédés de « ~ » sont estimés. Elle pèse environ 400 g de plus, d'où une autonomie d'environ 25 min (bilan détaillé : calculs/bilan_masse_thermique.md dans le dépôt). * Non compté dans le total : avec le Raspberry Pi 5, la version fermée revient à 1 129 à 1 179 € TTC.",
   rows: [
-    ...BOM_CONFIGS.long10.rows.filter((r) => r[0] !== "Calculateur embarqué"),
+    ...BOM_CONFIGS.long10.rows.filter((r) => !["Calculateur embarqué", "Pièces imprimées", "Visserie et fixations"].includes(r[0])),
     ["Impression 3D", "Filament ASA 1 kg (Polymaker) + TPU 95A 1 kg (Elegoo)", "Coque, cassette, supports et jambes : environ 290 g d'ASA et 20 g de TPU, plus les supports d'impression", 2, "42,94 €"],
     ["Prise de la cassette", "Molex EXTreme PowerEdge 45911-0001", "Branche la batterie toute seule (2 × 40 A + 8 signaux)", 1, "~8,00 €"],
     ["Languette de la cassette", "Circuit imprimé 1,6 mm à doigts dorés (5 ex., JLCPCB)", "Contacts de la cassette dans la prise", 1, "~20,00 €"],
@@ -120,11 +136,11 @@ BOM_CONFIGS.ferme10 = {
     ["Hublots", "Plaque de polycarbonate 2 mm (chute) + joint silicone", "Fenêtres des deux caméras", 1, "~10,00 €"],
     ["Presse-étoupe", "RS PRO M12 nylon IP68 (lot de 5)", "Passage étanche du câble du LiDAR", 1, "6,04 €"],
     ["Inserts", "Inserts laiton M3 CNC Kitchen (lot de 100)", "Filetages durables dans les pièces imprimées", 1, "~10,50 €"],
-    ["Visserie", "Vis inox M2, M2,5 et M3 (assortiment, dont M3 fraisées et M3 × 14 pour les jambes)", "Coque, rails, supports, caméras, jambes", 1, "~15,00 €"],
+    ["Visserie", "Vis inox M2, M2,5 et M3 (assortiment, dont M3 fraisées et M3 × 14 pour les jambes), serre-câbles", "Coque, rails, supports, caméras, jambes", 1, "~15,00 €"],
     ["Radiateur", "Dissipateur alu ~61 × 64 mm à ailettes de 18 mm (rebords latéraux pour les vis), bloc d'alu, pad thermique souple 1,5 mm", "Sortir la chaleur du Pi sans ouvrir la coque", 1, "~15,00 €"],
     ["Verrou de cassette", "Ressort de compression Ø 5 × 10 mm + 2 vis M2", "Le loquet qui retient la cassette", 1, "~3,00 €"],
     ["Fixation de la radio", "Adhésif 3M VHB + 2 barrettes femelles 1 × 18 au pas de 2,54", "Plateau de la radio LoRa", 1, "~5,00 €"],
-    ["Calculateur embarqué", "Raspberry Pi 5 (4 Go ou 8 Go)", "Faire tourner la détection (déjà à l'école)", 1, "150–200 €*"]
+    ["Calculateur embarqué", "Raspberry Pi 5 (4 Go ou 8 Go) et sa carte microSD", "Faire tourner la détection (déjà à l'école)", 1, "150–200 €*"]
   ]
 };
 // chaque ligne mène à sa pièce dans la maquette 3D
@@ -134,7 +150,8 @@ const BOM_PIECES = {
   "Télémètre laser 360°": "lidar", "Caméras embarquées": "cam_nadir", "Liaison radio cabine": "lora",
   "Alimentation & alarme": "bec", "Calculateur embarqué": "pi5", "Impression 3D": "coque", "Prise de la cassette": "fond",
   "Languette de la cassette": "battery", "Port de charge": "battery", "Hublots": "coque", "Presse-étoupe": "coque",
-  "Inserts": "fond", "Visserie": "fond", "Radiateur": "coque", "Verrou de cassette": "battery", "Fixation de la radio": "lora"
+  "Inserts": "fond", "Visserie": "fond", "Refroidissement du Pi": "pi5", "Nappes des caméras": "cam_nadir",
+  "Montage du pack": "battery", "Pièces imprimées": "legs", "Visserie et fixations": "legs", "Batteries de la radiocommande": "radio", "Radiateur": "coque", "Verrou de cassette": "battery", "Fixation de la radio": "lora"
 };
 
 // à changer quand un fichier .glb est mis à jour, sinon le navigateur garde l'ancien

@@ -47,11 +47,11 @@ Deux configurations modulaires réutilisables par les étudiants de **Polytech G
 | **Autonomie estimée** | **~20 min** | **~32 min** |
 | **Calculateur & Capteurs** | Raspberry Pi 5 + dissipateur actif, 2× Sony IMX708 12 MP, Slamtec RPLiDAR C1, Stack GEPRC F405 60A, GPS M10, 2× Heltec LoRa `868 MHz`, ELRS `2,4 GHz` | Identique |
 | **Masse au décollage (calculée)** | — | **≈ 2,0 kg** (fermée : ≈ 2,4 kg) |
-| **Budget matériel (hors Pi 5)** | **634,60 € TTC** | **764,38 € TTC** (fermée : ≈ 905 €) |
+| **Budget matériel (hors Pi 5)** | **≈ 723 € TTC** | **≈ 853 € TTC** (fermée : ≈ 979 €) |
 
 > **Option fermée (10 pouces)** : coque anguleuse en ASA mat (blanc ou noir, parois de 1,6 mm), bras qui sortent par des passe-bras en TPU, un seul presse-étoupe (câble du LiDAR), antennes radio à l'intérieur. Radiateur alu à ailettes de 18 mm sur le toit, relié à l'Active Cooler du Pi 5 par un bloc d'alu : le Pi reste vers 62 °C en vol en plein soleil à 30 °C. LiDAR IP54 sur le toit avec chapeau, caméras derrière des hublots en polycarbonate. Batterie dans une cassette à rails : une languette de circuit imprimé s'enfiche seule dans une prise Molex EXTreme PowerEdge, un loquet à ressort la verrouille d'un clic, port de charge XT60 + équilibrage à l'arrière sous des bouchons silicone. Protège de la poussière, de la rosée et des averses, pas de l'immersion ; les moteurs restent à l'air. Environ **+400 g**, autonomie estimée à **~25 min** au lieu de 32 (bilan complet : `calculs/bilan_masse_thermique.md`). Toutes les pièces imprimées, supports et jambes compris, sont dans `impression/`. Récepteur RadioMaster RP3 V2, radiocommande RadioMaster Pocket. Les modèles CAO fabricants se convertissent pour le site avec `integrer_cao_step.py`.
 
-*(Avec le calculateur Raspberry Pi 5 inclus — `150 €` à `200 €` selon la version 4 Go ou 8 Go — l'ensemble revient entre `785 €` et `835 €` TTC en version 7", entre `914 €` et `964 €` TTC en version 10", et entre `1 055 €` et `1 105 €` TTC en version 10" fermée.)*
+*(Avec le calculateur Raspberry Pi 5 inclus — `150 €` à `200 €` selon la version 4 Go ou 8 Go — l'ensemble revient entre `873 €` et `923 €` TTC en version 7", entre `1 003 €` et `1 053 €` TTC en version 10", et entre `1 129 €` et `1 179 €` TTC en version 10" fermée.)*
 
 ---
 
