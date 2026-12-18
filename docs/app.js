@@ -105,10 +105,9 @@ const BOM_CONFIGS = {
 };
 
 // version fermée : la coque se pose avant le LiDAR (qui est sur son toit) et la cassette batterie
-const ORDER_FERME = ["fond", "frame", "propulsion", "stack", "pi5", "cam_nadir", "cam_rear", "gps", "elrs", "bec", "lora", "coque", "lidar", "battery", "legs"];
 
 // à changer quand un fichier .glb est mis à jour, sinon le navigateur garde l'ancien
-const MODELES_V = "2026-12-18a";
+const MODELES_V = "2026-12-18b";
 
 const DRONE_PARTS = [
   {
@@ -693,7 +692,6 @@ function initDrone3DViewer() {
   let selectedPartId = null;
   let hoveredPartId = null;
   let assemblyAnimActive = false;
-  let assemblyStepProgress = DRONE_PARTS.length;
   // retrait de la batterie : 0 = en place, 1 = sortie
   let batterySwap = 0;
   let batterySwapTarget = 0;
@@ -710,6 +708,9 @@ function initDrone3DViewer() {
 
   const partGroups = {};
   let cablesGroup = null;
+  let strapRef = null;
+  let etapesMontage = [];
+  let constructeurEtapes = () => [];
   const propellers = [];
   const guideLines = [];
   const selectableMeshes = [];
@@ -795,6 +796,10 @@ function initDrone3DViewer() {
     propellers.length = 0;
     guideLines.length = 0;
     selectableMeshes.length = 0;
+    Object.keys(partGroups).forEach((k) => delete partGroups[k]); // sinon le fond et le capot restent listés en 7 pouces
+    strapRef = null;
+    etapesMontage = [];
+    constructeurEtapes = () => [];
 
     const build = ++buildId;
     const load = (urls, onLoaded) =>
@@ -810,6 +815,9 @@ function initDrone3DViewer() {
         : [`assets/models/${name}_7.glb`];
 
     const V = (x, y, z) => new THREE.Vector3(x, y, z);
+    // sous-pièces que le montage pose une par une (et que la vue isolée sait cadrer)
+    const pieces = {};
+    const nommer = (obj, nom) => { obj.userData.nomPiece = nom; return obj; };
     shellMats = [];
     shellColorMats = [];
     // chaque pièce a ses propres matériaux, pour que la surbrillance ne déborde pas sur les autres
@@ -1147,7 +1155,8 @@ function initDrone3DViewer() {
         const chapeau = new THREE.Group();
         // pièce imprimée : bord du dôme à y = 0 ; à 0,14 du centre, le dôme est 0,0071 plus haut que son bord
         chapeau.position.y = haut - 0.3 * (Math.sqrt(R * R - 0.14 * 0.14) - R * Math.cos(0.5)) + 0.003;
-        lidarHolder.add(chapeau);
+        lidarHolder.add(nommer(chapeau, "Chapeau du LiDAR"));
+        pieces.chapeau = chapeau;
         const matChapeau = shellMain();
         load(["assets/models/imp_chapeau_lidar.glb"], (m) => replaceContent(chapeau, habiller(m, matChapeau), "lidar"));
         attachInteractiveMeshes(lidarHolder, "lidar");
@@ -1325,7 +1334,8 @@ function initDrone3DViewer() {
       }
     }
 
-    batGroup.add(packHolder);
+    batGroup.add(nommer(packHolder, "Pack 6S2P"));
+    pieces.pack = packHolder;
     // patin antidérapant + deux sangles qui passent par les fentes de la plaque du bas
     const strapMat = new THREE.MeshStandardMaterial({ color: 0x1b1c1f, roughness: 0.8 });
     const patin = new THREE.Mesh(new THREE.BoxGeometry(0.47, 0.006, 0.86), strapMat);
@@ -1353,6 +1363,7 @@ function initDrone3DViewer() {
       strapGroup.add(strap, boucle);
     });
     droneRoot.add(strapGroup);
+    strapRef = strapGroup;
     if (etanche) {
       // cassette amovible, à la manière des batteries DJI : elle glisse sur deux rails sous la coque
       // et se verrouille par un bouton à l'arrière. Contacts sur le dessus, rien à débrancher à la main.
@@ -1367,9 +1378,12 @@ function initDrone3DViewer() {
       const casImp = new THREE.Group();
       cassette.add(casImp);
       const matCas = shellMain();
-      ["imp_cassette_bac", "imp_cassette_couvercle"].forEach((nom) => load([`assets/models/${nom}.glb`], (m) => {
+      const couvercle = nommer(new THREE.Group(), "Couvercle de cassette");
+      pieces.couvercle = couvercle;
+      casImp.add(couvercle);
+      [["imp_cassette_bac", casImp], ["imp_cassette_couvercle", couvercle]].forEach(([nom, dest]) => load([`assets/models/${nom}.glb`], (m) => {
         casRef.children.forEach((c) => { c.visible = false; });
-        casImp.add(habiller(m, matCas));
+        dest.add(habiller(m, matCas));
         attachInteractiveMeshes(casImp, "battery");
       }));
       const accent = shellAccent();
@@ -1416,8 +1430,11 @@ function initDrone3DViewer() {
       load(["assets/models/jst_xh7.glb"], (m) => replaceContent(bal, m, "battery"));
       // dans la cassette : du XT60 du pack, le long du flanc droit, jusqu'à la languette
       const lead = (pts, c) => new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.01, 6), new THREE.MeshStandardMaterial({ color: c, roughness: 0.55 }));
+      const fils = new THREE.Group();
+      pieces.fils = fils;
+      cassette.add(fils);
       [[0xc0262a, 0.03], [0x17181b, -0.03]].forEach(([c, dx]) => {
-        cassette.add(lead([V(0.222, -0.163, -0.22), V(0.245, -0.12, 0.0), V(0.245, -0.07, 0.2), V(0.1 + dx, CARTE_Y, 0.258), V(0.05 + dx, CARTE_Y, 0.262)], c));
+        fils.add(lead([V(0.222, -0.163, -0.22), V(0.245, -0.12, 0.0), V(0.245, -0.07, 0.2), V(0.1 + dx, CARTE_Y, 0.258), V(0.05 + dx, CARTE_Y, 0.262)], c));
       });
       cassette.add(bouton);
       batGroup.add(cassette);
@@ -1520,14 +1537,18 @@ function initDrone3DViewer() {
       const body = angLoft(bodyKeys, shellMain(true), [glass, shellMain(true)]);
       body.userData.isBody = true;
       coque.add(body);
-      const imp = (nom, grp, mat, part, pos) => load([`assets/models/${nom}.glb`], (m) => {
+      // chaque pièce imprimée a son porte-pièce, créé tout de suite : le montage peut la déplacer avant qu'elle soit chargée
+      const imp = (nom, grp, mat, part, pos, titre) => {
         const h = new THREE.Group();
         if (pos) h.position.copy(pos);
-        h.add(habiller(m, mat));
+        if (titre) nommer(h, titre);
         grp.add(h);
-        attachInteractiveMeshes(grp, part);
+        load([`assets/models/${nom}.glb`], (m) => {
+          h.add(habiller(m, mat));
+          attachInteractiveMeshes(grp, part);
+        });
         return h;
-      });
+      };
       const matCapot = shellMain();
       load(["assets/models/imp_capot.glb"], (m) => {
         body.children.forEach((c) => { c.visible = false; });
@@ -1535,21 +1556,21 @@ function initDrone3DViewer() {
         attachInteractiveMeshes(coque, "coque");
       });
       const noir = shellAccent();
-      imp("imp_fond", fondG, noir, "fond");
-      imp("imp_menton", fondG, noir, "fond");
-      [-0.18, 0.18].forEach((x) => imp("imp_rail", fondG, noir, "fond", V(x, SHB, -0.255)));
-      // passe-bras en TPU, en deux moitiés serrées entre capot et fond
+      imp("imp_fond", fondG, noir, "fond", null, "Fond de coque");
+      pieces.menton = imp("imp_menton", fondG, noir, "fond", null, "Menton");
+      pieces.rails = [-0.18, 0.18].map((x) => imp("imp_rail", fondG, noir, "fond", V(x, SHB, -0.255), "Rail de la cassette"));
+      // passe-bras en TPU, en deux moitiés serrées entre capot et fond (posées avec le fond, autour des bras)
       const tpu = shellMat(new THREE.MeshStandardMaterial({ color: 0x121214, roughness: 0.85 }));
-      [0, 1, 2, 3].forEach((i) => {
-        imp(`imp_passe_bras_${i}_haut`, coque, tpu, "coque");
-        imp(`imp_passe_bras_${i}_bas`, fondG, tpu, "fond");
-      });
+      pieces.pbBas = [0, 1, 2, 3].map((i) => imp(`imp_passe_bras_${i}_bas`, fondG, tpu, "fond", null, "Passe-bras en TPU (moitié basse)"));
+      pieces.pbHaut = [0, 1, 2, 3].map((i) => imp(`imp_passe_bras_${i}_haut`, fondG, tpu, "fond", null, "Passe-bras en TPU (moitié haute)"));
       // hublots : disque de polycarbonate 2 mm, joint, bague vissée (3 vis M2)
-      imp("imp_hublot_arriere", coque, glass, "coque");
-      imp("imp_bague_hublot_arriere", coque, noir, "coque");
-      imp("imp_hublot_sol", fondG, glass, "fond");
-      imp("imp_bague_hublot_sol", fondG, noir, "fond");
-      imp("imp_vis_hublots", coque, new THREE.MeshStandardMaterial({ color: 0x9a9ea4, metalness: 0.9, roughness: 0.3 }), "coque");
+      const inox = new THREE.MeshStandardMaterial({ color: 0x9a9ea4, metalness: 0.9, roughness: 0.3 });
+      pieces.hublotAr = imp("imp_hublot_arriere", coque, glass, "coque", null, "Hublot arrière (polycarbonate 2 mm)");
+      pieces.bagueAr = imp("imp_bague_hublot_arriere", coque, noir, "coque", null, "Bague du hublot arrière");
+      pieces.visAr = imp("imp_vis_hublot_arriere", coque, inox, "coque", null, "Vis M2 du hublot arrière");
+      pieces.hublotSol = imp("imp_hublot_sol", fondG, glass, "fond", null, "Hublot sol (polycarbonate 2 mm)");
+      pieces.bagueSol = imp("imp_bague_hublot_sol", fondG, noir, "fond", null, "Bague du hublot sol");
+      pieces.visSol = imp("imp_vis_hublot_sol", fondG, inox, "fond", null, "Vis M2 du hublot sol");
       // socle du LiDAR : assez haut pour que son plan de balayage passe au-dessus du radiateur
       const socle = new THREE.Group();
       socle.position.set(0, ROOF, LIDAR_Z);
@@ -1557,6 +1578,7 @@ function initDrone3DViewer() {
       socleFb.position.y = 0.03;
       socle.add(socleFb);
       load(["assets/models/imp_socle_lidar.glb"], (m) => replaceContent(socle, habiller(m, noir), "coque"));
+      pieces.socle = nommer(socle, "Socle du LiDAR");
       // prise Molex de la cassette, dans le menton
       const yCarte = batGroup.position.y - 0.045;
       const molex = new THREE.Group();
@@ -1565,7 +1587,10 @@ function initDrone3DViewer() {
       load(["assets/models/molex_poweredge.glb"], (m) => replaceContent(molex, m, "fond"));
       const pcbBaie = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.07, 0.01), new THREE.MeshStandardMaterial({ color: 0x1b5e3a, roughness: 0.5 }));
       pcbBaie.position.set(0, yCarte, 0.425);
-      fondG.add(molex, pcbBaie);
+      const prise = nommer(new THREE.Group(), "Prise Molex de la cassette");
+      prise.add(molex, pcbBaie);
+      fondG.add(prise);
+      pieces.prise = prise;
       registerPart(DRONE_PARTS.find((p) => p.id === "fond"), fondG);
       // presse-étoupes : écrou hexagonal + dôme, le câble passe au centre
       const presse = (pos, axe, d = 12) => {
@@ -1603,6 +1628,9 @@ function initDrone3DViewer() {
       pad.position.set(0, piHaut + 0.003, -0.02);
       radiateur.add(pont, pad);
       radiateur.position.z = 0.0;
+      presses.forEach((g, i) => nommer(g, i ? "Presse-étoupe M8 (antenne)" : "Presse-étoupe M12 (LiDAR)"));
+      pieces.presses = presses;
+      pieces.radiateur = nommer(radiateur, "Radiateur");
       coque.add(...presses, socle, radiateur);
       registerPart(DRONE_PARTS.find((p) => p.id === "coque"), coque);
     }
@@ -1696,6 +1724,109 @@ function initDrone3DViewer() {
     cablesGroup = cables;
     droneRoot.add(cables);
 
+    // ---------- montage pièce par pièce : ordre réel, trajectoire, fixation ----------
+    // construit au lancement du montage : certaines pièces (chapeau du LiDAR) n'existent qu'une fois leur modèle chargé
+    constructeurEtapes = () => {
+      const pg = partGroups;
+      const bas = V(0, -1, 0), haut = V(0, 1, 0);
+      const vis = (pts, n, d = 3, L = 0.06) => pts.map((p) => ({ p, n, d, L }));
+      // pièce entière : elle arrive le long de son décalage d'éclaté (raccourci s'il est grand)
+      const bloc = (id, off) => {
+        const g = pg[id];
+        if (!g) return null;
+        const o = off || g.userData.explodeOffset.clone();
+        if (o.length() < 0.05) o.set(0, 0.5, 0);
+        if (o.length() > 1.1) o.setLength(1.1);
+        return { o: g, off: o };
+      };
+      const sous = (obj, off, extra = {}) => (obj ? { o: obj, off, ...extra } : null);
+      const armBottom = geo.armTop - (cadSize === 10 ? 0.04 : 0.033);
+      // 4 vis M3 sous chaque moteur (entraxe 16 mm)
+      const visMoteurs = [];
+      motorMounts.forEach((m) => [-1, 1].forEach((a) => [-1, 1].forEach((b) => visMoteurs.push(V(m.x + a * 0.053, armBottom, m.z + b * 0.053)))));
+      // vis calculées sur la pièce posée : 4 en carré sur le dessus, ou aux coins
+      const visCarre = (id, demi, d = 3) => () => {
+        const b = boiteDans(pg[id], droneRoot), c = b.getCenter(V(0, 0, 0));
+        return vis([[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([a, k]) => V(c.x + a * demi, b.max.y, c.z + k * demi)), haut, d, 0.05);
+      };
+      const visCoins = (id, retrait, d = 3) => () => {
+        const b = boiteDans(pg[id], droneRoot);
+        return vis([[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([a, k]) => V(
+          a < 0 ? b.min.x + retrait : b.max.x - retrait, b.max.y, k < 0 ? b.min.z + retrait : b.max.z - retrait)), haut, d, 0.05);
+      };
+      const visLidar = () => {
+        const b = boiteDans(pg.lidar, droneRoot), c = b.getCenter(V(0, 0, 0));
+        return vis([0, 1, 2, 3].map((k) => V(c.x + 0.095 * Math.cos(Math.PI / 4 + k * Math.PI / 2), b.min.y, c.z + 0.095 * Math.sin(Math.PI / 4 + k * Math.PI / 2))), bas, 2.5, 0.04);
+      };
+      const E = [];
+      const etape = (nom, action, objs, extra = {}) => {
+        const o = objs.filter(Boolean);
+        if (o.length) E.push({ nom, action, objs: o, ...extra });
+      };
+      const P = pieces;
+      if (etanche) {
+        const W = (z) => keyAt(bodyKeys, z).W;
+        const axeAr = V(0, -0.408, -0.913);
+        etape("Fond de coque", "posé sur l'établi", [bloc("fond", V(0, -0.5, 0))]);
+        etape("Rails de la cassette", "vissés sous le fond (6 vis M3 fraisées)", P.rails.map((r) => sous(r, V(0, -0.35, 0))),
+          { vis: vis([-0.18, 0.18].flatMap((x) => [-0.655, -0.255, 0.145].map((z) => V(x, SHB - 0.02, z))), bas, 3, 0.05), repere: pg.fond });
+        etape("Menton", "vissé sous le fond (4 vis M3)", [sous(P.menton, V(0, -0.35, 0))],
+          { vis: vis([-0.125, 0.125].flatMap((x) => [0.31, 0.63].map((z) => V(x, SHB - 0.015, z))), bas), repere: pg.fond });
+        etape("Hublot sol", "disque de polycarbonate posé dans son logement, sur son joint", [sous(P.hublotSol, V(0, -0.3, 0))]);
+        etape("Bague du hublot sol", "serrée par 3 vis M2", [sous(P.bagueSol, V(0, -0.35, 0)), sous(P.visSol, V(0, -0.5, 0), { visser: true })]);
+        etape("Prise Molex", "clipsée dans le menton, par l'intérieur", [sous(P.prise, V(0, 0.4, 0))], { clip: true });
+        etape("Passe-bras du bas (×4)", "posés dans les encoches du fond", P.pbBas.map((o) => sous(o, V(0, 0.3, 0))), { clip: true });
+        etape("Châssis carbone", "posé dans le fond, vissé sur les 4 pions (M3)", [bloc("frame", V(0, 0.7, 0))],
+          { vis: vis([-0.1, 0.1].flatMap((x) => [-0.2, 0.2].map((z) => V(x, SHB, z))), bas, 3, 0.07) });
+        etape("Moteurs", "vissés sous les bras (4 vis M3 chacun)", [bloc("propulsion")], { vis: vis(visMoteurs, bas, 3, 0.04) });
+        etape("Contrôleur de vol", "empilé sur les entretoises, serré par 4 vis M3", [bloc("stack", V(0, 0.6, 0))], { vis: visCarre("stack", 0.1) });
+        etape("Raspberry Pi 5", "vissé sur ses entretoises laiton (4 vis M2,5)", [bloc("pi5", V(0, 0.7, 0))], { vis: visCoins("pi5", 0.03, 2.5) });
+        etape("Caméra sol", "clipsée dans son support, nappe branchée", [bloc("cam_nadir", V(0, -0.5, 0.2))], { clip: true });
+        etape("Caméra arrière", "clipsée dans son support imprimé", [bloc("cam_rear", V(0, 0.2, -0.6))], { clip: true });
+        etape("Module GPS", "clipsé sur son mât", [bloc("gps", V(0, 0.7, -0.3))], { clip: true });
+        etape("Récepteur de radiocommande", "branché sur le contrôleur de vol", [bloc("elrs")], { clip: true });
+        etape("Convertisseur 5 V", "collé sur la plaque (adhésif double face)", [bloc("bec")], { clip: true });
+        etape("Radio LoRa", "vissée sur ses entretoises (4 vis M2)", [bloc("lora")], { vis: visCoins("lora", 0.02, 2) });
+        etape("Câblage", "batterie, moteurs, caméras et radios branchés", [sous(cablesGroup, V(0, 0, 0))]);
+        etape("Passe-bras du haut (×4)", "posés sur les bras", P.pbHaut.map((o) => sous(o, V(0, 0.3, 0))), { clip: true });
+        etape("Capot", "préparé à côté, avant de le fermer", [bloc("coque", V(0, 1.0, 0))], { parque: true });
+        const vueArriere = V(0.55, 0.1, -1);
+        etape("Hublot arrière", "disque de polycarbonate posé sur son joint", [sous(P.hublotAr, axeAr.clone().multiplyScalar(0.3))], { vue: vueArriere });
+        etape("Bague du hublot arrière", "serrée par 3 vis M2", [sous(P.bagueAr, axeAr.clone().multiplyScalar(0.42)), sous(P.visAr, axeAr.clone().multiplyScalar(0.6), { visser: true })], { vue: vueArriere });
+        etape("Presse-étoupes", "vissés dans le toit (M12) et le flanc (M8)", (P.presses || []).map((g, i) => sous(g, i ? V(-0.3, 0, 0) : V(0, 0.3, 0), { tourner: true })));
+        etape("Socle du LiDAR", "vissé par l'intérieur (3 vis M3)", [sous(P.socle, V(0, 0.35, 0))],
+          { vis: vis([0, 1, 2].map((k) => V(0.075 * Math.cos(2 * Math.PI * k / 3), ROOF - 0.01, LIDAR_Z + 0.075 * Math.sin(2 * Math.PI * k / 3))), bas, 3, 0.05), repere: pg.coque });
+        etape("Radiateur", "vissé sur le toit, pad thermique contre le Pi (4 vis M3)", [sous(P.radiateur, V(0, 0.4, 0))],
+          { vis: vis([-0.15, 0.15].flatMap((x) => [-0.19, 0.19].map((z) => V(x, ROOF + 0.012, z))), haut, 3, 0.04), repere: pg.coque });
+        etape("Capot fermé", "la lèvre du fond entre dans la feuillure, 6 vis M3 par-dessous", [{ o: pg.coque }],
+          { vis: vis([-0.62, -0.05, 0.6].flatMap((z) => [-1, 1].map((sx) => V(sx * (W(z) - 0.034), SHB, z))), bas, 3, 0.09) });
+        etape("LiDAR", "vissé sur son socle (4 vis M2,5)", [bloc("lidar", V(0, 0.6, 0))], { vis: visLidar, elev: 0.4 });
+        etape("Chapeau du LiDAR", "clipsé au-dessus", [sous(P.chapeau, V(0, 0.35, 0))], { clip: true });
+        etape("Cassette", "bac préparé à côté", [{ o: pg.battery, off: batterySwapOffset(1) }], { parque: true });
+        etape("Pack 6S2P", "posé dans le bac, branché à la languette", [sous(P.pack, V(0, 0.45, 0)), sous(P.fils, V(0, 0.45, 0))]);
+        etape("Couvercle de cassette", "vissé (4 vis M3)", [sous(P.couvercle, V(0, 0.35, 0))],
+          { vis: vis([-0.24, 0.24].flatMap((x) => [-0.68, 0.2].map((z) => V(x, SHB - 0.02 - pg.battery.userData.basePos.y, z))), haut, 3, 0.04), repere: pg.battery });
+        etape("Cassette", "glissée sur les rails jusqu'au déclic de la prise", [{ o: pg.battery, via: [batterySwapOffset(0.55)] }], { clip: true, vue: V(1, 0.15, -0.6) });
+        etape("Pieds d'atterrissage", "emboîtés sous les bras", [bloc("legs")], { clip: true });
+      } else {
+        etape("Châssis carbone", "plaques et bras assemblés", [bloc("frame", V(0, 0.5, 0))]);
+        etape("Moteurs", "vissés sur les bras (4 vis M3 chacun)", [bloc("propulsion")], { vis: vis(visMoteurs, bas, 3, 0.04) });
+        etape("Contrôleur de vol", "empilé sur les entretoises, serré par 4 vis M3", [bloc("stack")], { vis: visCarre("stack", 0.1) });
+        etape("Raspberry Pi 5", "vissé sur ses entretoises laiton (4 vis M2,5)", [bloc("pi5")], { vis: visCoins("pi5", 0.03, 2.5) });
+        etape("LiDAR", "vissé sur la plaque (4 vis M2,5)", [bloc("lidar")], { vis: visLidar });
+        etape("Caméra sol", "clipsée dans son support", [bloc("cam_nadir")], { clip: true });
+        etape("Caméra arrière", "clipsée dans son support imprimé", [bloc("cam_rear")], { clip: true });
+        etape("Module GPS", "clipsé sur son mât", [bloc("gps")], { clip: true });
+        etape("Récepteur de radiocommande", "branché sur le contrôleur de vol", [bloc("elrs")], { clip: true });
+        etape("Convertisseur 5 V", "collé sur la plaque", [bloc("bec")], { clip: true });
+        etape("Radio LoRa", "vissée sur ses entretoises (4 vis M2)", [bloc("lora")], { vis: visCoins("lora", 0.02, 2) });
+        etape("Batterie", "sanglée sous le châssis", [bloc("battery"), strapRef && strapRef.children.length ? { o: strapRef, off: pg.battery.userData.explodeOffset.clone().setLength(Math.min(1.1, pg.battery.userData.explodeOffset.length())) } : null], { clip: true });
+        etape("Câblage", "tout est branché", [sous(cablesGroup, V(0, 0, 0))]);
+        etape("Pieds d'atterrissage", "emboîtés sous les bras", [bloc("legs")], { clip: true });
+      }
+      return E;
+    };
+
     applyExplodeState(explodeFactor);
     renderPartsSidebar();
     ["btn-shell-view", "btn-shell-color"].forEach((id) => {
@@ -1704,32 +1835,260 @@ function initDrone3DViewer() {
     });
   }
 
-  // la radiocommande reste au sol : elle ne fait pas partie du montage
-  const assemblyOrder = () => (etanche ? ORDER_FERME : DRONE_PARTS.map((p) => p.id)).filter((id) => partGroups[id] && id !== "radio");
 
   function applyExplodeState(factor) {
-    const order = assemblyOrder();
     DRONE_PARTS.forEach((p) => {
       const grp = partGroups[p.id];
       if (!grp) return;
-      const idx = order.indexOf(p.id);
-
-      let localFactor = factor;
-      if (assemblyAnimActive) {
-        const mountedRatio = Math.max(0, Math.min(1, assemblyStepProgress - idx));
-        localFactor = 1 - mountedRatio;
-      }
-
-      grp.position.copy(grp.userData.basePos).addScaledVector(grp.userData.explodeOffset, localFactor);
+      grp.position.copy(grp.userData.basePos).addScaledVector(grp.userData.explodeOffset, factor);
       if (p.id === "battery") grp.position.add(batterySwapOffset(batterySwap));
     });
 
     guideLines.forEach((line) => {
-      line.visible = factor > 0.04 || assemblyAnimActive;
+      line.visible = factor > 0.04 && !isole;
     });
     // les câbles relient des pièces fixes : on ne les montre que drone monté
-    if (cablesGroup) cablesGroup.visible = factor < 0.02 && !assemblyAnimActive;
+    if (cablesGroup) cablesGroup.visible = factor < 0.02 && !isole;
 
+  }
+
+  // ---------- montage pièce par pièce ----------
+  const acier = new THREE.MeshStandardMaterial({ color: 0x8f949a, metalness: 0.9, roughness: 0.3 });
+  const empreinteMat = new THREE.MeshStandardMaterial({ color: 0x141517, roughness: 0.6 });
+  const visTemp = [];
+  const flashs = [];
+  const D = { apparition: 0.35, trajet: 0.95, vis: 1.0, clip: 0.45, pose: 0.25, pause: 0.35 };
+  const clamp01 = (t) => Math.max(0, Math.min(1, t));
+  const easeIO = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  const easeBack = (t) => 1 + 2.70158 * Math.pow(t - 1, 3) + 1.70158 * Math.pow(t - 1, 2);
+  const sansHalo = (m) => m === mats.fovCone || m === mats.lidarSweep || m === mats.guideLine;
+
+  // boîte des maillages d'une pièce (sans les cônes de visée ni les vitres), dans le repère donné
+  const _inv = new THREE.Matrix4(), _b = new THREE.Box3();
+  function boiteDans(obj, repere) {
+    obj.updateMatrixWorld(true);
+    if (repere) repere.updateMatrixWorld(true);
+    const box = new THREE.Box3();
+    if (repere) _inv.copy(repere.matrixWorld).invert();
+    obj.traverse((o) => {
+      if (!o.isMesh || !o.geometry || sansHalo(o.material)) return;
+      if (o.material && o.material.transparent && o.material.opacity < 0.5 && !o.material.userData.coque) return;
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      _b.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+      if (repere) _b.applyMatrix4(_inv);
+      box.union(_b);
+    });
+    return box;
+  }
+
+  function creerVis(d, L) {
+    const s = d / 3;
+    const g = new THREE.Group();
+    const tete = new THREE.Mesh(new THREE.CylinderGeometry(0.018 * s, 0.018 * s, 0.02 * s, 18), acier);
+    tete.position.y = 0.01 * s;
+    const empreinte = new THREE.Mesh(new THREE.CylinderGeometry(0.008 * s, 0.008 * s, 0.003, 6), empreinteMat);
+    empreinte.position.y = 0.02 * s + 0.0005;
+    const tige = new THREE.Mesh(new THREE.CylinderGeometry(0.0098 * s, 0.0098 * s, L, 10), acier);
+    tige.position.y = -L / 2;
+    g.add(tete, empreinte, tige);
+    return g;
+  }
+
+  function flash(centre, rayon) {
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 48), new THREE.MeshBasicMaterial({ color: 0x2f8a4c, transparent: true, opacity: 0.8, depthTest: false, side: THREE.DoubleSide }));
+    m.position.copy(centre);
+    m.renderOrder = 10;
+    m.userData = { t: 0, r: Math.max(0.08, rayon) };
+    scene.add(m);
+    flashs.push(m);
+  }
+
+  let montage = null;
+  const majBoutonsMontage = () => {
+    const b = document.getElementById("btn-3d-assemble");
+    if (b) b.textContent = montage ? "Arrêter le montage" : "Voir le montage";
+    const n = document.getElementById("btn-montage-suivant");
+    if (n) n.hidden = !montage;
+  };
+
+  function demarrerMontage() {
+    etapesMontage = constructeurEtapes();
+    if (!etapesMontage.length) return;
+    selectPart(null);
+    batterySwap = batterySwapTarget = 0;
+    explodeFactor = targetExplode = 0;
+    applyExplodeState(0);
+    const etats = new Map();
+    etapesMontage.forEach((e) => e.objs.forEach((s) => {
+      if (!etats.has(s.o)) etats.set(s.o, { pos: s.o.position.clone(), quat: s.o.quaternion.clone(), scale: s.o.scale.clone(), visible: s.o.visible });
+    }));
+    etats.forEach((st, o) => { o.visible = false; o.userData.mParque = null; });
+    guideLines.forEach((l) => { l.visible = false; });
+    montage = { i: 0, t: 0, init: false, etats, focus: null };
+    assemblyAnimActive = true;
+    controls.enabled = false;
+    majBoutonsMontage();
+  }
+
+  function finirMontage(message = "Montage terminé") {
+    if (!montage) return;
+    montage.etats.forEach((st, o) => {
+      o.position.copy(st.pos); o.quaternion.copy(st.quat); o.scale.copy(st.scale); o.visible = st.visible;
+    });
+    visTemp.splice(0).forEach((v) => v.parent && v.parent.remove(v));
+    flashs.splice(0).forEach((f) => scene.remove(f));
+    montage = null;
+    assemblyAnimActive = false;
+    controls.enabled = true;
+    explodeFactor = targetExplode = 0;
+    applyExplodeState(0);
+    document.getElementById("cad-step-badge").textContent = message;
+    majBoutonsMontage();
+  }
+
+  const dureeEtape = (e) => (e.parque ? D.apparition + 0.5 : D.apparition + D.trajet + (e.visList && e.visList.length ? D.vis : e.clip ? D.clip : D.pose)) + D.pause;
+
+  function initEtape(e) {
+    const m = montage;
+    // vis et cadrage : calculés sur les pièces à leur place
+    e.objs.forEach((s) => {
+      const st = m.etats.get(s.o);
+      s.chemin = null;
+      const off = s.off || s.o.userData.mParque || new THREE.Vector3();
+      s.chemin = [off.clone(), ...(s.via || []).map((v) => v.clone()), new THREE.Vector3()];
+      if (e.parque) s.o.userData.mParque = off.clone();
+      s.pop = !s.o.visible;
+      s.o.visible = true;
+      s.o.position.copy(st.pos).add(e.parque ? off : new THREE.Vector3());
+    });
+    e.visList = typeof e.vis === "function" ? e.vis() : e.vis || [];
+    const box = new THREE.Box3();
+    e.objs.forEach((s) => box.union(boiteDans(s.o)));
+    const c = box.isEmpty() ? new THREE.Vector3(0, 0.1, 0) : box.getCenter(new THREE.Vector3());
+    const r = box.isEmpty() ? 0.3 : box.getSize(new THREE.Vector3()).length() / 2;
+    const dessous = e.visList.some((v) => v.n.y < -0.5);
+    m.focus = { c, r, elev: e.elev ?? (e.vue ? e.vue.clone().normalize().y : dessous ? -0.24 : 0.42), theta: e.vue ? Math.atan2(e.vue.x, e.vue.z) : null };
+    // les pièces repartent à leur point de départ
+    e.objs.forEach((s) => {
+      const st = m.etats.get(s.o);
+      s.o.position.copy(st.pos).add(s.chemin[0]);
+      if (s.pop) s.o.scale.copy(st.scale).multiplyScalar(0.001);
+    });
+    const repere = e.repere || droneRoot;
+    e.visObjs = e.visList.map((v) => {
+      const g = creerVis(v.d, v.L);
+      g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.n.clone().normalize());
+      g.visible = false;
+      g.userData.v = v;
+      repere.add(g);
+      visTemp.push(g);
+      return g;
+    });
+    e.flashFait = false;
+    const total = etapesMontage.length;
+    document.getElementById("cad-step-badge").textContent = `Étape ${m.i + 1} sur ${total} : ${e.nom}, ${e.action}`;
+  }
+
+  const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _axeY = new THREE.Vector3(0, 1, 0);
+  function majMontage(dt) {
+    const m = montage;
+    const e = etapesMontage[m.i];
+    if (!m.init) { initEtape(e); m.init = true; m.t = 0; }
+    m.t += dt;
+    const tA = clamp01(m.t / D.apparition);
+    const u = e.parque ? 0 : clamp01((m.t - D.apparition) / D.trajet);
+    const k = easeIO(u);
+    e.objs.forEach((s) => {
+      const st = m.etats.get(s.o);
+      if (s.pop) s.o.scale.copy(st.scale).multiplyScalar(Math.max(0.001, easeBack(tA)));
+      const ch = s.chemin, S = ch.length - 1;
+      const x = k * S, i = Math.min(S - 1, Math.floor(x)), f = x - i;
+      _p.copy(ch[i]).lerp(ch[i + 1], f);
+      // clipsage : la pièce dépasse un peu sa place et revient, comme quand ça fait « clic »
+      if (e.clip && u > 0.8 && S > 0) {
+        const dir = ch[S].clone().sub(ch[S - 1]);
+        if (dir.lengthSq() > 1e-6) _p.addScaledVector(dir.normalize(), -0.018 * Math.sin(Math.PI * (u - 0.8) / 0.2));
+      }
+      s.o.position.copy(st.pos).add(_p);
+      if (s.tourner || s.visser) {
+        // presse-étoupes et vis : ils tournent en avançant
+        _q.setFromAxisAngle(_axeY, (1 - k) * Math.PI * 8);
+        if (s.tourner) s.o.quaternion.copy(st.quat).multiply(_q);
+      }
+    });
+    if (e.clip && !e.flashFait && u >= 0.98) {
+      e.flashFait = true;
+      flash(montage.focus.c, Math.min(0.35, montage.focus.r * 0.6));
+    }
+    // vissage : chaque vis approche, puis s'enfonce en tournant ; elles partent l'une après l'autre
+    const tV = m.t - D.apparition - D.trajet;
+    if (!e.parque && e.visObjs.length && tV > 0) {
+      const n = e.visObjs.length, ecart = Math.min(0.06, 0.45 / n);
+      e.visObjs.forEach((g, j) => {
+        const v = g.userData.v;
+        const sv = clamp01((tV - j * ecart) / (D.vis - 0.45));
+        g.visible = sv > 0;
+        const approche = easeIO(clamp01(sv / 0.35)), enfonce = clamp01((sv - 0.35) / 0.65);
+        g.position.copy(v.p).addScaledVector(v.n, approche < 1 ? v.L + 0.12 * (1 - approche) : v.L * (1 - enfonce));
+        _q.setFromAxisAngle(_axeY, enfonce * Math.PI * 10);
+        g.quaternion.setFromUnitVectors(_axeY, v.n).multiply(_q);
+      });
+    }
+    if (m.t >= dureeEtape(e)) {
+      e.objs.forEach((s) => {
+        const st = m.etats.get(s.o);
+        if (!e.parque) s.o.position.copy(st.pos);
+        s.o.scale.copy(st.scale);
+        if (s.tourner) s.o.quaternion.copy(st.quat);
+      });
+      e.visObjs.forEach((g) => { g.visible = true; g.position.copy(g.userData.v.p); });
+      m.i += 1;
+      m.init = false;
+      if (m.i >= etapesMontage.length) finirMontage();
+    }
+  }
+
+  function majFlashs(dt) {
+    for (let i = flashs.length - 1; i >= 0; i--) {
+      const f = flashs[i];
+      f.userData.t += dt / 0.5;
+      const t = f.userData.t;
+      f.scale.setScalar(f.userData.r * (0.8 + 0.7 * t));
+      f.material.opacity = 0.8 * (1 - t);
+      f.lookAt(camera.position);
+      if (t >= 1) { scene.remove(f); flashs.splice(i, 1); }
+    }
+  }
+
+  // ---------- pièce isolée : seule à l'écran, cadrée, zoom libre ----------
+  let isole = null;
+  let eclatEnAttente = null;
+  const visibleDansScene = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };
+  function cadrer(obj) {
+    if (!isole) return;
+    const b = boiteDans(obj);
+    if (b.isEmpty()) return;
+    const c = b.getCenter(new THREE.Vector3());
+    const r = Math.max(0.05, b.getSize(new THREE.Vector3()).length() / 2);
+    const vfov = THREE.MathUtils.degToRad(camera.fov);
+    const fov = Math.min(vfov, 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect));
+    isole.c = c;
+    isole.d = Math.max(0.35, (r / Math.sin(fov / 2)) * 1.08);
+    isole.t = 0;
+    isole.depart = { c: controls.target.clone(), d: camera.position.distanceTo(controls.target) };
+  }
+  function isoler(id) {
+    isole = id ? { id } : null;
+    Object.entries(partGroups).forEach(([pid, g]) => { g.visible = !id || pid === id; });
+    if (strapRef) strapRef.visible = !id || id === "battery";
+    if (cablesGroup) cablesGroup.visible = !id && explodeFactor < 0.02;
+    guideLines.forEach((l) => { l.visible = !id && explodeFactor > 0.04; });
+    controls.enableZoom = !!id;
+    controls.enablePan = !!id;
+    controls.minDistance = id ? 0.2 : 1.65;
+    canvas.style.touchAction = id ? "none" : "pan-y";
+    if (id) cadrer(partGroups[id]);
+    else if (eclatEnAttente !== null) { targetExplode = eclatEnAttente; eclatEnAttente = null; }
   }
 
   function updateHighlights() {
@@ -1750,6 +2109,7 @@ function initDrone3DViewer() {
 
   function selectPart(partId) {
     selectedPartId = partId;
+    if (!montage) isoler(partGroups[partId] ? partId : null);
     const part = DRONE_PARTS.find((p) => p.id === partId);
 
     document.querySelectorAll("#cad-parts-list button").forEach((btn) => {
@@ -1792,15 +2152,19 @@ function initDrone3DViewer() {
   document.addEventListener("drone:progress", (e) => {
     const next = Math.max(0, Math.min(1, (e.detail - 0.12) / 0.55));
     if (assemblyAnimActive) return;
+    if (isole) { eclatEnAttente = next; return; }
     targetExplode = next;
   });
 
   document.getElementById("btn-3d-assemble")?.addEventListener("click", () => {
-    assemblyAnimActive = true;
-    assemblyStepProgress = 0;
-    explodeFactor = 1;
-    targetExplode = 0;
-    selectPart(null);
+    if (montage) finirMontage("Montage arrêté");
+    else demarrerMontage();
+  });
+  document.getElementById("btn-montage-suivant")?.addEventListener("click", () => {
+    if (!montage) return;
+    if (!montage.init) majMontage(0);
+    const e = etapesMontage[montage.i];
+    majMontage(Math.max(0, dureeEtape(e) - montage.t));
   });
 
   document.getElementById("btn-shell-view")?.addEventListener("click", (e) => {
@@ -1824,6 +2188,7 @@ function initDrone3DViewer() {
 
   document.querySelectorAll(".cad-size-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
+      finirMontage("");
       cadSize = Number(btn.dataset.cadSize);
       batterySwap = batterySwapTarget = 0;
       etanche = btn.dataset.etanche === "1";
@@ -1833,6 +2198,7 @@ function initDrone3DViewer() {
     });
   });
 
+  const nomSousPiece = (o) => { for (let x = o; x && !x.userData.basePos; x = x.parent) if (x.userData.nomPiece) return x; return null; };
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   let downPos = { x: 0, y: 0 };
@@ -1842,10 +2208,11 @@ function initDrone3DViewer() {
     pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(pointer, camera);
-    const hits = raycaster.intersectObjects(selectableMeshes, false);
+    const hits = raycaster.intersectObjects(selectableMeshes, false).filter((h) => visibleDansScene(h.object));
 
     if (hits.length > 0 && hits[0].object.userData.partId) {
       const partId = hits[0].object.userData.partId;
+      const sousPiece = isole ? nomSousPiece(hits[0].object) : null;
       if (hoveredPartId !== partId) {
         hoveredPartId = partId;
         updateHighlights();
@@ -1854,7 +2221,7 @@ function initDrone3DViewer() {
       if (tooltip) {
         const part = DRONE_PARTS.find((p) => p.id === partId);
         if (part) {
-          tooltip.textContent = part.name;
+          tooltip.textContent = sousPiece ? sousPiece.userData.nomPiece : part.name;
           tooltip.style.left = `${e.clientX - rect.left}px`;
           tooltip.style.top = `${e.clientY - rect.top}px`;
           tooltip.classList.remove("hidden");
@@ -1886,9 +2253,19 @@ function initDrone3DViewer() {
     pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(pointer, camera);
-    const hits = raycaster.intersectObjects(selectableMeshes, false);
+    const hits = raycaster.intersectObjects(selectableMeshes, false).filter((h) => visibleDansScene(h.object));
     if (hits.length > 0 && hits[0].object.userData.partId) {
-      selectPart(hits[0].object.userData.partId);
+      const id = hits[0].object.userData.partId;
+      // pièce déjà isolée : on cadre l'élément cliqué (rail, menton, hublot…)
+      const sp = isole && isole.id === id ? nomSousPiece(hits[0].object) : null;
+      if (sp) {
+        cadrer(sp);
+        document.getElementById("cad-step-badge").textContent = sp.userData.nomPiece;
+      } else if (isole && isole.id === id) {
+        cadrer(partGroups[id]);
+      } else {
+        selectPart(id);
+      }
     } else {
       selectPart(null);
     }
@@ -1907,6 +2284,7 @@ function initDrone3DViewer() {
   let onScreen = false;
   new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; }).observe(wrap);
 
+  let decalVue = 0;
   let lastTime = performance.now();
   function animate(now) {
     requestAnimationFrame(animate);
@@ -1914,22 +2292,8 @@ function initDrone3DViewer() {
     lastTime = now;
     if (!onScreen) return;
 
-    if (assemblyAnimActive) {
-      const order = assemblyOrder();
-      assemblyStepProgress += dt * 1.45;
-      const stepIdx = Math.min(order.length - 1, Math.floor(assemblyStepProgress));
-      const mountedCount = Math.min(order.length, Math.floor(assemblyStepProgress) + 1);
-      document.getElementById("cad-step-badge").textContent =
-        `Pièce ${mountedCount} sur ${order.length} : ${DRONE_PARTS.find((p) => p.id === order[stepIdx]).name}`;
-      applyExplodeState(1);
-
-      if (assemblyStepProgress >= order.length) {
-        assemblyAnimActive = false;
-        explodeFactor = 0;
-        targetExplode = 0;
-        applyExplodeState(0);
-        document.getElementById("cad-step-badge").textContent = "Montage terminé";
-      }
+    if (montage) {
+      majMontage(dt);
     } else if (Math.abs(batterySwap - batterySwapTarget) > 0.001) {
       batterySwap += Math.sign(batterySwapTarget - batterySwap) * Math.min(Math.abs(batterySwapTarget - batterySwap), dt * 0.7);
       applyExplodeState(explodeFactor);
@@ -1938,7 +2302,7 @@ function initDrone3DViewer() {
       applyExplodeState(explodeFactor);
     }
 
-    const spinSpeed = explodeFactor < 0.08 && !assemblyAnimActive ? 6.5 : 0.4;
+    const spinSpeed = explodeFactor < 0.08 && !assemblyAnimActive && !isole ? 6.5 : 0.4;
     propellers.forEach((p) => {
       p.mesh.rotation.y += p.dir * spinSpeed * dt;
     });
@@ -1952,14 +2316,51 @@ function initDrone3DViewer() {
       nadirConeMesh.material.opacity = 0.07 + 0.035 * Math.sin(now * 0.0035);
     }
 
-    // La caméra recule quand le drone s'ouvre, et sur les écrans étroits
+    majFlashs(dt);
+    // sur écran large, la pièce suivie ou isolée glisse vers la droite, hors du texte et de la fiche
+    const decalCible = (isole || montage) && camera.aspect > 1.2 ? 0.12 : 0;
+    decalVue += (decalCible - decalVue) * Math.min(1, dt * 4);
+    if (Math.abs(decalVue) > 0.001) {
+      const w = wrap.clientWidth, h = wrap.clientHeight;
+      camera.setViewOffset(w, h, -w * decalVue, 0, w, h);
+    } else if (camera.view && camera.view.enabled) camera.clearViewOffset();
     const fit = Math.max(1, 1.25 / camera.aspect) * (cadSize === 10 ? 1.18 : 1);
-    const distance = BASE_DISTANCE * fit * (1 + 0.38 * explodeFactor);
-    const ease = Math.min(1, dt * 5);
-    controls.target.y += (0.18 + 0.55 * explodeFactor - controls.target.y) * ease;
-    const offset = camera.position.clone().sub(controls.target);
-    offset.setLength(offset.length() + (distance - offset.length()) * ease);
-    camera.position.copy(controls.target).add(offset);
+    if (montage && montage.focus) {
+      // la caméra suit la pièce en cours, passe dessous quand on visse par-dessous, et tourne doucement
+      const f = montage.focus;
+      const ease = Math.min(1, dt * 2.2);
+      controls.target.lerp(f.c, ease);
+      const sph = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+      const dist = THREE.MathUtils.clamp(f.r * 3.2 + 1.3, 1.9, BASE_DISTANCE * fit * 0.95);
+      sph.radius += (dist - sph.radius) * ease;
+      sph.phi += (Math.PI / 2 - Math.asin(f.elev) - sph.phi) * ease;
+      if (f.theta === null) sph.theta += dt * 0.12;
+      else sph.theta += Math.atan2(Math.sin(f.theta - sph.theta), Math.cos(f.theta - sph.theta)) * ease;
+      camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(sph));
+      camera.lookAt(controls.target);
+    } else if (isole) {
+      // vue isolée : on glisse vers la pièce, puis l'utilisateur tourne et zoome librement
+      if (isole.c && isole.t < 1) {
+        isole.t = Math.min(1, isole.t + dt * 1.6);
+        const k = easeIO(isole.t);
+        const dir = camera.position.clone().sub(controls.target).normalize();
+        controls.target.lerpVectors(isole.depart.c, isole.c, k);
+        const d = isole.depart.d + (isole.d - isole.depart.d) * k;
+        camera.position.copy(controls.target).addScaledVector(dir, d);
+      }
+    } else {
+      // La caméra recule quand le drone s'ouvre, et sur les écrans étroits
+      const distance = BASE_DISTANCE * fit * (1 + 0.38 * explodeFactor);
+      const ease = Math.min(1, dt * 5);
+      controls.target.x += (0 - controls.target.x) * ease;
+      controls.target.z += (0 - controls.target.z) * ease;
+      controls.target.y += (0.18 + 0.55 * explodeFactor - controls.target.y) * ease;
+      const offset = camera.position.clone().sub(controls.target);
+      offset.setLength(offset.length() + (distance - offset.length()) * ease);
+      const minElev = 0.12; // retour au-dessus du sol après une vue par-dessous
+      if (offset.y < minElev * offset.length()) offset.y += (minElev * offset.length() - offset.y) * ease;
+      camera.position.copy(controls.target).add(offset);
+    }
 
     controls.update();
     renderer.render(scene, camera);

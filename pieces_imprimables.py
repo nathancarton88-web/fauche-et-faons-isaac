@@ -520,10 +520,12 @@ def main():
         g.visual = trimesh.visual.TextureVisuals(material=trimesh.visual.material.PBRMaterial(
             name="polycarbonate", baseColorFactor=[0.75, 0.82, 0.86, 0.25], alphaMode="BLEND", metallicFactor=0.0, roughnessFactor=0.05))
         g.export(os.path.join(SITE, f"imp_{nom}.glb"), include_normals=True)
-    vis = trimesh.util.concatenate([vers_tm(t) for t in ht + mtt])
-    vis.visual = trimesh.visual.TextureVisuals(material=trimesh.visual.material.PBRMaterial(
-        name="inox", baseColorFactor=[0.6, 0.62, 0.64, 1], metallicFactor=0.9, roughnessFactor=0.3))
-    vis.export(os.path.join(SITE, "imp_vis_hublots.glb"))
+    # têtes des vis M2 des bagues, une GLB par hublot (le montage du site les visse séparément)
+    for nom, tetes in (("arriere", ht), ("sol", mtt)):
+        vis = trimesh.util.concatenate([vers_tm(t) for t in tetes])
+        vis.visual = trimesh.visual.TextureVisuals(material=trimesh.visual.material.PBRMaterial(
+            name="inox", baseColorFactor=[0.6, 0.62, 0.64, 1], metallicFactor=0.9, roughnessFactor=0.3))
+        vis.export(os.path.join(SITE, f"imp_vis_hublot_{nom}.glb"), include_normals=True)
 
 
 if __name__ == "__main__":

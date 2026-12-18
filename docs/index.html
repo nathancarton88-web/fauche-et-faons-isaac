@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=26" />
+  <link rel="stylesheet" href="style.css?v=27" />
   <script type="importmap">
   {
     "imports": {
@@ -174,6 +174,7 @@
             <button type="button" class="cad-size-btn" data-cad-size="10" data-etanche="1" title="Version complète avec coque fermée">10 pouces fermé</button>
           </div>
           <button type="button" class="more-btn" id="btn-3d-assemble">Voir le montage</button>
+          <button type="button" class="more-btn" id="btn-montage-suivant" hidden>Étape suivante</button>
           <button type="button" class="more-btn" id="btn-shell-view" aria-pressed="false" hidden>Voir l'intérieur</button>
           <button type="button" class="more-btn" id="btn-shell-color" hidden>Coque noire</button>
           <p class="cad-step" id="cad-step-badge" aria-live="polite"></p>
@@ -186,6 +187,7 @@
           <h3 id="cad-part-title"></h3>
           <p class="part-specs" id="cad-part-specs"></p>
           <p id="cad-part-desc"></p>
+          <p class="part-hint">Faites glisser pour tourner autour, molette ou pincement pour zoomer. Cliquez sur un élément de la pièce pour le cadrer.</p>
           <button type="button" class="more-btn" id="btn-battery-swap" hidden>Retirer la batterie</button>
         </aside>
       </div>
@@ -253,6 +255,6 @@
     <div id="yt-container"></div>
   </dialog>
 
-  <script type="module" src="app.js?v=39"></script>
+  <script type="module" src="app.js?v=40"></script>
 </body>
 </html>
