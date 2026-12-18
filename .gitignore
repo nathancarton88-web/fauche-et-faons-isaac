@@ -42,3 +42,5 @@ entrainements/etude_dataset/diagnostic_val.yaml
 !docs/assets/*.mp4
 
 !docs/assets/*.mp4
+outils/node_modules/
+outils/package-lock.json

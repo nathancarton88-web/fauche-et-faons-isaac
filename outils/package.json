@@ -1,0 +1,12 @@
+{
+  "name": "fauche-faons-outils",
+  "private": true,
+  "type": "module",
+  "description": "Compression des modèles 3D du site",
+  "dependencies": {
+    "@gltf-transform/core": "^4",
+    "@gltf-transform/extensions": "^4",
+    "@gltf-transform/functions": "^4",
+    "meshoptimizer": "^0.22"
+  }
+}

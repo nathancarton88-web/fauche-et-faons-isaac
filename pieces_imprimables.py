@@ -26,6 +26,8 @@ U = 0.0066                # unités du site par millimètre
 BELLY, DECK, ARM_TOP = -0.019, 0.23, 0.043
 SHB = BELLY - 0.028       # fond de la coque
 ROOF = 0.44
+# radiateur du toit : semelle 60,6 x 63,6 mm (ailettes au centre, rebords de 6 mm sur les côtés pour les vis)
+RAD_VIS = [(sx * 0.181, sz * 0.17) for sx in (-1, 1) for sz in (-1, 1)]
 LIDAR_Z = -0.42
 PAROI = 1.6 * U
 Y_JOINT = 0.0255          # plan de joint capot / fond : à mi-épaisseur des bras
@@ -42,6 +44,11 @@ BODY = [
     dict(z=0.84, W=0.11, T=0.2, B=BELLY - 0.008, uh=0.08),
 ]
 BODY_OPT = dict(rayon=0.03, nez=0.12, queue=0.04, fNez=0.35, fQueue=0.88)
+
+# verrou de cassette : languette (dans la cassette) et gâche (sous la queue de la coque)
+CAS_ARRIERE = -0.865          # face arrière de la cassette (allongée de 12 mm pour loger le verrou)
+VERROU_Z = -0.7735            # axe de la languette, cassette en place
+GACHE_VIS = [(-0.033, -0.797), (0.033, -0.797)]
 
 # caméra arrière : objectif et axe (repère du site), d'après rearGroup et l'inclinaison de 24°
 CAM_AR_LENTILLE = np.array([0.0, 0.0847, -0.834])
@@ -347,6 +354,12 @@ def coque():
     MENTON_VIS = [(sx * 0.125, z) for sx in (-1, 1) for z in (0.31, 0.63)]
     for x, z in MENTON_VIS:
         bossages = bossages + cyl((x, SHB + 0.02, z), 3.6 * U, 0.04)
+    # bossages de la gâche du verrou de cassette (2 vis M2 auto-taraudeuses), sous la queue
+    for x, z in GACHE_VIS:
+        bossages = bossages + (cyl((x, SHB + 0.02, z), 1.9 * U, 0.04) ^ ext)
+    # bossages des inserts M3 du radiateur, sous le toit (trous borgnes : rien ne traverse la coque)
+    for x, z in RAD_VIS:
+        bossages = bossages + (cyl((x, ROOF - 0.022, z), 3.8 * U, 0.044) ^ ext)
     peau = peau + bossages
 
     # lèvre d'emboîtement (sur le fond, entre dans le capot)
@@ -361,8 +374,7 @@ def coque():
     for k in range(3):                                                               # vis du socle LiDAR
         a = 2 * np.pi * k / 3
         trous += cyl((0.075 * np.cos(a), ROOF - 0.02, LIDAR_Z + 0.075 * np.sin(a)), 1.7 * U, 0.1, seg=16)
-    x_flanc = key_at(BODY, -0.5)["W"]
-    trous += cyl((-x_flanc, 0.13, -0.5), 4.1 * U, 0.1, axe="x")                      # presse-étoupe M8 de l'antenne LoRa
+    # (l'antenne LoRa est à l'intérieur : l'ASA laisse passer le 868 MHz, un trou de moins dans la coque)
     trous += boite((0, SHB, 0.47), (0.2, 0.05, 0.36))                                # ouverture du menton
     for x, z in pos_bossages:                                                        # inserts (haut) / vis (bas)
         trous += cyl((x, Y_JOINT + 0.025, z), 2.0 * U, 0.05, seg=20)
@@ -370,6 +382,10 @@ def coque():
         trous += cyl((x, SHB + 0.01, z), 3.1 * U, 0.024, seg=20)
     for x, z in RAILS + MENTON_VIS:                                                  # inserts M3 (par-dessous)
         trous += cyl((x, SHB + 0.015, z), 2.0 * U, 0.03, seg=16)
+    for x, z in GACHE_VIS:                                                           # avant-trous M2 de la gâche
+        trous += cyl((x, SHB + 0.015, z), 0.8 * U, 0.03, seg=12)
+    for x, z in RAD_VIS:                                                             # inserts M3 du radiateur, posés par le dessus
+        trous += cyl((x, ROOF - 0.0185, z), 2.0 * U, 0.039, seg=16)
     for x, z in PIONS:                                                               # vis M3 des pions
         trous += cyl((x, (SHB + BELLY) / 2, z), 1.7 * U, 0.1, seg=16)
         trous += cyl((x, SHB + 0.01, z), 3.1 * U, 0.024, seg=16)
@@ -421,10 +437,11 @@ def cassette():
 
     def k(z, d=0):
         return dict(z=z, W=0.285, T=top - d, B=bot + d, ct=0.014, cb=0.03, uh=0.04)
-    keys = [k(-0.785, 0.012), k(-0.77), k(0.262), k(0.285, 0.03)]
+    za = CAS_ARRIERE
+    keys = [k(za, 0.012), k(za + 0.015), k(0.262), k(0.285, 0.03)]
     o = dict(rayon=0.025, nez=0.03, queue=0.03, fNez=0.8, fQueue=0.8)
     ext = loft(keys, o, stations=60)
-    inte = loft(keys, o, retrait=PAROI, z0=-0.785 + PAROI, z1=0.285 - PAROI, stations=60)
+    inte = loft(keys, o, retrait=PAROI, z0=za + PAROI, z1=0.285 - PAROI, stations=60)
     peau = ext - inte
     # le dessus (gorges des rails) fait partie du bac ; le couvercle ferme le dessous : ses vis ne gênent pas les rails
     y_couv = bot + 0.012
@@ -443,15 +460,188 @@ def cassette():
             bac = bac + (cyl((x, (y_couv + top) / 2, z), 4 * U, top - y_couv) ^ ext)
             bac = bac - cyl((x, y_couv + 0.012, z), 2.0 * U, 0.03, seg=20)
             couvercle = couvercle - cyl((x, bot, z), 1.7 * U, 0.05, seg=16)
-    # avant : fente de la languette ; arrière : XT60E-F, JST-XH, bouton de verrou
+    # avant : fente de la languette ; arrière : XT60E-F, JST-XH, bouton du verrou
     bac = bac - boite((0, -0.045, 0.28), (0.18, 0.02, 0.06))
     y_port = bot + 0.085
-    bac = bac - boite((-0.085, y_port, -0.785), (0.108, 0.106, 0.06))
+    bac = bac - boite((-0.085, y_port, za), (0.108, 0.106, 0.06))
     for sx in (-1, 1):
-        bac = bac - cyl((-0.085 + sx * 0.0865, y_port, -0.785), 1.6 * U, 0.06, axe="z", seg=16)
-    bac = bac - boite((0.125, y_port, -0.785), (0.152, 0.044, 0.06))
-    bac = bac - boite((0, top - 0.035, -0.785), (0.104, 0.038, 0.06))
+        bac = bac - cyl((-0.085 + sx * 0.0865, y_port, za), 1.6 * U, 0.06, axe="z", seg=16)
+    bac = bac - boite((0.125, y_port, za), (0.152, 0.044, 0.06))
+    # logement du verrou, derrière le pack : deux joues, une cloison avant, deux bossages pour la plaque de retenue
+    zi = za + PAROI                       # face intérieure de l'arrière
+    ytop = top - PAROI                    # dessous du dessus
+    yb = V_RETENUE[1]                     # dessus de la plaque de retenue
+    for sx in (-1, 1):
+        bac = bac + boite((sx * 0.026, (ytop + yb) / 2, (zi + V_AVANT) / 2), (0.006, ytop - yb, V_AVANT - zi + 0.002))
+        bac = bac + (cyl((sx * V_BOSS[0], (ytop + yb) / 2, V_BOSS[1]), 0.0095, ytop - yb) ^ ext)
+        bac = bac - cyl((sx * V_BOSS[0], yb + 0.015, V_BOSS[1]), 0.8 * U, 0.032, seg=12)
+    bac = bac + boite((0, (ytop + yb) / 2, V_AVANT + 0.002), (0.058, ytop - yb, 0.004))
+    # fente de la languette dans le dessus, fente du bouton dans l'arrière (course de 3 mm vers le bas)
+    bac = bac - boite((0, top, VERROU_Z), (0.041, 0.04, 0.015))
+    bac = bac - boite((0, -0.0135, za), (0.04, 0.035, 0.06))
     return bac, couvercle
+
+
+# ------------------------------------------------------------------ verrou de cassette
+# repère de la cassette (comme la batterie) ; le loquet coulisse verticalement, un ressort le pousse vers le haut
+V_AVANT = -0.763                      # cloison avant du logement (le pack commence à -0,759)
+V_BOSS = (0.036, -0.842)              # vis M2 de la plaque de retenue
+V_RETENUE = (-0.0736, -0.0616)        # plaque de retenue (bas, haut)
+V_COURSE = 0.02                       # 3 mm : la languette passe sous la face de la cassette
+
+
+def verrou_cassette():
+    """loquet : corps guidé entre les joues, languette qui sort par le dessus, bouton qui sort par l'arrière"""
+    top = SHB - 0.02 - BAT_Y
+    ytop = top - PAROI
+    corps = boite((0, ytop - 0.013, VERROU_Z - 0.0065), (0.043, 0.026, 0.03))
+    langue = boite((0, (ytop + top + 0.0165) / 2, VERROU_Z), (0.038, top + 0.0165 - ytop, 0.013))
+    # chanfrein à l'avant du haut de la languette : la rampe de la gâche la repousse en douceur
+    langue = langue - demi_espace([0, 1, 1], [0, top + 0.0165, VERROU_Z + 0.0065 - 0.007], cote=+1)
+    bouton = boite((0, ytop - 0.008, (CAS_ARRIERE - 0.01 + VERROU_Z - 0.0215) / 2), (0.036, 0.012, VERROU_Z - 0.0215 - CAS_ARRIERE + 0.01))
+    picot = cyl((0, ytop - 0.026 - 0.004, VERROU_Z - 0.0065), 0.009, 0.008, seg=24)
+    return corps + langue + bouton + picot
+
+
+def plaque_verrou():
+    """plaque de retenue : ferme le logement par-dessous, porte le ressort (Ø 5 x 10 mm)"""
+    za = CAS_ARRIERE + PAROI
+    y0, y1 = V_RETENUE
+    p = boite((0, (y0 + y1) / 2, (za + V_AVANT) / 2), (0.092, y1 - y0, V_AVANT - za))
+    p = p + cyl((0, y1 + 0.004, VERROU_Z - 0.0065), 0.009, 0.008, seg=24)
+    for sx in (-1, 1):
+        p = p - cyl((sx * V_BOSS[0], (y0 + y1) / 2, V_BOSS[1]), 1.1 * U, 0.03, seg=16)
+    return p
+
+
+def gache_verrou():
+    """gâche vissée sous la queue de la coque : rampe côté arrière, face d'arrêt verticale côté avant"""
+    z0, z1 = -0.806, -0.785
+    g = boite((0, SHB - 0.008, (z0 + z1) / 2), (0.1, 0.016, z1 - z0))
+    # rampe : de 0,6 mm sous la coque à l'arrière jusqu'au bas de la dent (2,4 mm), sur 2 mm
+    g = g - demi_espace([0, -0.014, -0.012], [0, SHB - 0.004, z0], cote=+1)
+    for x, z in GACHE_VIS:
+        g = g - cyl((x, SHB - 0.01, z), 1.1 * U, 0.03, seg=16)
+        # fraisure : tête M2 noyée dans la rampe (la rampe fait 1,8 mm d'épaisseur à cet endroit)
+        frais = mf.Manifold.cylinder(1.1 * U + 0.0004, 1.9 * U + 0.0004, 1.0 * U, 24).rotate([-90, 0, 0])
+        g = g - frais.translate([x, SHB - 0.0117 - 0.0004, z])
+    return g
+
+
+# ------------------------------------------------------------------ supports (châssis 10 pouces)
+# relevés sur le modèle du châssis (coupes horizontales des plaques, repère du site)
+PLAQUE_HAUT, PLAQUE_BAS = 0.230, -0.020             # dessus de la plaque du haut, dessous de la plaque du bas
+ENTRETOISES_AR = [(-0.0791, -0.7277), (0.0791, -0.7277)]
+ENTRETOISES_AV = [(-0.1307, 0.5744), (0.1307, 0.5744)]
+R_ENTRETOISE = 0.025                                 # entretoises de 7,6 mm sur angles
+GPS_Z, GPS_FENTE = -0.625, 0.0494                    # trou Ø 10 + deux fentes M2,5 de la plaque du haut
+NADIR = np.array([0.0, BELLY - 0.037, 0.54])         # repère de la caméra sol
+ARRIERE = np.array([0.0, 0.1, -0.806])               # repère de la caméra arrière (reculée de 1 mm : entretoises)
+TILT = np.pi / 2 - 0.42
+TROUS_CAM = [(-0.069, -0.018), (0.069, -0.018), (-0.069, 0.066), (0.069, 0.066)]  # Camera Module 3
+LORA = np.array([0.0, DECK, -0.45])
+ANT_X = 0.22                                         # anneau de l'antenne LoRa (repère de LORA)
+MOTEUR_TROUS = [(0.072, 0), (-0.072, 0), (0, 0.072), (0, -0.072)]
+
+
+def transformer(solide, M):
+    return solide.transform(np.asarray(M)[:3, :].tolist())
+
+
+def tronc(r_bas, r_haut, y0, y1, seg=48):
+    """tronc de cône d'axe y, de y0 à y1"""
+    return mf.Manifold.cylinder(y1 - y0, r_bas, r_haut, seg).rotate([-90, 0, 0]).translate([0, y0, 0])
+
+
+def support_camera_sol():
+    """platine vissée sous la plaque du bas par les vis des deux entretoises avant ; caméra tenue par 4 vis M2"""
+    y0, y1 = 0.024, 0.037                 # repère de la caméra : la face haute touche la plaque du bas
+    ym = (y0 + y1) / 2
+    p = boite((0, ym, 0), (0.18, y1 - y0, 0.165))
+    for x, z in ENTRETOISES_AV:
+        zl = z - NADIR[2]
+        p = p + boite(((x + np.sign(x) * 0.07) / 2, ym, zl), (abs(x) - 0.07, y1 - y0, 0.052)) + cyl((x, ym, zl), 0.026, y1 - y0)
+    p = p - boite((0, ym, -0.06425), (0.144, 0.04, 0.0565))          # encoche de la prise de nappe
+    for x, z in TROUS_CAM:
+        p = p + cyl((x, (0.016 + y0) / 2 + 0.0005, z), 0.011, y0 - 0.016 + 0.001, seg=24)
+        p = p - cyl((x, 0.03, z), 0.0055, 0.05, seg=16)
+    for x, z in ENTRETOISES_AV:
+        zl = z - NADIR[2]
+        p = p - cyl((x, ym, zl), 1.75 * U, 0.05, seg=16)
+        frais = mf.Manifold.cylinder(1.3 * U + 0.0004, 2.9 * U + 0.0004, 1.6 * U, 24).rotate([-90, 0, 0])
+        p = p - frais.translate([x, y0 - 0.0004, zl])
+    return p.translate(list(NADIR))
+
+
+def support_camera_arriere():
+    """platine inclinée (24°) clipsée sur les deux entretoises arrière ; caméra tenue par les 2 vis M2 du haut,
+    son bord bas posé dans une lèvre (les trous du bas tombent sur les entretoises)"""
+    M = trimesh.transformations.translation_matrix(ARRIERE) @ rot([1, 0, 0], np.degrees(TILT))
+    a = boite((0, 0.039, -0.04), (0.176, 0.012, 0.09))                       # ailes (moitié haute)
+    a = a - boite((0, 0.039, -0.07), (0.144, 0.03, 0.068))                    # encoche de la prise de nappe
+    a = a + boite((0, 0.039, 0.0475), (0.096, 0.012, 0.085))                  # dos (passe entre les entretoises)
+    a = a + boite((0, 0.0265, 0.087), (0.07, 0.037, 0.012))                   # lèvre sous le bord bas de la carte
+    for x, z in TROUS_CAM[:2]:
+        a = a + cyl((x, 0.0265, z), 0.011, 0.014, seg=24)
+        a = a - cyl((x, 0.03, z), 0.0055, 0.05, seg=16)
+    a = transformer(a, M)
+    ey = np.array([0, np.cos(TILT), np.sin(TILT)])
+    Cp = ARRIERE + ey * 0.039
+    for x0, z0 in ENTRETOISES_AR:
+        anneau = cyl((x0, 0.1475, z0), R_ENTRETOISE + 0.0145, 0.065) - boite((x0, 0.1475, z0 + 0.03), (0.034, 0.1, 0.04))
+        pont = boite((x0, 0.1475, z0 - 0.035), (0.04, 0.065, 0.07)) ^ demi_espace(ey, Cp, cote=+1)
+        a = a + anneau + pont
+    carte = transformer(boite((0, 0.005, 0), (0.168, 0.032, 0.162)), M)
+    for x0, z0 in ENTRETOISES_AR:
+        a = a - cyl((x0, 0.1, z0), R_ENTRETOISE + 0.0008, 0.4)
+    return a - carte
+
+
+def support_lora():
+    """plateau collé sur la plaque du haut (adhésif 3M VHB) : deux barrettes femelles 1 x 18 au pas de 2,54
+    reçoivent la carte Heltec ; anneau d'antenne au bout, côté prise IPEX"""
+    e = 0.012
+    p = boite((0, e / 2, 0), (0.38, e, 0.2))
+    for z in (-0.0762, 0.0762):
+        cadre = boite((0.0106, e + 0.015, z), (0.322, 0.03, 0.0344)) - boite((0.0106, e + 0.02, z), (0.306, 0.04, 0.0184))
+        p = p + cadre
+    p = p + boite(((0.19 + ANT_X) / 2, e / 2, 0), (ANT_X - 0.19, e, 0.04))
+    p = p + (cyl((ANT_X, 0.02, 0), 0.034, 0.04) - cyl((ANT_X, 0.02, 0), 0.0235, 0.05))
+    p = p - boite((ANT_X + 0.03, 0.02, 0), (0.03, 0.05, 0.012))            # fente : l'anneau serre la gaine
+    return p.translate(list(LORA))
+
+
+def mat_gps(h):
+    """mât imprimé vissé sur les deux fentes M2,5 de la plaque du haut ; le câble descend dans le mât"""
+    p = boite((0, 0.008, 0), (2 * GPS_FENTE, 0.016, 0.052))
+    for sx in (-1, 1):
+        p = p + cyl((sx * GPS_FENTE, 0.008, 0), 0.026, 0.016)
+    p = p + tronc(0.045, 0.03, 0.016, 0.036) + cyl((0, (0.016 + 0.012 + h) / 2, 0), 0.03, 0.012 + h - 0.016)
+    p = p + tronc(0.03, 0.07, 0.012 + h - 0.04, 0.012 + h)                  # cône sous le plateau : sans support
+    plateau = boite((0, 0.018 + h, 0), (0.172, 0.012, 0.162))
+    plateau = plateau + (boite((0, 0.03 + h, 0), (0.172, 0.012, 0.162)) - boite((0, 0.03 + h, 0), (0.156, 0.02, 0.146)))
+    p = p + plateau
+    p = p - cyl((0, 0.1, 0), 0.017, 2.0)
+    for sx in (-1, 1):
+        p = p - cyl((sx * GPS_FENTE, 0.008, 0), 1.4 * U, 0.05, seg=16)
+    return p.translate([0, PLAQUE_HAUT, GPS_Z])
+
+
+def pied(y_bout):
+    """jambe en ASA vissée sous le bras par les 4 vis du moteur (repère : dessous du bras en y = 0, axe du moteur)"""
+    p = cyl((0, -0.01, 0), 0.095, 0.02)
+    p = p + tronc(0.036, 0.05, y_bout, -0.02)
+    p = p - tronc(0.023, 0.037, y_bout - 0.001, -0.0195)
+    p = p - cyl((0, -0.01, 0), 0.03, 0.05)
+    for x, z in MOTEUR_TROUS:
+        p = p - cyl((x, -0.01, z), 1.7 * U, 0.05, seg=16)
+    return p
+
+
+def patin(y_bout):
+    """patin en TPU emboîté au bout de la jambe (repère de la jambe)"""
+    p = tronc(0.036, 0.047, y_bout - 0.012, y_bout - 0.002) + cyl((0, y_bout + 0.0165, 0), 0.047, 0.037)
+    return p - cyl((0, y_bout + 0.02, 0), 0.0362, 0.04)
 
 
 # ------------------------------------------------------------------ petites pièces
@@ -476,10 +666,10 @@ def rail():
 
 def socle_lidar():
     s = mf.Manifold.cylinder(0.06, 0.112, 0.1, 64).rotate([-90, 0, 0])  # de y=0 à 0,06
-    s = s - cyl((0, 0.03, 0), 0.07, 0.04)  # évidé
-    for k in range(3):
+    s = s - cyl((0, 0.03, 0), 0.055, 0.04)  # évidé
+    for k in range(3):  # inserts M3 posés par-dessous : 3 vis M3 x 6 par l'intérieur du capot
         a = 2 * np.pi * k / 3
-        s = s - cyl((0.075 * np.cos(a), 0.03, 0.075 * np.sin(a)), 1.7 * U, 0.1, seg=16)
+        s = s - cyl((0.075 * np.cos(a), 0.0215, 0.075 * np.sin(a)), 2.0 * U, 0.043, seg=16)
     for k in range(4):  # fixation du RPLiDAR C1 (4 x M2,5)
         a = np.pi / 4 + np.pi / 2 * k
         s = s - cyl((0.095 * np.cos(a), 0.05, 0.095 * np.sin(a)), 1.4 * U, 0.03, seg=16)
@@ -518,18 +708,58 @@ def rot(axe, deg):
     return trimesh.transformations.rotation_matrix(np.radians(deg), axe)
 
 
+def supports_et_verrou(BLANC, NOIR, TPU, debout, renverse):
+    """supports imprimés du châssis 10 pouces, jambes, verrou de cassette"""
+    GRIS = [0.23, 0.24, 0.26, 1]
+    print("Supports, jambes, verrou :")
+    exporter("support_camera_sol", support_camera_sol(), GRIS, renverse)
+    exporter("support_camera_arriere", support_camera_arriere(), GRIS, debout)
+    exporter("support_lora", support_lora(), GRIS, debout)
+    exporter("mat_gps", mat_gps(0.27), GRIS, debout)
+    exporter("mat_gps_court", mat_gps(0.1), GRIS, debout)
+    # jambes : repère local (dessous du bras en y = 0) ; sol à -0,464 (fermé) ou -0,362 (ouvert), bras à 0,001
+    for nom, sol in (("pied_10", -0.362), ("pied_10_ferme", -0.464)):
+        y_bout = sol - 0.001 + 0.012
+        exporter(nom, pied(y_bout), GRIS, renverse)
+        exporter(f"patin_{nom}", patin(y_bout), TPU, debout)
+    exporter("verrou_cassette", verrou_cassette(), NOIR, rot([0, 1, 0], -90))
+    exporter("plaque_verrou", plaque_verrou(), NOIR, debout)
+    exporter("gache_verrou", gache_verrou(), NOIR, renverse)
+
+
 def main():
+    import sys
     os.makedirs(IMPR, exist_ok=True)
     BLANC, NOIR, TPU = [0.75, 0.75, 0.73, 1], [0.03, 0.03, 0.035, 1], [0.02, 0.02, 0.02, 1]
+    debout = rot([1, 0, 0], 90)       # y du site -> z
+    renverse = rot([1, 0, 0], -90)    # -y du site -> z
+    try:
+        supports_et_verrou(BLANC, NOIR, TPU, debout, renverse)
+        if "--supports" in sys.argv:
+            return
+        pieces_coque(BLANC, NOIR, TPU, debout, renverse)
+    finally:
+        compresser()
+
+
+def compresser():
+    """compresse les GLB exportés (outils/compresser_modeles.mjs), si les outils node sont installés"""
+    import subprocess
+    outils = os.path.join(ICI, "outils")
+    if os.path.isdir(os.path.join(outils, "node_modules")):
+        subprocess.run(["node", "compresser_modeles.mjs", "imp_"], cwd=outils, check=False)
+    else:
+        print("(GLB non compressés : cd outils && npm install, puis node compresser_modeles.mjs)")
+
+
+def pieces_coque(BLANC, NOIR, TPU, debout, renverse):
     print("Coque…")
     capot, fond, (hd, hb, ht), bossages = coque()
     print("Menton, cassette, petites pièces…")
     mt, (md, mb, mtt) = menton()
     bac, couvercle = cassette()
     # sens d'impression : capot posé sur son bord ouvert (y du site -> z imprimante),
-    # fond sur son fond, bac debout, couvercle à l'envers, rails à plat
-    debout = rot([1, 0, 0], 90)       # y du site -> z
-    renverse = rot([1, 0, 0], -90)    # -y du site -> z
+    # fond sur son fond, bac à l'envers, couvercle à plat, rails à plat
     print("Pièces :")
     exporter("capot", capot, BLANC, debout)
     exporter("fond", fond, NOIR, debout)

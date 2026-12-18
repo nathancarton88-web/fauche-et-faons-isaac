@@ -162,6 +162,12 @@ dialog { border: 0; padding: 0; color: inherit; }
 .seg button { background: #fff; box-shadow: inset 0 0 0 1px rgba(20,20,19,0.18); }
 .seg button.active { box-shadow: none; }
 .part-hint { margin: 0.8rem 0 0; font-size: 0.82rem; color: #5d5d58; }
+.coupe-ctrl { margin-top: 0.4rem; }
+.coupe-ctrl[hidden] { display: none; }
+.coupe-ctrl .seg { margin-top: 0; }
+.coupe-ctrl .seg button { min-height: 34px; font-size: 0.82rem; padding: 0 0.6rem; }
+.coupe-pos { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.5rem; font-size: 0.85rem; font-weight: 600; }
+.coupe-pos input { flex: 1; min-width: 0; accent-color: var(--vert); }
 .drone-head .cad-step { min-height: 1.5em; margin: 0; font-size: 0.9rem; font-weight: 600; }
 .parts { position: absolute; z-index: 3; right: var(--gutter); top: 50%; translate: 0 -50%; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .parts button { min-height: 38px; padding: 0 0.2rem; border: 0; border-bottom: 3px solid transparent; background: none; font-weight: 600; font-size: 0.95rem; text-align: right; }
@@ -176,8 +182,8 @@ dialog { border: 0; padding: 0; color: inherit; }
 
 /* Matériel */
 .budget { min-height: 100vh; min-height: 100svh; display: flex; align-items: center; padding: 7rem 0 6rem; background: var(--pierre); color: var(--encre); }
-.offers { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 2.5rem; }
-.offer { padding: 1.6rem 0 0; border: 0; border-top: 3px solid var(--filet); background: none; color: inherit; text-align: left; }
+.offers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 2.5rem; }
+.offer { display: flex; flex-direction: column; justify-content: flex-start; padding: 1.6rem 0 0; border: 0; border-top: 3px solid var(--filet); background: none; color: inherit; text-align: left; }
 .offer strong { display: block; font-weight: 700; font-size: clamp(1.9rem, 4vw, 3rem); line-height: 1.05; font-variant-numeric: tabular-nums; }
 .offer span { display: block; margin-top: 0.5rem; max-width: 30ch; }
 .offer.active { border-color: var(--vert); }
@@ -187,6 +193,7 @@ table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
 th, td { padding: 0.7rem 0.7rem 0.7rem 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--filet); }
 .right { text-align: right; font-variant-numeric: tabular-nums; }
 .bom > p { margin-top: 1rem; font-size: 0.92rem; max-width: 80ch; }
+.bom-voir { display: block; margin-top: 0.3rem; padding: 0; border: 0; background: none; color: var(--vert); font-size: 0.82rem; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .budget .wrap > .more-btn { margin-top: 2rem; }
 
 /* L'équipe */

@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=27" />
+  <link rel="stylesheet" href="style.css?v=29" />
   <script type="importmap">
   {
     "imports": {
@@ -178,6 +178,15 @@
           <button type="button" class="more-btn" id="btn-shell-view" aria-pressed="false" hidden>Voir l'intérieur</button>
           <button type="button" class="more-btn" id="btn-shell-color" hidden>Coque noire</button>
           <button type="button" class="more-btn" id="btn-battery-swap">Retirer la batterie</button>
+          <button type="button" class="more-btn" id="btn-coupe" aria-pressed="false">Vue en coupe</button>
+          <div class="coupe-ctrl" id="coupe-ctrl" hidden>
+            <div class="seg" role="group" aria-label="Plan de coupe">
+              <button type="button" class="coupe-axe active" data-axe="x">En long</button>
+              <button type="button" class="coupe-axe" data-axe="z">En travers</button>
+              <button type="button" class="coupe-axe" data-axe="y">À plat</button>
+            </div>
+            <label class="coupe-pos">Position du plan <input type="range" id="coupe-pos" min="0" max="1" step="0.001" value="0.5"></label>
+          </div>
           <p class="cad-step" id="cad-step-badge" aria-live="polite"></p>
         </div>
 
@@ -207,6 +216,10 @@
           <button type="button" class="offer" data-config="long10" aria-pressed="false">
             <strong>764,38 €</strong>
             <span>Version complète 10 pouces, autonomie estimée à 32 min</span>
+          </button>
+          <button type="button" class="offer" data-config="ferme10" aria-pressed="false">
+            <strong>~905 €</strong>
+            <span>Version fermée 10 pouces, autonomie estimée à 25 min</span>
           </button>
         </div>
 
@@ -255,6 +268,6 @@
     <div id="yt-container"></div>
   </dialog>
 
-  <script type="module" src="app.js?v=41"></script>
+  <script type="module" src="app.js?v=43"></script>
 </body>
 </html>
